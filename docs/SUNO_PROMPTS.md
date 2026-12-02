@@ -30,23 +30,42 @@ instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game trac
 
 ## 수록곡 목록
 
-| # | 가제 | 용도 | BPM | 장르 |
+곡은 두 종류입니다.
+
+- **전투곡**: 리듬 전투에서 채보를 치는 곡. 템포가 반드시 일정해야 합니다.
+- **필드 BGM**: 맵을 걸어 다닐 때 나오는 배경음. 채보가 없으므로 템포는 자유롭고, 끊김 없이 반복(루프)되는 게 중요합니다.
+
+### 전투곡
+
+| # | 가제 | 사용처 | BPM | 장르 |
 |---|---|---|---|---|
-| 1 | SCARLET LADDER | 타이틀, 메뉴 | 128 | 심포닉 일렉트로 |
-| 2 | 출근길 피아노 | 튜토리얼, 출근곡 | 120 | 피아노 하우스 |
-| 3 | First Match | Beginner~Iron | 140 | 퓨처 베이스 |
-| 4 | Black Box | Bronze~Silver | 150 | 일렉트로 하우스 |
-| 5 | Sunday Arena | Gold (트기장 테마) | 160 | 해피 하드코어 |
-| 6 | Cold Brew | Platinum | 174 | 리퀴드 드럼앤베이스 |
-| 7 | Lion's Circus | 특수곡 (사자 밈 오마주) | 136 | 일렉트로 스윙 |
-| 8 | Roulette Fever | Diamond | 180 | J-core |
-| 9 | Crimson Rank | Master | 190 | 아트코어 |
-| 10 | 레엄령 ~Scarlet Decree~ | 보스 | 200 | 고딕 심포닉 하드코어 |
-| 11 | 결과 징글 | 결과 화면 | 128 | 짧은 루프 |
+| 2 | 출근길 피아노 | 튜토리얼 전투, 출근 퀘스트 | 120 | 피아노 하우스 |
+| 3 | First Match | 고철 광산 (Iron) | 140 | 퓨처 베이스 |
+| 4 | Black Box | 구릿빛 고속도로 (Bronze), 프롤로그 강제 패배 | 150 | 일렉트로 하우스 |
+| 5 | Sunday Arena | 투기장 (트기장) | 160 | 해피 하드코어 |
+| 6 | Cold Brew | 백금 설원 (Platinum) | 174 | 리퀴드 드럼앤베이스 |
+| 7 | Lion's Circus | 사자 동료 이벤트 전투 (사자 밈 오마주) | 136 | 일렉트로 스윙 |
+| 8 | Roulette Fever | 다이아 동굴 (Diamond), 룰렛 마술사 | 180 | J-core |
+| 9 | Crimson Rank | 마스터의 탑 (Master) | 190 | 아트코어 |
+| 10 | 레엄령 ~Scarlet Decree~ | 최종 보스 REMILIA | 200 | 고딕 심포닉 하드코어 |
+
+은빛 호수(Silver), 황금 시장(Gold) 전투곡은 MVP 이후에 추가합니다.
+
+### 필드 BGM 및 기타
+
+| # | 가제 | 사용처 | 장르 |
+|---|---|---|---|
+| 1 | SCARLET LADDER | 타이틀 | 심포닉 일렉트로 |
+| 11 | 결과 징글 | 전투 승리 | 짧은 루프 |
+| 12 | 사돌 마을 | 시작 마을 | 아늑한 피아노 |
+| 13 | 고철 광산 | Iron 지역 필드 | 칩튠 섞인 인더스트리얼 |
+| 14 | 블랙박스 회상 | 프롤로그 패배 후 | 긴장감 있는 앰비언트 |
+| 15 | 스칼렛 성 | 최종 지역 필드 | 고딕 하프시코드 |
+| 16 | 지역 보스 등장 | 승급전 직전 대화 | 짧은 긴장 루프 |
 
 ---
 
-## 프롬프트
+## 프롬프트 (전투곡 및 타이틀)
 
 ### 1. SCARLET LADDER (타이틀)
 
@@ -122,6 +141,46 @@ Style: gothic symphonic hardcore, pipe organ intro, baroque harpsichord riffs, m
 
 ```
 Style: short victory jingle, bright synth fanfare, harpsichord sparkle, warm pads, 8 bar loop, 128 BPM, instrumental, steady 4/4, constant tempo
+```
+
+---
+
+## 프롬프트 (필드 BGM)
+
+필드 BGM에는 공통 꼬리 문구 대신 아래 문구를 붙입니다. 생성 후 Audacity 등에서 루프 지점을 잘라 Godot에서 `loop`를 켭니다.
+
+```
+instrumental, seamless loop, no fade out, RPG field music
+```
+
+### 12. 사돌 마을
+
+```
+Style: cozy RPG town theme, gentle solo piano melody, soft acoustic guitar, light glockenspiel, warm and peaceful village afternoon, 95 BPM, instrumental, seamless loop, no fade out, RPG field music
+```
+
+### 13. 고철 광산
+
+```
+Style: retro RPG dungeon theme, chiptune bass, metallic clanking percussion, dripping cave ambience, mysterious but light-hearted, 110 BPM, instrumental, seamless loop, no fade out, RPG field music
+```
+
+### 14. 블랙박스 회상
+
+```
+Style: tense dark ambient, low drones, distant car alarm fx, broken radio static, slow heartbeat pulse, sad reflective piano notes, 70 BPM, instrumental, seamless loop, no fade out, RPG field music
+```
+
+### 15. 스칼렛 성
+
+```
+Style: gothic castle RPG theme, baroque harpsichord melody, pipe organ, low strings, ticking clock, elegant vampire mansion, crimson moonlit night, ominous but beautiful, 100 BPM, instrumental, seamless loop, no fade out, RPG field music
+```
+
+### 16. 지역 보스 등장
+
+```
+Style: short tense RPG boss encounter loop, pounding taiko drums, rising string ostinato, brass stabs, dramatic confrontation, 130 BPM, instrumental, seamless loop, no fade out, RPG field music
 ```
 
 ---
