@@ -45,6 +45,16 @@ const PEOPLE := {
 	"combo_sage": {"name": "콤보 현자", "body": Color(0.9, 0.9, 0.95), "hair": Color(0.7, 0.7, 0.75)},
 	"librarian": {"name": "서고지기 메이드", "body": Color(0.2, 0.1, 0.25), "hair": Color(0.9, 0.85, 0.95), "hat": Color(0.98, 0.98, 1.0)},
 	"maid": {"name": "성의 메이드", "body": Color(0.15, 0.15, 0.2), "hair": Color(0.85, 0.85, 0.9), "hat": Color(0.98, 0.98, 1.0)},
+	# 지역 의뢰
+	"old_miner": {"name": "노광부", "body": Color(0.45, 0.38, 0.3), "hair": Color(0.85, 0.85, 0.85), "hat": Color(0.8, 0.65, 0.2)},
+	"inspector": {"name": "사고 조사관", "body": Color(0.25, 0.25, 0.3), "hair": Color(0.1, 0.1, 0.1), "hat": Color(0.25, 0.25, 0.3)},
+	"witness": {"name": "목격자", "body": Color(0.55, 0.5, 0.4), "hair": Color(0.3, 0.2, 0.1)},
+	"conductor": {"name": "합창단 지휘자", "body": Color(0.15, 0.15, 0.15), "hair": Color(0.6, 0.45, 0.3)},
+	"frog": {"name": "개구리", "body": Color(0.35, 0.7, 0.3), "hair": Color(0.25, 0.55, 0.2)},
+	"appraiser": {"name": "레코드 감정사", "body": Color(0.5, 0.2, 0.25), "hair": Color(0.2, 0.2, 0.2), "hat": Color(0.15, 0.1, 0.1)},
+	"snow_kid": {"name": "눈싸움 꼬마", "body": Color(0.3, 0.5, 0.85), "hair": Color(0.3, 0.2, 0.1), "hat": Color(0.95, 0.4, 0.4)},
+	"snowman": {"name": "눈사람", "body": Color(0.95, 0.97, 1.0), "hair": Color(0.95, 0.97, 1.0), "hat": Color(0.15, 0.15, 0.2)},
+	"examiner": {"name": "시험관", "body": Color(0.7, 0.7, 0.75), "hair": Color(0.2, 0.2, 0.25)},
 }
 
 

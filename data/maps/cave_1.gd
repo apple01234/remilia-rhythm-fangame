@@ -12,7 +12,7 @@ func layout() -> Array:
 		"#ccccc&cccccc?cccc)>",
 		"#ccccc#cccccc#ccccc#",
 		"#c%ccc#cc5ccc#cc6cc#",
-		"#c+c4c#cccccc#ccccc#",
+		"#c+c4c#cccccc#ccc7c#",
 		"####################",
 	]
 
@@ -30,6 +30,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	spawn("sign", at("7"), {"on_interact": talk_echo})
 	GameState.set_var("toggle", 0)
 	place_gate()
 	crystal(at("1"))
@@ -56,3 +57,27 @@ func talk_spelunker() -> void:
 	await say("spelunker", ["동굴 깊은 곳은 칠흑같이 어두워. 이 수정 랜턴을 가져가.", "블록 길은 수정 스위치를 쳐서 열어야 해. 순서를 잘 생각해 봐."])
 	give_item("lamp")
 	unmark("spelunker")
+
+
+## 의뢰: 동굴의 메아리 (들려준 여섯 소리를 기억해서 따라 한다)
+const ECHO := ["D", "F", "F", "K", "J", "D"]
+
+
+func talk_echo() -> void:
+	if Errands.done("echo"):
+		await narrate(["메아리 바위가 조용히 빛난다. 가끔 D F F K J D가 들려온다."])
+		return
+	if not Errands.started("echo"):
+		await narrate([
+			"벽에 귀처럼 생긴 바위가 붙어 있다. 바위에 글씨가 새겨져 있다.",
+			"\"메아리를 따라 부르는 자에게 수정을 나눠 주리라\"",
+		])
+		await start_errand("echo")
+	await narrate(["바위에 귀를 대자 소리가 울린다. 한 번만 들려준다."] + ECHO.map(func(k): return "...%s..." % k))
+	for i in ECHO.size():
+		var pick: int = await ask("system", "%d번째 소리는?" % (i + 1), ["D", "F", "J", "K"])
+		if pick != ["D", "F", "J", "K"].find(ECHO[i]):
+			await narrate(["메아리가 흩어졌다. 처음부터 다시 들어 보자."])
+			return
+	await narrate(["바위가 같은 소리로 대답한다. 바위 틈에서 수정 조각이 굴러 나왔다."])
+	await finish_errand("echo", 150)

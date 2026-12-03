@@ -19,7 +19,7 @@ func layout() -> Array:
 		"---3--------------------",
 		"AAAAAAAAAAAAAAAAAAAAAAAA",
 		"|||||||||||A||||||||||||",
-		"T.........={=..........T",
+		"T.........={=.......4..T",
 		"TTTTTTTTTTT<TTTTTTTTTTTT",
 	]
 
@@ -37,6 +37,10 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	clue_npc("witness", at("4"), "witness", "witness_b", [
+		"트럭? 파란색이었어. 짐칸 덮개가 바람에 펄럭이고 있었지.",
+		"빨간 차였다는 사람도 있던데, 그건 뒤에 오던 내 차야.",
+	], ["차가 쌩쌩 지나가지? 한 줄씩 건너는 게 요령이야."])
 	exit_to(at("<"), Vector2i.DOWN, "highway_1", "}")
 	exit_to(at(">"), Vector2i.UP, "highway_4", "{")
 	person("driver", at("1"), talk_driver)

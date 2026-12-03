@@ -8,7 +8,7 @@ func layout() -> Array:
 		"#.......#}#........!.#",
 		"#..,....#r#..........#",
 		"#.......#r#....,.....#",
-		"#.......=r=...1......#",
+		"#.......=r=...1...4..#",
 		"#..2....=r=..........#",
 		"]<=======r===========#",
 		"#.......=r=..........#",
@@ -28,6 +28,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	person("old_miner", at("4"), talk_old_miner, Vector2i.DOWN, not Errands.done("ore"))
 	exit_to(at("]"), Vector2i.LEFT, "town", "9")
 	door(Vector2i(9, 0), "mine_1", "{", Vector2i.UP)
 	place_gate()
@@ -49,3 +50,26 @@ func talk_miner() -> void:
 		unmark("miner")
 	else:
 		await say("miner", ["아이고, 광산 1층에 도시락을 두고 왔는데 바위 때문에 못 들어가겠어.", "혹시 찾으면 갖다 줄래?"])
+
+
+## 의뢰: 광맥 조각 세 개 (광산 1~3층에 하나씩)
+func talk_old_miner() -> void:
+	if Errands.done("ore"):
+		await say("old_miner", ["그 광맥 조각으로 메트로놈 추를 만들었지. 땡, 땡, 땡. 박자가 아주 정직해."])
+		return
+	if not Errands.started("ore"):
+		await say("old_miner", [
+			"젊은이, 귀가 좋아 보이는군. 늙은이 부탁 하나 들어 주겠나?",
+			"이 광산 광맥은 두드리면 맑은 소리가 나. 그걸로 메트로놈 추를 만들거든.",
+			"요즘 무릎이 시원찮아서 안쪽까지 못 들어가. 반짝이는 광맥 조각 세 개만 모아 주게.",
+			"1층 구석, 2층 안쪽 방, 3층 갱도 서쪽. 반짝이는 게 보이면 밟으면 된다네.",
+		])
+		await start_errand("ore")
+	var n: int = GameState.items.get("ore", 0)
+	if n < 3:
+		await say("old_miner", ["지금 %d개로군. 1층 구석, 2층 안쪽 방, 3층 갱도 서쪽이야." % n])
+		return
+	take_item("ore", 3)
+	unmark("old_miner")
+	await say("old_miner", ["오오, 이 소리! 똑같이 세 번 두드려도 셋 다 음이 조금씩 달라.", "리듬게임도 그렇지? 같은 노트라도 칠 때마다 다르니까. 고맙네."])
+	await finish_errand("ore", 150)

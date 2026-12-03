@@ -14,7 +14,7 @@ func layout() -> Array:
 		"^IIII^IIIIIIII^II^",
 		"^IIIIII^IIIIIIII^^",
 		"^III^IIIIIIIIIII^^",
-		"^3SSSSSSS{SSSSSS4^",
+		"^3SSSSSSS{SSSS5S4^",
 		"^^^^^^^^^<^^^^^^^^",
 	]
 
@@ -32,6 +32,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	clue_npc("snowman", at("5"), "snowman", "snowman_c", ["눈사람 모자 속에 쪽지가 있다.", "\"찾았다! 셋. 얼음 동굴까지 오다니 대단해!\""], ["눈사람이다. 코가 당근이 아니라 솔방울이다."])
 	exit_to(at("<"), Vector2i.DOWN, "snowfield_2", Vector2i(13, 1))
 	exit_to(at(">"), Vector2i.UP, "ice_stage", "{")
 	sign_post(at("4"), ["\"빙결 DJ 무대 ↑\"", "\"얼음 위에선 멈출 곳을 먼저 찾을 것\""])

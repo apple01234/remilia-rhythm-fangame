@@ -5,7 +5,7 @@ extends MapScript
 func layout() -> Array:
 	return [
 		"TTTTTTTTTTT>TTTTTTTTTTTT",
-		"T..........}.........!.T",
+		"T..4.......}.........!.T",
 		"||||||||||K?K|||||||||||",
 		"T....n..5..=.;.....3...T",
 		"|||A|||||||A||||||||A|||",
@@ -39,6 +39,10 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	clue_npc("witness", at("4"), "witness", "witness_c", [
+		"떨어진 거? 커다란 스피커였어. 쿵 하더니 도로에 베이스가 울렸다니까.",
+		"드럼인 줄 알았는데 가까이 가 보니 스피커더라고.",
+	], ["톨게이트 넘어오느라 고생했지? 여기서 잠깐 쉬어 가."])
 	exit_to(at("<"), Vector2i.DOWN, "highway_2", "}")
 	exit_to(at(">"), Vector2i.UP, "highway_3", "{")
 	var toll := gate(at("?"), "hw4_toll")

@@ -14,7 +14,7 @@ func layout() -> Array:
 		"^I^IIIIIII^IIII^",
 		"^IIIIIIIIIIII^I^",
 		"^IIII^II^IIIIII^",
-		"^1SSSSS{SSSSSSS^",
+		"^1SSSSS{SSSSSS2^",
 		"^^^^^^^<^^^^^^^^",
 	]
 
@@ -32,6 +32,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	clue_npc("snowman", at("2"), "snowman", "snowman_b", ["눈사람 모자 속에 쪽지가 있다.", "\"찾았다! 둘\""], ["눈사람이다. 코가 당근이 아니라 솔방울이다."])
 	exit_to(at("<"), Vector2i.DOWN, "snowfield_1", "}")
 	exit_to(at(">"), Vector2i.UP, "snow_cave", "{")
 	chest(at("!"), "ice_badge_chest", {"item": "ice_badge"})

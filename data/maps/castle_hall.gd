@@ -13,7 +13,7 @@ func layout() -> Array:
 		"XtPtt3ttCtt4ttPttX",
 		"XtttttttCttttttttX",
 		"Xt;ttttt5ttttt6ttX",
-		"XttttttttttttttttX",
+		"Xttttttttttttttt7X",
 		"XtttttttC{tttttttX",
 		"XXXXXXXX<XXXXXXXXX",
 	]
@@ -32,6 +32,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	pickup(at("7"), "ribbon_2", {"item": "ribbon"})
 	door(Vector2i(8, 1), "castle_gallery", "{", Vector2i.UP)
 	exit_to(at("<"), Vector2i.DOWN, "castle_gate", "}")
 	gate(at("!"), "hall_open")

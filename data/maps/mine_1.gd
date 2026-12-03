@@ -13,7 +13,7 @@ func layout() -> Array:
 		"#::::3::::4::::#",
 		"#::::::::::::::#",
 		"#:5::::::::::6:#",
-		"#::::::{:::::::#",
+		"#7:::::{:::::::#",
 		"#######<########",
 	]
 
@@ -31,6 +31,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	pickup(at("7"), "ore_1", {"item": "ore"})
 	exit_to(at("<"), Vector2i.DOWN, "mine_entrance", "}")
 	exit_to(at(">"), Vector2i.UP, "mine_2", "{")
 	plate(at("1"))

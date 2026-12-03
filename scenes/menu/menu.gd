@@ -78,8 +78,10 @@ func _status_text() -> String:
 	var eq := []
 	for o in GameState.options_equipped:
 		eq.append(Options.name_of(o))
-	return "%s\n\n목표: %s\n\n래더 티어: %s\n포인트: %d P\n리듬 전투: %d / 12판 승리\n장착 옵션: %s\n플레이 시간: %s%s" % [
-		GameState.player_name(), World.objective(), GameState.tier_name(), GameState.points, won,
+	var errands := Errands.active_names()
+	return "%s\n\n목표: %s\n의뢰: %s (완료 %d / %d)\n\n래더 티어: %s\n포인트: %d P\n리듬 전투: %d / 12판 승리\n장착 옵션: %s\n플레이 시간: %s%s" % [
+		GameState.player_name(), World.objective(), ", ".join(errands) if not errands.is_empty() else "없음",
+		Errands.done_count(), Errands.ALL.size(), GameState.tier_name(), GameState.points, won,
 		", ".join(eq) if not eq.is_empty() else "없음", GameState.format_time(GameState.playtime), card]
 
 

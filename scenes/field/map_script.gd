@@ -363,6 +363,33 @@ static func mail_done() -> int:
 	return n
 
 
+## 지역 의뢰 (data/errands.gd). 맡을 때와 끝낼 때 부른다
+func start_errand(id: String) -> void:
+	set_flag("errand_" + id)
+	await narrate(["의뢰를 맡았다: %s" % Errands.ALL[id][0], "(메뉴의 상태에서 진행 중인 의뢰를 볼 수 있다)"])
+
+
+func finish_errand(id: String, points: int) -> void:
+	set_flag("errand_%s_done" % id)
+	give_points(points)
+	await narrate(["의뢰 완료: %s (%d / %d)" % [Errands.ALL[id][0], Errands.done_count(), Errands.ALL.size()], "%d P를 받았다." % points])
+
+
+## 의뢰를 맡은 뒤 말을 걸면 단서를 주는 인물. 들은 것은 heard 플래그로 남는다
+func clue_npc(who: String, cell: Vector2i, errand_id: String, heard: String, clue: Array, idle: Array, facing := Vector2i.DOWN) -> Actor:
+	var ref := [] # 람다는 만들 때의 값을 잡으므로 배열로 넘긴다
+	ref.append(person(who, cell, func():
+		if not Errands.started(errand_id) or Errands.done(errand_id):
+			await say(who, idle)
+			return
+		set_flag(heard)
+		ref[0].data["mark"] = false
+		ref[0].queue_redraw()
+		await say(who, clue)
+	, facing, Errands.started(errand_id) and not Errands.done(errand_id) and not flag(heard)))
+	return ref[0]
+
+
 ## 노트 칸: 밟으면 빛난다. on_step은 맵 스크립트가 정한다
 func note(cell: Vector2i, label: String, on_step: Callable) -> Actor:
 	return spawn("note", cell, {"solid": false, "data": {"label": label, "lit": false}, "on_step": on_step})

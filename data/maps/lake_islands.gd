@@ -12,7 +12,7 @@ func layout() -> Array:
 		"~.....B&B.....B!BB....)>",
 		"~.....~~~.....~~~~.....~",
 		"~..3..~~~..4..~~~~..5..~",
-		"<{....~~~.....~~~~.....~",
+		"<{....~~~.....~~~~..6..~",
 		"~~~~~~~~~~~~~~~~~~~~~~~~",
 	]
 
@@ -26,6 +26,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	clue_npc("frog", at("6"), "frogs", "frog_islands", ["개굴! 나는 '미'! 합창은 내가 첫 번째로 연다고!"], ["개굴개굴. 섬 위는 조용해서 연습하기 좋아."])
 	exit_to(at("<"), Vector2i.LEFT, "lake_shore", ")")
 	exit_to(at(">"), Vector2i.RIGHT, "lake_reeds", "{")
 	lever(at("1"), "lake_a")

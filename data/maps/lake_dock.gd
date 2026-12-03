@@ -11,7 +11,7 @@ func layout() -> Array:
 		"~~~~~~~BB~~~~~~~",
 		"sssssssBBssss2ss",
 		"<{ssssssssssss;s",
-		"ssssssssssssssss",
+		"ssssssssss3sssss",
 		"~~~~~~~~~~~~~~~~",
 	]
 
@@ -29,6 +29,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
+	clue_npc("frog", at("3"), "frogs", "frog_dock", ["개굴! 나는 '도'. 두 번째 순서야!"], ["개굴! 배 들어오는 소리 들려?"])
 	exit_to(at("<"), Vector2i.LEFT, "lake_reeds", "}")
 	person("fisher", at("1"), talk_fisher, Vector2i.DOWN, not GameState.won("b06"))
 	chest(at("2"), "dock_chest", {"points": 100})
