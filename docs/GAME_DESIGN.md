@@ -127,9 +127,10 @@
 | 대화 | 자체 대화창 (얼굴 그래픽, 한 글자씩 출력, 선택지). 대화 데이터는 JSON 또는 리소스 파일 |
 | 게임 상태 | Autoload 싱글톤 `GameState` (스위치, 변수, 티어, 소지 옵션) + `user://` 세이브 |
 | 전투 전환 | 필드 씬을 숨기고 전투 씬을 올림 → 끝나면 복귀 |
-| 오디오 싱크 | `get_playback_position()` + `AudioServer.get_time_since_last_mix()` - `AudioServer.get_output_latency()`로 곡 시간 계산 |
-| 채보 | 자체 JSON `{bpm, offset_ms, notes: [{t_ms, lane, len_ms}]}` |
-| 채보 제작 | 게임 안 **녹음식 채보 에디터** (곡을 들으며 키 입력 기록 → 격자 스냅 → 수정) |
+| 리듬 코어 | **C++ GDExtension** (`src/`). 채보 파서, 키음 믹서, 판정, 노트 그리기. 필드와 대화는 GDScript |
+| 오디오 싱크 | 자체 믹서가 섞은 프레임 수 / 믹스 레이트 + `AudioServer.get_time_since_last_mix()` - `AudioServer.get_output_latency()`로 곡 시간 계산 |
+| 채보 | osu!mania(.osu, .osz)와 BMS(.bms, .bme, .bml, .pms). 레인 수는 채보를 따름 (4~10) |
+| 채보 제작 | 자체 에디터 대신 osu! 에디터 또는 BMS 에디터(iBMSC 등)로 만들어서 넣음 |
 | V-Archive | [V_ARCHIVE_API.md](V_ARCHIVE_API.md) 참고 |
 
 대화 시스템은 Dialogic 2 같은 플러그인을 쓰는 방법도 있지만, 필요한 기능이 단순해서 1차는 자체 구현을 권합니다.
@@ -140,9 +141,9 @@
 |---|---|---|
 | M0 리듬 전투 프로토타입 ✅ | 4레인, 판정, HP, 롱노트, 메트로놈 테스트곡 | 전투 하나를 승리/패배로 끝까지 진행 (자동 테스트 통과). 귀로 듣는 싱크 확인과 싱크 보정 화면은 남음 |
 | M1 필드 프로토타입 ✅ | 격자 이동, 타일맵, 대화창, 심볼 적 → 화면 전환 → 전투 → 복귀 | 마을에서 NPC와 대화하고 적과 부딪혀 전투 후 돌아옴 (자동 테스트 통과) |
-| M2 채보 도구 | 녹음식 채보 에디터, JSON 저장 및 불러오기 | Suno 곡 1개를 30분 안에 채보 |
+| M2 채보 지원 ✅ | C++ 리듬 코어, osz/BMS 불러오기, BMS 키음, 가변 레인, 자유곡 단말기 | osz와 BMS 채보로 전투 진행 (자동 테스트 통과). 실제 osu!/BMS 곡으로 손 플레이 확인은 남음 |
 | M3 MVP | 프롤로그(강제 패배, 블랙박스), 사돌 마을, 고철 광산, 광산 반장 | 처음부터 Iron 승급까지 플레이 가능, 세이브/로드 |
 | M4 시스템 | 룰렛 상점, 옵션 장착, V-Archive 단말기 | 옵션이 전투에 반영, 닉네임 조회 성공/실패 처리 |
 | M5 콘텐츠 확장 | Bronze~Master 지역, 수록곡 채보 | 지역마다 보스와 곡 |
 | M6 엔딩 | 스칼렛 성, REMILIA 보스전, 엔딩 | 처음부터 끝까지 완주 |
-| M7 배포 | Windows, Web 빌드, itch.io | 두 플랫폼에서 실행 확인 |
+| M7 배포 | Windows 빌드, itch.io (Web은 GDExtension 웹 빌드가 필요해서 보류) | Windows에서 실행 확인 |

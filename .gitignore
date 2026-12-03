@@ -6,3 +6,9 @@
 /build/
 *.exe
 *.pck
+
+# C++ 빌드 중간 파일
+.sconsign.dblite
+*.os
+*.o
+*.obj

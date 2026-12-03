@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scenes/field/player.gd" id="3_y3r8b"]
 [ext_resource type="Script" path="res://scenes/field/npc.gd" id="4_s2h2o"]
 [ext_resource type="Script" path="res://scenes/field/enemy_symbol.gd" id="5_6la5y"]
+[ext_resource type="Script" path="res://scenes/field/song_terminal.gd" id="6_term"]
 
 [node name="Town" type="Node2D" unique_id=827875914]
 script = ExtResource("1_ayces")
@@ -49,3 +50,10 @@ flag_id = "town_trainee"
 display_name = "광산 수습생"
 color = Color(0.8039216, 0.36078432, 0.36078432, 1)
 lines = PackedStringArray("너도 래더 가려고? 나부터 이기고 가!")
+
+[node name="SongTerminal" type="Node2D" parent="Actors"]
+position = Vector2(696, 264)
+script = ExtResource("6_term")
+display_name = "자유곡 단말기"
+color = Color(0.4, 0.8, 0.9, 1)
+lines = PackedStringArray("osz나 BMS 채보로 연습할 수 있는 단말기다.")

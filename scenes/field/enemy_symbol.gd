@@ -3,8 +3,9 @@ extends "res://scenes/field/npc.gd"
 ## lines: 전투 전 대사
 
 @export var defeat_lines: PackedStringArray = []  ## 플레이어가 이겼을 때 적의 대사
-@export var chart_path := "res://charts/test_120bpm.json"
-@export var max_hp := 900
+@export var chart_path := "res://songs/test_metronome.osz"  ## .osz, .osu, .bms, .bme, .bml, .pms
+@export var chart_entry := "metronome [4K Test].osu"  ## osz 안의 .osu 파일 이름 (osz가 아니면 비움)
+@export var max_hp := 900  ## 0이면 채보에 맞춰 자동
 @export var attack := 8
 @export var flag_id := ""  ## 쓰러뜨렸는지 기록하는 GameState.flags 키
 
@@ -30,6 +31,7 @@ func interact() -> void:
 		"max_hp": max_hp,
 		"attack": attack,
 		"chart_path": chart_path,
+		"chart_entry": chart_entry,
 	})
 	if result == "win":
 		if flag_id != "":

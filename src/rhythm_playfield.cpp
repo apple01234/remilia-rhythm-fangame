@@ -1,0 +1,329 @@
+#include "rhythm_playfield.h"
+
+#include <godot_cpp/classes/audio_server.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/core/class_db.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace godot;
+
+namespace {
+
+// 판정 범위(ms)
+constexpr double PERFECT_MS = 40.0;
+constexpr double GREAT_MS = 80.0;
+constexpr double GOOD_MS = 120.0;
+constexpr double MISS_MS = 120.0;
+// 모든 노트가 끝나고 이만큼 지나면 chart_finished
+constexpr double END_DELAY_MS = 1500.0;
+
+// 레인 수별 기본 키 배치 (물리 키 기준)
+std::vector<Key> default_keys(int p_count) {
+	switch (p_count) {
+		case 1: return { KEY_SPACE };
+		case 2: return { KEY_F, KEY_J };
+		case 3: return { KEY_F, KEY_SPACE, KEY_J };
+		case 4: return { KEY_D, KEY_F, KEY_J, KEY_K };
+		case 5: return { KEY_D, KEY_F, KEY_SPACE, KEY_J, KEY_K };
+		case 6: return { KEY_S, KEY_D, KEY_F, KEY_J, KEY_K, KEY_L };
+		case 7: return { KEY_S, KEY_D, KEY_F, KEY_SPACE, KEY_J, KEY_K, KEY_L };
+		case 8: return { KEY_SHIFT, KEY_S, KEY_D, KEY_F, KEY_SPACE, KEY_J, KEY_K, KEY_L };
+		case 9: return { KEY_A, KEY_S, KEY_D, KEY_F, KEY_SPACE, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON };
+		default: return { KEY_A, KEY_S, KEY_D, KEY_F, KEY_V, KEY_N, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON };
+	}
+}
+
+} // namespace
+
+void RhythmPlayfield::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("start", "chart"), &RhythmPlayfield::start);
+	ClassDB::bind_method(D_METHOD("stop"), &RhythmPlayfield::stop);
+	ClassDB::bind_method(D_METHOD("get_song_time_ms"), &RhythmPlayfield::get_song_time_ms);
+	ClassDB::bind_method(D_METHOD("get_key_count"), &RhythmPlayfield::get_key_count);
+	ClassDB::bind_method(D_METHOD("get_max_judgments"), &RhythmPlayfield::get_max_judgments);
+	ClassDB::bind_method(D_METHOD("get_failed_sound_count"), &RhythmPlayfield::get_failed_sound_count);
+	ClassDB::bind_method(D_METHOD("get_key_names"), &RhythmPlayfield::get_key_names);
+
+	ClassDB::bind_method(D_METHOD("set_scroll_speed", "value"), &RhythmPlayfield::set_scroll_speed);
+	ClassDB::bind_method(D_METHOD("get_scroll_speed"), &RhythmPlayfield::get_scroll_speed);
+	ClassDB::bind_method(D_METHOD("set_judge_y", "value"), &RhythmPlayfield::set_judge_y);
+	ClassDB::bind_method(D_METHOD("get_judge_y"), &RhythmPlayfield::get_judge_y);
+	ClassDB::bind_method(D_METHOD("set_field_center_x", "value"), &RhythmPlayfield::set_field_center_x);
+	ClassDB::bind_method(D_METHOD("get_field_center_x"), &RhythmPlayfield::get_field_center_x);
+	ClassDB::bind_method(D_METHOD("set_field_width", "value"), &RhythmPlayfield::set_field_width);
+	ClassDB::bind_method(D_METHOD("get_field_width"), &RhythmPlayfield::get_field_width);
+	ClassDB::bind_method(D_METHOD("set_lead_in_ms", "value"), &RhythmPlayfield::set_lead_in_ms);
+	ClassDB::bind_method(D_METHOD("get_lead_in_ms"), &RhythmPlayfield::get_lead_in_ms);
+	ClassDB::bind_method(D_METHOD("set_offset_ms", "value"), &RhythmPlayfield::set_offset_ms);
+	ClassDB::bind_method(D_METHOD("get_offset_ms"), &RhythmPlayfield::get_offset_ms);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "scroll_speed"), "set_scroll_speed", "get_scroll_speed");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "judge_y"), "set_judge_y", "get_judge_y");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "field_center_x"), "set_field_center_x", "get_field_center_x");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "field_width"), "set_field_width", "get_field_width");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "lead_in_ms"), "set_lead_in_ms", "get_lead_in_ms");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "offset_ms"), "set_offset_ms", "get_offset_ms");
+
+	ADD_SIGNAL(MethodInfo("judged", PropertyInfo(Variant::STRING, "judge"), PropertyInfo(Variant::FLOAT, "accuracy"), PropertyInfo(Variant::INT, "lane")));
+	ADD_SIGNAL(MethodInfo("chart_finished"));
+}
+
+bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
+	if (p_chart.is_null() || !p_chart->get_error().is_empty()) {
+		return false;
+	}
+	stop();
+	chart = p_chart;
+	key_count = chart->get_key_count();
+	has_scratch = chart->get_has_scratch();
+	last_note_ms = chart->get_last_note_ms();
+	keys = default_keys(key_count);
+	held.assign(key_count, false);
+	lane_notes.assign(key_count, {});
+	lane_cursor.assign(key_count, 0);
+	notes.clear();
+	for (const ChartNote &n : chart->get_notes()) {
+		notes.push_back({ n.time_ms, n.end_ms, n.lane, n.sound, WAITING });
+		lane_notes[n.lane].push_back((int)notes.size() - 1);
+	}
+
+	stream.instantiate();
+	failed_sounds = stream->load_chart(chart, lead_in_ms);
+	if (player == nullptr) {
+		player = memnew(AudioStreamPlayer);
+		add_child(player);
+	}
+	player->set_stream(stream);
+	player->play();
+	last_time_ms = -1e18;
+	finished_emitted = false;
+	running = true;
+	return true;
+}
+
+void RhythmPlayfield::stop() {
+	running = false;
+	if (player != nullptr) {
+		player->stop();
+	}
+}
+
+double RhythmPlayfield::get_song_time_ms() const {
+	if (stream.is_null()) {
+		return -lead_in_ms;
+	}
+	double secs = (double)stream->get_frames_mixed() / stream->get_mix_rate();
+	if (player != nullptr && player->is_playing()) {
+		AudioServer *server = AudioServer::get_singleton();
+		secs += server->get_time_since_last_mix() - server->get_output_latency();
+	}
+	// 믹스 경계에서 시간이 살짝 뒤로 가지 않도록 단조 증가로 만든다
+	last_time_ms = std::max(last_time_ms, secs * 1000.0 - lead_in_ms - offset_ms);
+	return last_time_ms;
+}
+
+int RhythmPlayfield::get_max_judgments() const {
+	int count = 0;
+	for (const Note &n : notes) {
+		count += n.end_ms > n.time_ms ? 2 : 1;
+	}
+	return count;
+}
+
+PackedStringArray RhythmPlayfield::get_key_names() const {
+	PackedStringArray names;
+	for (Key k : keys) {
+		names.push_back(OS::get_singleton()->get_keycode_string(k));
+	}
+	return names;
+}
+
+void RhythmPlayfield::judge(const char *p_name, float p_accuracy, int p_lane) {
+	emit_signal("judged", String(p_name), p_accuracy, p_lane);
+}
+
+void RhythmPlayfield::_input(const Ref<InputEvent> &p_event) {
+	if (!running) {
+		return;
+	}
+	Ref<InputEventKey> key = p_event;
+	if (key.is_null() || key->is_echo()) {
+		return;
+	}
+	Key code = key->get_physical_keycode();
+	for (int lane = 0; lane < key_count; lane++) {
+		if (keys[lane] != code) {
+			continue;
+		}
+		double t = get_song_time_ms();
+		if (key->is_pressed() && !held[lane]) {
+			held[lane] = true;
+			press(lane, t);
+		} else if (!key->is_pressed() && held[lane]) {
+			held[lane] = false;
+			release(lane, t);
+		}
+		get_viewport()->set_input_as_handled();
+		return;
+	}
+}
+
+void RhythmPlayfield::press(int p_lane, double p_time) {
+	const std::vector<int> &ids = lane_notes[p_lane];
+	size_t cursor = skip_done(p_lane);
+	// 키음: 다음 노트의 소리, 레인에 노트가 더 없으면 마지막 노트의 소리
+	int sound_note = cursor < ids.size() ? ids[cursor] : (ids.empty() ? -1 : ids.back());
+	if (sound_note >= 0 && notes[sound_note].sound >= 0) {
+		stream->play_now(notes[sound_note].sound);
+	}
+	if (cursor >= ids.size()) {
+		return;
+	}
+	Note &n = notes[ids[cursor]];
+	double diff = std::fabs(p_time - n.time_ms);
+	if (n.state != WAITING || diff > MISS_MS) {
+		return; // 너무 일찍 누름
+	}
+	if (diff <= PERFECT_MS) {
+		judge("PERFECT", 1.0f, p_lane);
+	} else if (diff <= GREAT_MS) {
+		judge("GREAT", 0.8f, p_lane);
+	} else {
+		judge("GOOD", 0.5f, p_lane);
+	}
+	n.state = n.end_ms > n.time_ms ? HOLDING : DONE;
+}
+
+// 같은 프레임 안에서 끝난 노트는 _process가 아직 커서를 넘기지 않았으므로 여기서 넘긴다.
+size_t RhythmPlayfield::skip_done(int p_lane) {
+	const std::vector<int> &ids = lane_notes[p_lane];
+	size_t &cursor = lane_cursor[p_lane];
+	while (cursor < ids.size() && notes[ids[cursor]].state == DONE) {
+		cursor++;
+	}
+	return cursor;
+}
+
+void RhythmPlayfield::release(int p_lane, double p_time) {
+	const std::vector<int> &ids = lane_notes[p_lane];
+	size_t cursor = skip_done(p_lane);
+	if (cursor >= ids.size()) {
+		return;
+	}
+	Note &n = notes[ids[cursor]];
+	if (n.state != HOLDING) {
+		return;
+	}
+	n.state = DONE;
+	if (p_time < n.end_ms - GOOD_MS) {
+		judge("MISS", 0.0f, p_lane); // 롱노트를 일찍 뗌
+	} else {
+		judge("PERFECT", 1.0f, p_lane);
+	}
+}
+
+void RhythmPlayfield::_process(double p_delta) {
+	queue_redraw();
+	if (!running) {
+		return;
+	}
+	double t = get_song_time_ms();
+	bool all_done = true;
+	for (int lane = 0; lane < key_count; lane++) {
+		const std::vector<int> &ids = lane_notes[lane];
+		size_t &cursor = lane_cursor[lane];
+		while (cursor < ids.size()) {
+			Note &n = notes[ids[cursor]];
+			if (n.state == HOLDING && t >= n.end_ms) {
+				n.state = DONE;
+				judge("PERFECT", 1.0f, lane); // 끝까지 누르고 있음
+			} else if (n.state == WAITING && t - n.time_ms > MISS_MS) {
+				n.state = DONE;
+				judge("MISS", 0.0f, lane);
+			}
+			if (!running) {
+				return; // 시그널을 받은 쪽에서 stop()을 부른 경우
+			}
+			if (n.state != DONE) {
+				break;
+			}
+			cursor++;
+		}
+		all_done = all_done && cursor >= ids.size();
+	}
+	if (all_done && !finished_emitted && t > last_note_ms + END_DELAY_MS) {
+		finished_emitted = true;
+		emit_signal("chart_finished");
+	}
+}
+
+double RhythmPlayfield::lane_width() const {
+	return key_count > 0 ? std::min(100.0, field_width / key_count) : 100.0;
+}
+
+Color RhythmPlayfield::lane_color(int p_lane) const {
+	if (has_scratch && p_lane == 0) {
+		return Color(0.9, 0.15, 0.25);
+	}
+	int keys_without_scratch = key_count - (has_scratch ? 1 : 0);
+	int i = p_lane - (has_scratch ? 1 : 0);
+	if (keys_without_scratch % 2 == 1 && i == keys_without_scratch / 2) {
+		return Color(1.0, 0.8, 0.3); // 가운데 레인
+	}
+	int from_edge = std::min(i, keys_without_scratch - 1 - i);
+	return from_edge % 2 == 0 ? Color(0.95, 0.95, 0.95) : Color(0.45, 0.7, 1.0);
+}
+
+void RhythmPlayfield::_draw() {
+	if (key_count == 0) {
+		return;
+	}
+	const double w = lane_width();
+	const double x0 = field_center_x - w * key_count / 2.0;
+	const double bottom = judge_y + 120.0;
+	const Color line_color(0.3, 0.2, 0.25);
+
+	for (int lane = 0; lane < key_count; lane++) {
+		double x = x0 + lane * w;
+		draw_rect(Rect2(x, 0, w, bottom), held[lane] ? Color(0.3, 0.12, 0.18) : Color(0.12, 0.08, 0.1));
+		draw_line(Vector2(x, 0), Vector2(x, bottom), line_color, 2.0);
+	}
+	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, 2.0);
+	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), Color(1.0, 0.8, 0.3));
+
+	const double t = get_song_time_ms();
+	for (int lane = 0; lane < key_count; lane++) {
+		const double x = x0 + lane * w;
+		const Color c = lane_color(lane);
+		const std::vector<int> &ids = lane_notes[lane];
+		for (size_t k = lane_cursor[lane]; k < ids.size(); k++) {
+			const Note &n = notes[ids[k]];
+			double head_y = judge_y - (n.time_ms - t) * scroll_speed;
+			if (head_y < -40.0) {
+				break; // 이 뒤 노트는 화면 위쪽 밖
+			}
+			if (n.state == DONE) {
+				continue;
+			}
+			if (n.end_ms > n.time_ms) {
+				double tail_y = judge_y - (n.end_ms - t) * scroll_speed;
+				double body_bottom = n.state == HOLDING ? judge_y : head_y;
+				draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), Color(c, 0.5));
+			}
+			if (n.state != HOLDING) {
+				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
+			}
+		}
+	}
+
+	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
+	for (int lane = 0; lane < key_count; lane++) {
+		String name = OS::get_singleton()->get_keycode_string(keys[lane]);
+		draw_string(font, Vector2(x0 + lane * w, judge_y + 50), name, HORIZONTAL_ALIGNMENT_CENTER, w, 16);
+	}
+}
