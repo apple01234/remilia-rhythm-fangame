@@ -205,6 +205,7 @@ func run() -> void:
 	await expect_map("mine_entrance")
 
 	# Iron
+	await talk_mark("4") # 의뢰: 광맥 조각
 	await step_on(Vector2i(9, 0))
 	await expect_map("mine_1")
 	await push(mark("3"), Vector2i.LEFT, 2)
@@ -214,6 +215,7 @@ func run() -> void:
 	check(GameState.flag("mine1_gate"), "광산 1층 바위 퍼즐")
 	await talk_mark("5")
 	check(GameState.items.has("lunchbox"), "도시락")
+	await step_on(mark("7"))
 	await step_on(mark(">"))
 	await expect_map("mine_2")
 	await talk_mark("1")
@@ -221,6 +223,7 @@ func run() -> void:
 	await talk_mark("4")
 	await talk_mark("?")
 	check(GameState.flag("mine_door"), "광산 2층 문")
+	await step_on(mark("5"))
 	await step_on(mark(">"))
 	await expect_map("mine_3")
 	await push(Vector2i(5, 7), Vector2i.RIGHT, 8)
@@ -231,6 +234,7 @@ func run() -> void:
 	await push(Vector2i(4, 3), Vector2i.RIGHT, 2)
 	await push(Vector2i(14, 5), Vector2i.UP, 2)
 	check(GameState.flag("mine3_gate"), "광산 3층 바위 퍼즐")
+	await step_on(mark("5"))
 	await talk_mark("4")
 	await talk_mark("!")
 	await step_on(mark(">"))
@@ -243,10 +247,14 @@ func run() -> void:
 	await expect_map("mine_entrance")
 	await talk_mark("1")
 	check(GameState.flag("lunch_done"), "도시락 퀘스트")
+	await talk_mark("4")
+	check(Errands.done("ore"), "의뢰: 광맥 조각")
 	await gate_to("town")
 
 	# Bronze
 	await gate_to("highway_1")
+	await talk_mark("3") # 의뢰: 목격자 진술
+	await talk_mark("4")
 	await talk_mark("1")
 	await talk_mark("!")
 	await step_on(mark("2"))
@@ -255,6 +263,7 @@ func run() -> void:
 	await step_on(mark("2"))
 	await step_on(mark("3"))
 	check(GameState.items.has("blackbox") and not GameState.items.has("blackbox_chip"), "블랙박스 완성")
+	await talk_mark("4")
 	await talk_mark("!")
 	await step_on(mark(">"))
 	await expect_map("highway_4")
@@ -263,6 +272,7 @@ func run() -> void:
 	for m in ["1", "2", "3", "5", "?"]:
 		await talk_mark(m)
 	check(GameState.flag("hw4_toll"), "톨게이트 도장 3개")
+	await talk_mark("4")
 	await talk_mark("!")
 	await step_on(mark(">"))
 	await expect_map("highway_3")
@@ -272,16 +282,22 @@ func run() -> void:
 	for i in 3:
 		await step_on(mark("<"))
 	await expect_map("highway_1")
+	answers.merge({"몇 시": 1, "무슨 색": 0, "떨어진 물건": 2})
+	await talk_mark("3")
+	check(Errands.done("witness"), "의뢰: 목격자 진술")
 	await gate_to("town")
 	await talk_mark("_")
 	check(GameState.won("b05"), "b05 사자")
 
 	# Silver
 	await gate_to("lake_shore")
+	await talk_mark("3") # 의뢰: 개구리 합창단
+	await talk_mark("4")
 	await talk_mark("1")
 	await talk_mark("2")
 	await step_on(mark(">"))
 	await expect_map("lake_islands")
+	await talk_mark("6")
 	await talk_mark("1")
 	await talk_mark("2")
 	answers["살짝"] = 1
@@ -294,21 +310,32 @@ func run() -> void:
 	await expect_map("lake_reeds")
 	await talk_mark("5")
 	check(GameState.items.has("score_sheet"), "갈대 늪 악보")
+	await talk_mark("6")
 	for m in ["1", "3", "2", "4", "2", "3"]: # D J F K F J
 		await step_on(mark(m))
 	check(GameState.flag("reeds_gate"), "징검다리 노래")
 	await talk_mark("!")
 	await step_on(mark(">"))
 	await expect_map("lake_dock")
+	await talk_mark("3")
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b06") and GameState.tier == 3, "b06 낚시꾼, Silver 승급")
 	for i in 3:
 		await step_on(mark("<"))
 	await expect_map("lake_shore")
+	var choir := {"첫 번째": 2, "두 번째": 0, "세 번째": 3, "네 번째": 1}
+	answers.merge(choir)
+	await talk_mark("3")
+	for k in choir:
+		answers.erase(k)
+	check(Errands.done("frogs"), "의뢰: 개구리 합창단")
 
 	# Gold
 	await gate_to("market")
+	answers["가짜는"] = 2 # 의뢰: 가짜 레코드
+	await talk_mark("6")
+	check(Errands.done("record"), "의뢰: 가짜 레코드 감별")
 	for m in ["1", "2", "3", "4", "5", "!"]:
 		await talk_mark(m)
 	check(GameState.items.has("trade_5"), "시장 교환 퀘스트")
@@ -348,17 +375,21 @@ func run() -> void:
 
 	# Platinum
 	await gate_to("snowfield_1")
+	await talk_mark("3") # 의뢰: 눈사람 찾기
+	await talk_mark("4")
 	await talk_mark("1")
 	await talk_mark("2")
 	check(GameState.flag("snow_pass"), "설원 코코아")
 	await talk_mark("!")
 	await step_on(mark(">"))
 	await expect_map("snowfield_2")
+	await talk_mark("2")
 	await talk_mark("!")
 	check(GameState.items.has("ice_badge"), "얼음 퍼즐: 빙결 배지")
 	await talk_mark("?")
 	await step_on(mark(">"))
 	await expect_map("snow_cave")
+	await talk_mark("5")
 	await talk_mark("3")
 	await talk_mark("!")
 	await step_on(mark(">"))
@@ -372,6 +403,8 @@ func run() -> void:
 	await expect_map("snowfield_2")
 	await step_on(mark("<"))
 	await expect_map("snowfield_1")
+	await talk_mark("3")
+	check(Errands.done("snowman"), "의뢰: 눈사람 찾기")
 
 	# Diamond
 	await gate_to("cave_1")
@@ -380,6 +413,12 @@ func run() -> void:
 	await talk_mark("5")
 	await talk_mark("2")
 	await talk_mark("3")
+	var echo := {"1번째 소리": 0, "2번째 소리": 1, "3번째 소리": 1, "4번째 소리": 3, "5번째 소리": 2, "6번째 소리": 0}
+	answers.merge(echo)
+	await talk_mark("7") # 의뢰: 메아리
+	for k in echo:
+		answers.erase(k)
+	check(Errands.done("echo"), "의뢰: 동굴의 메아리")
 	await step_on(mark(">"))
 	await expect_map("cave_2")
 	await pad_to("5", "2")
@@ -429,6 +468,10 @@ func run() -> void:
 	check(GameState.flag("tower2_gate"), "탑 2층 바위 퍼즐")
 	await step_on(Vector2i(6, 1))
 	await expect_map("tower_3")
+	for q in load("res://data/maps/tower_3.gd").EXAM:
+		answers[q[0]] = q[2]
+	await talk_mark("4") # 의뢰: 고수의 시험
+	check(Errands.done("exam"), "의뢰: 고수의 시험")
 	await talk_mark("3")
 	await talk_mark("1")
 	await talk_mark("2")
@@ -452,17 +495,21 @@ func run() -> void:
 
 	# Grand Master
 	await gate_to("castle_gate")
+	await talk_mark("2") # 의뢰: 메이드의 리본
+	await step_on(mark("3"))
 	await talk_mark("1")
 	await talk_mark("!")
 	await talk_mark("?")
 	await step_on(Vector2i(8, 1))
 	await expect_map("castle_hall")
+	await step_on(mark("7"))
 	await talk_mark("3")
 	await talk_mark("5")
 	check(GameState.flag("hall_open"), "성 홀 레버 퍼즐")
 	await talk_mark("6")
 	await step_on(Vector2i(8, 1))
 	await expect_map("castle_gallery")
+	await step_on(mark("9"))
 	for m in ["1", "2", "3", "4", "8"]:
 		await talk_mark(m)
 	await push(mark("5"), Vector2i.RIGHT, 6)
@@ -505,6 +552,8 @@ func run() -> void:
 	for m in ["castle_library", "castle_gallery", "castle_hall", "castle_gate"]:
 		await step_on(mark("<"))
 		await expect_map(m)
+	await talk_mark("2")
+	check(Errands.done("ribbon") and Errands.done_count() == Errands.ALL.size(), "지역 의뢰 %d / %d" % [Errands.done_count(), Errands.ALL.size()])
 	await gate_to("town")
 	var before := GameState.points
 	await talk_mark("0")
