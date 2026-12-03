@@ -10,3 +10,8 @@ linux.debug.x86_64 = "res://bin/librhythm_core.linux.template_debug.x86_64.so"
 linux.release.x86_64 = "res://bin/librhythm_core.linux.template_release.x86_64.so"
 windows.debug.x86_64 = "res://bin/librhythm_core.windows.template_debug.x86_64.dll"
 windows.release.x86_64 = "res://bin/librhythm_core.windows.template_release.x86_64.dll"
+
+[dependencies]
+
+linux.x86_64 = { "res://bin/libfmod.so.15": "" }
+windows.x86_64 = { "res://bin/fmod.dll": "" }

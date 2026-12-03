@@ -127,8 +127,9 @@
 | 대화 | 자체 대화창 (얼굴 그래픽, 한 글자씩 출력, 선택지). 대화 데이터는 JSON 또는 리소스 파일 |
 | 게임 상태 | Autoload 싱글톤 `GameState` (스위치, 변수, 티어, 소지 옵션) + `user://` 세이브 |
 | 전투 전환 | 필드 씬을 숨기고 전투 씬을 올림 → 끝나면 복귀 |
-| 리듬 코어 | **C++ GDExtension** (`src/`). 채보 파서, 키음 믹서, 판정, 노트 그리기. 필드와 대화는 GDScript |
-| 오디오 싱크 | 자체 믹서가 섞은 프레임 수 / 믹스 레이트 + `AudioServer.get_time_since_last_mix()` - `AudioServer.get_output_latency()`로 곡 시간 계산 |
+| 리듬 코어 | **C++ GDExtension** (`src/`). 채보 파서, 판정, 노트 그리기. 필드와 대화는 GDScript |
+| 오디오 | **FMOD Core API** (C API). 키음은 미리 샘플로 올려 두고 바로 재생, BGM은 DSP 클럭에 샘플 단위 예약 |
+| 오디오 싱크 | FMOD DSP 클럭 / 출력 샘플 레이트 - DSP 버퍼 길이(추정 출력 지연) - 싱크 보정값으로 곡 시간 계산 |
 | 채보 | osu!mania(.osu, .osz)와 BMS(.bms, .bme, .bml, .pms). 레인 수는 채보를 따름 (4~10) |
 | 채보 제작 | 자체 에디터 대신 osu! 에디터 또는 BMS 에디터(iBMSC 등)로 만들어서 넣음 |
 | V-Archive | [V_ARCHIVE_API.md](V_ARCHIVE_API.md) 참고 |
