@@ -1,0 +1,170 @@
+#include "fmod_keysounds.h"
+
+#include <fmod_errors.h>
+
+#include <godot_cpp/classes/time.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace godot;
+
+namespace {
+
+// 작게 잡을수록 지연이 줄지만, 너무 작으면 소리가 끊긴다. 48kHz에서 256 x 4 = 약 21ms
+constexpr unsigned int DSP_BUFFER_LENGTH = 256;
+constexpr int DSP_BUFFER_COUNT = 4;
+constexpr int SOFTWARE_CHANNELS = 256; // 동시에 실제로 섞는 소리 수
+constexpr int MAX_CHANNELS = 1024;
+constexpr double LOOKAHEAD_SEC = 0.5; // BGM을 이만큼 앞서 예약한다
+
+String fmod_error(const char *p_what, FMOD_RESULT p_result) {
+	return String("FMOD ") + p_what + ": " + FMOD_ErrorString(p_result);
+}
+
+} // namespace
+
+FmodKeysounds::~FmodKeysounds() {
+	stop();
+}
+
+bool FmodKeysounds::init_system() {
+	FMOD_RESULT r = FMOD_System_Create(&system, FMOD_VERSION);
+	if (r != FMOD_OK) {
+		error = fmod_error("System_Create", r);
+		system = nullptr;
+		return false;
+	}
+	FMOD_System_SetDSPBufferSize(system, DSP_BUFFER_LENGTH, DSP_BUFFER_COUNT);
+	FMOD_System_SetSoftwareChannels(system, SOFTWARE_CHANNELS);
+	r = FMOD_System_Init(system, MAX_CHANNELS, FMOD_INIT_NORMAL, nullptr);
+	if (r != FMOD_OK) {
+		// 출력 장치가 없는 경우(서버, 자동 테스트): 소리 없이 시계만 실제 시간으로 돈다
+		UtilityFunctions::push_warning(fmod_error("Init", r) + " -> 소리 없이 진행합니다");
+		FMOD_System_Release(system);
+		system = nullptr;
+		r = FMOD_System_Create(&system, FMOD_VERSION);
+		if (r == FMOD_OK) {
+			FMOD_System_SetOutput(system, FMOD_OUTPUTTYPE_NOSOUND);
+			r = FMOD_System_Init(system, MAX_CHANNELS, FMOD_INIT_NORMAL, nullptr);
+		}
+		if (r != FMOD_OK) {
+			error = fmod_error("Init", r);
+			if (system != nullptr) {
+				FMOD_System_Release(system);
+				system = nullptr;
+			}
+			return false;
+		}
+	}
+	int sample_rate = 48000;
+	FMOD_System_GetSoftwareFormat(system, &sample_rate, nullptr, nullptr);
+	int count = DSP_BUFFER_COUNT;
+	FMOD_System_GetDSPBufferSize(system, &block, &count);
+	rate = (double)sample_rate;
+	// 섞은 소리가 실제로 들리기까지 대기하는 버퍼 길이 (추정값, 나머지는 싱크 보정으로 맞춘다)
+	latency_sec = (double)block * count / rate;
+	FMOD_System_GetMasterChannelGroup(system, &master);
+	return true;
+}
+
+unsigned long long FmodKeysounds::read_clock() const {
+	unsigned long long dsp = 0;
+	unsigned long long parent = 0;
+	FMOD_ChannelGroup_GetDSPClock(master, &dsp, &parent);
+	return parent;
+}
+
+int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms) {
+	stop();
+	error = "";
+	if (!init_system()) {
+		return 0;
+	}
+
+	int failed = 0;
+	for (const String &name : p_chart->get_sound_files()) {
+		PackedByteArray bytes = p_chart->read_asset(name);
+		FMOD_SOUND *sound = nullptr;
+		if (!bytes.is_empty()) {
+			FMOD_CREATESOUNDEXINFO info = {};
+			info.cbsize = sizeof(info);
+			info.length = (unsigned int)bytes.size();
+			// 미리 PCM으로 풀어 두어서 재생할 때 디코딩 지연이 없게 한다
+			FMOD_MODE mode = FMOD_OPENMEMORY | FMOD_CREATESAMPLE | FMOD_LOOP_OFF | FMOD_2D;
+			if (FMOD_System_CreateSound(system, (const char *)bytes.ptr(), mode, &info, &sound) != FMOD_OK) {
+				sound = nullptr;
+			}
+		}
+		if (sound == nullptr) {
+			failed++;
+		}
+		sounds.push_back(sound);
+	}
+
+	// 소리를 모두 읽은 뒤의 클럭을 0초로 잡는다
+	start_clock = read_clock();
+	for (const ChartSound &s : p_chart->get_bgm()) {
+		double frames = std::max(0.0, (s.time_ms + p_lead_in_ms) / 1000.0 * rate);
+		schedule.push_back({ start_clock + (unsigned long long)std::llround(frames), s.sound });
+	}
+	std::stable_sort(schedule.begin(), schedule.end(),
+			[](const Scheduled &a, const Scheduled &b) { return a.clock < b.clock; });
+	last_clock = start_clock;
+	last_clock_usec = Time::get_singleton()->get_ticks_usec();
+	update();
+	return failed;
+}
+
+void FmodKeysounds::stop() {
+	if (system != nullptr) {
+		FMOD_System_Release(system); // 이 시스템으로 만든 소리도 모두 해제된다
+	}
+	system = nullptr;
+	master = nullptr;
+	sounds.clear();
+	schedule.clear();
+	next_scheduled = 0;
+}
+
+void FmodKeysounds::play_now(int p_sound) {
+	if (system == nullptr || p_sound < 0 || p_sound >= (int)sounds.size() || sounds[p_sound] == nullptr) {
+		return;
+	}
+	FMOD_System_PlaySound(system, sounds[p_sound], nullptr, false, nullptr);
+}
+
+void FmodKeysounds::update() {
+	if (system == nullptr) {
+		return;
+	}
+	const unsigned long long horizon = read_clock() + (unsigned long long)(LOOKAHEAD_SEC * rate);
+	while (next_scheduled < schedule.size() && schedule[next_scheduled].clock < horizon) {
+		const Scheduled &e = schedule[next_scheduled++];
+		if (e.sound < 0 || e.sound >= (int)sounds.size() || sounds[e.sound] == nullptr) {
+			continue;
+		}
+		// 멈춘 상태로 만들고 시작 클럭을 정한 뒤 풀어야 정확한 위치에서 시작한다
+		FMOD_CHANNEL *channel = nullptr;
+		if (FMOD_System_PlaySound(system, sounds[e.sound], nullptr, true, &channel) == FMOD_OK) {
+			FMOD_Channel_SetDelay(channel, e.clock, 0, false);
+			FMOD_Channel_SetPaused(channel, false);
+		}
+	}
+	FMOD_System_Update(system);
+}
+
+double FmodKeysounds::get_time_sec() const {
+	if (system == nullptr) {
+		return 0.0;
+	}
+	const unsigned long long clock = read_clock();
+	const uint64_t usec = Time::get_singleton()->get_ticks_usec();
+	if (clock != last_clock) {
+		last_clock = clock;
+		last_clock_usec = usec;
+	}
+	const double since = std::min((double)(usec - last_clock_usec) / 1e6, (double)block / rate);
+	return (double)(clock - start_clock) / rate + since - latency_sec;
+}

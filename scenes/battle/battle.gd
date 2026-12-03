@@ -60,7 +60,9 @@ func _ready() -> void:
 	if chart.get_error() != "":
 		_show_error(chart.get_error())
 		return
-	playfield.start(chart)
+	if not playfield.start(chart):
+		_show_error("오디오(FMOD)를 시작할 수 없습니다. 출력 창의 오류를 확인하세요.")
+		return
 	if playfield.get_failed_sound_count() > 0:
 		push_warning("소리 파일 %d개를 읽지 못했습니다: %s" % [playfield.get_failed_sound_count(), _chart_path])
 	if enemy_max_hp <= 0.0:

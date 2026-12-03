@@ -1,12 +1,12 @@
 #include "rhythm_playfield.h"
 
-#include <godot_cpp/classes/audio_server.hpp>
 #include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -92,14 +92,11 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 		lane_notes[n.lane].push_back((int)notes.size() - 1);
 	}
 
-	stream.instantiate();
-	failed_sounds = stream->load_chart(chart, lead_in_ms);
-	if (player == nullptr) {
-		player = memnew(AudioStreamPlayer);
-		add_child(player);
+	failed_sounds = audio.start(chart, lead_in_ms);
+	if (!audio.is_running()) {
+		UtilityFunctions::push_error(audio.get_error());
+		return false;
 	}
-	player->set_stream(stream);
-	player->play();
 	last_time_ms = -1e18;
 	finished_emitted = false;
 	running = true;
@@ -108,20 +105,14 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 
 void RhythmPlayfield::stop() {
 	running = false;
-	if (player != nullptr) {
-		player->stop();
-	}
+	audio.stop();
 }
 
 double RhythmPlayfield::get_song_time_ms() const {
-	if (stream.is_null()) {
-		return -lead_in_ms;
+	if (!audio.is_running()) {
+		return last_time_ms > -1e17 ? last_time_ms : -lead_in_ms;
 	}
-	double secs = (double)stream->get_frames_mixed() / stream->get_mix_rate();
-	if (player != nullptr && player->is_playing()) {
-		AudioServer *server = AudioServer::get_singleton();
-		secs += server->get_time_since_last_mix() - server->get_output_latency();
-	}
+	double secs = audio.get_time_sec();
 	// 믹스 경계에서 시간이 살짝 뒤로 가지 않도록 단조 증가로 만든다
 	last_time_ms = std::max(last_time_ms, secs * 1000.0 - lead_in_ms - offset_ms);
 	return last_time_ms;
@@ -179,7 +170,7 @@ void RhythmPlayfield::press(int p_lane, double p_time) {
 	// 키음: 다음 노트의 소리, 레인에 노트가 더 없으면 마지막 노트의 소리
 	int sound_note = cursor < ids.size() ? ids[cursor] : (ids.empty() ? -1 : ids.back());
 	if (sound_note >= 0 && notes[sound_note].sound >= 0) {
-		stream->play_now(notes[sound_note].sound);
+		audio.play_now(notes[sound_note].sound);
 	}
 	if (cursor >= ids.size()) {
 		return;
@@ -232,6 +223,7 @@ void RhythmPlayfield::_process(double p_delta) {
 	if (!running) {
 		return;
 	}
+	audio.update();
 	double t = get_song_time_ms();
 	bool all_done = true;
 	for (int lane = 0; lane < key_count; lane++) {

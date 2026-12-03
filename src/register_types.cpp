@@ -1,4 +1,3 @@
-#include "keysound_stream.h"
 #include "rhythm_chart.h"
 #include "rhythm_playfield.h"
 
@@ -14,8 +13,6 @@ static void initialize_rhythm_core(ModuleInitializationLevel p_level) {
 		return;
 	}
 	GDREGISTER_CLASS(RhythmChart);
-	GDREGISTER_CLASS(KeysoundStream);
-	GDREGISTER_CLASS(KeysoundPlayback);
 	GDREGISTER_CLASS(RhythmPlayfield);
 }
 

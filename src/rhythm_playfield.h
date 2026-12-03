@@ -1,9 +1,8 @@
 #pragma once
 
-#include "keysound_stream.h"
+#include "fmod_keysounds.h"
 #include "rhythm_chart.h"
 
-#include <godot_cpp/classes/audio_stream_player.hpp>
 #include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node2d.hpp>
@@ -68,8 +67,7 @@ private:
 	double offset_ms = 0.0;
 
 	Ref<RhythmChart> chart;
-	Ref<KeysoundStream> stream;
-	AudioStreamPlayer *player = nullptr;
+	FmodKeysounds audio;
 	int key_count = 0;
 	bool has_scratch = false;
 	bool running = false;
