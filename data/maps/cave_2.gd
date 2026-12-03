@@ -32,7 +32,7 @@ func bgm() -> String:
 
 func setup() -> void:
 	exit_to(at("<"), Vector2i.LEFT, "cave_1", ")")
-	exit_to(at(">"), Vector2i.RIGHT, "cave_boss", "{")
+	exit_to(at(">"), Vector2i.RIGHT, "cave_3", "{")
 	pad(at("5"), [at("2"), at("3"), at("4")])
 	pad(at("6"), [at("1")])
 	pad(at("7"), [at("0"), at("1")], 0.9)

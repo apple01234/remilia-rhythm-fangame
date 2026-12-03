@@ -13,7 +13,7 @@ func layout() -> Array:
 		"T...{......}..........(......T",
 		"T...=......=..........=......T",
 		"T...=......=..........=......T",
-		"T..1=..2...=...3......=...,..T",
+		"T..1=..2...=...3..0...=...,..T",
 		"T...=......=..........=...TTTT",
 		"T===========================9>",
 		"T........=.............=...TTT",
@@ -21,7 +21,7 @@ func layout() -> Array:
 		"T........=......+......=.....T",
 		"T..6.....=....,....7...=..8..T",
 		"T.~~~~...=.............=.....T",
-		"T.~~~~...===============.....T",
+		"T&~~~~...===============.....T",
 		"T.~~~~$.............,........T",
 		"T,.......;............._.....T",
 		"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -59,6 +59,34 @@ func setup() -> void:
 	sign_post(at(";"), ["사돌 마을", "북쪽: 사자네 집, 룰렛 상점, 트기장   동쪽: 고철 광산", "광장의 래더 게이트로 열린 지역에 바로 갈 수 있다."])
 	chest(at("!"), "town_chest", {"points": 50})
 	pickup(at("$"), "town_pond", {"points": 30})
+	person("postman", at("0"), talk_postman, Vector2i.DOWN, not flag("mail_got") or (mail_done() == MAIL.size() and not flag("mail_reward")))
+	cub(at("&"), "town", ["연못에 비친 내 얼굴 보다가 길을 잃었어..."])
+
+
+func talk_postman() -> void:
+	if flag("mail_reward"):
+		await say("postman", ["덕분에 편지가 다 제자리를 찾았어. 사돌 마을 우체국은 언제나 열려 있다네!"])
+		return
+	if not flag("mail_got"):
+		await say("postman", [
+			"레엄령 때문에 래더 길이 막혀서 편지가 산더미야...",
+			"자네, 래더를 올라간다고? 그럼 가는 길에 이 편지 좀 전해 주겠나?",
+			"받는 사람은 고철 광산의 광부 동생, 구릿빛 톨게이트 직원, 얼음 동굴 은둔자, 그리고... 스칼렛 성의 서고지기 메이드.",
+			"마지막 건 좀 멀지? 하하. 서두를 필요는 없어. 다 전하면 다시 들러 주게.",
+		])
+		set_flag("mail_got")
+		unmark("postman")
+		give_item("letters")
+		return
+	var left := MAIL.size() - mail_done()
+	if left > 0:
+		await say("postman", ["아직 %d통 남았네. 받는 사람 머리 위에 !가 떠 있을 거야." % left])
+		return
+	await say("postman", ["전부 전했다고? 스칼렛 성까지! 대단하군.", "이건 우체국에서 주는 감사의 표시야."])
+	set_flag("mail_reward")
+	unmark("postman")
+	take_item("letters")
+	give_points(200)
 
 
 func free_play_terminal() -> void:

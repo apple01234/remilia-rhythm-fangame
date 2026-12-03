@@ -27,7 +27,7 @@ func bgm() -> String:
 
 func setup() -> void:
 	exit_to(at("<"), Vector2i.LEFT, "lake_shore", ")")
-	exit_to(at(">"), Vector2i.RIGHT, "lake_dock", "{")
+	exit_to(at(">"), Vector2i.RIGHT, "lake_reeds", "{")
 	lever(at("1"), "lake_a")
 	lever(at("2"), "lake_b")
 	gate(at("&"), "lake_a")

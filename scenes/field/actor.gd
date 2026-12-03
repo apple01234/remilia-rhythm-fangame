@@ -141,6 +141,11 @@ func _draw() -> void:
 		"portal":
 			for k in 3:
 				draw_arc(Vector2.ZERO, 8 + k * 6 + sin(_time * 3 + k) * 2, 0, TAU, 24, Color(0.9, 0.2, 0.35, 0.8 - k * 0.2), 3)
+		"note":
+			var lit: bool = data.get("lit", false)
+			draw_rect(Rect2(-20, -20, 40, 40), Color(0.12, 0.08, 0.12))
+			draw_rect(Rect2(-16, -16, 32, 32), Color(1.0, 0.35, 0.45) if lit else Color(0.38, 0.32, 0.42))
+			draw_string(ThemeDB.fallback_font, Vector2(-16, 7), data.get("label", ""), HORIZONTAL_ALIGNMENT_CENTER, 32, 20, Color.WHITE)
 		"sparkle":
 			var r := 6 + sin(_time * 6) * 3
 			draw_line(Vector2(-r, 0), Vector2(r, 0), Color(1, 1, 0.7), 2)

@@ -6,9 +6,9 @@ extends MapScript
 func layout() -> Array:
 	return [
 		"XXXXXXXXXXXXXXXXXX",
-		"XtttttttL}tttttttX",
+		"XtttttttLttttttttX",
 		"XXXXXXXX!XXXXXXXXX",
-		"XtttttttCttttttttX",
+		"Xtttttt}CttttttttX",
 		"Xt1tttttCttttt2ttX",
 		"XtPtt3ttCtt4ttPttX",
 		"XtttttttCttttttttX",

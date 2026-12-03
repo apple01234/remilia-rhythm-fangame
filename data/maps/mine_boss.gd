@@ -30,7 +30,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	exit_to(at("<"), Vector2i.DOWN, "mine_2", "}")
+	exit_to(at("<"), Vector2i.DOWN, "mine_3", "}")
 	person("foreman", at("1"), talk_foreman, Vector2i.DOWN, not GameState.won("b03"))
 	chest(at("2"), "mine_boss_chest", {"points": 80})
 

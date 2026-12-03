@@ -56,6 +56,27 @@ func _ready() -> void:
 	check(b.options.has("random") and sorted == [0, 1, 2, 3], "룰렛 마술사: 랜덤 강제")
 	b.queue_free()
 
+	# 퍼센트 판정과 RUSH: 모두 100%면 RUSH가 오르고, MISS면 x1로 돌아간다
+	b = make("b02", [])
+	for i in 30:
+		b._on_judged("PERFECT", 1.0, i % 4)
+	check(b.rush_level == 2 and b.judge_label.text == "100%", "RUSH x2, 100% 표시")
+	b._on_judged("MISS", 0.0, 0)
+	check(b.rush_level == 1 and b.rush_gauge == 0.0 and b.judge_label.text == "MISS", "MISS면 RUSH 초기화")
+	check(b.rank_of(99.5) == "S+" and b.rank_of(94.0) == "A" and b.rank_of(50.0) == "D", "결과 등급")
+	b.queue_free()
+
+	# 최종전(적 HP 비율이 가장 높음)도 평균 80%로 치면 곡이 끝나기 전에 이긴다
+	for rate in [1.0, 0.8]:
+		b = make("b12", [])
+		var n: int = b.playfield.get_max_judgments()
+		for i in n:
+			if b._ended:
+				break
+			b._on_judged("GREAT", rate, i % 4)
+		check(b._ended and b.enemy_hp <= 0.0, "b12: 모두 %d%%로 치면 승리" % int(rate * 100))
+		b.queue_free()
+
 	b = make("b01", [])
 	check(b.enemy_max_hp > b._perfect_damage(b.playfield.get_max_judgments()), "프롤로그: 만점이어도 이길 수 없다")
 	b.queue_free()

@@ -28,7 +28,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	exit_to(at("<"), Vector2i.DOWN, "cave_2", "}")
+	exit_to(at("<"), Vector2i.DOWN, "cave_3", "}")
 	person("magician", at("1"), talk_magician, Vector2i.DOWN, not GameState.won("b10"))
 	chest(at("2"), "cave_boss_chest", {"points": 150})
 

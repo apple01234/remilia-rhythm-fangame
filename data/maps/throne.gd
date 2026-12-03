@@ -31,7 +31,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	exit_to(at("<"), Vector2i.DOWN, "castle_gallery", "}")
+	exit_to(at("<"), Vector2i.DOWN, "castle_library", "}")
 	person("remilia", at("1"), talk_remilia, Vector2i.DOWN, not GameState.won("b12"))
 	if not GameState.won("b12"):
 		for c in all_at("!"):

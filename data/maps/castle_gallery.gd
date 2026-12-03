@@ -5,9 +5,9 @@ extends MapScript
 func layout() -> Array:
 	return [
 		"XXXXXXXXXXXXXXXXXXXX",
-		"XtttttttttL}tttttttX",
+		"XtttttttttLttttttttX",
 		"XXXXXXXXXX!XXXXXXXXX",
-		"Xt1tt2tttttttt3tt4tX",
+		"Xt1tt2tttt}ttt3tt4tX",
 		"XttttttttttttttttttX",
 		"XtttttCCCCCCCCtttttX",
 		"Xtt5ttttt6tttttt7ttX",
@@ -30,7 +30,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	door(Vector2i(10, 1), "throne", "{", Vector2i.UP)
+	door(Vector2i(10, 1), "castle_library", "{", Vector2i.UP)
 	exit_to(at("<"), Vector2i.DOWN, "castle_hall", "}")
 	gate(at("!"), "gallery_open")
 	plate(at("6"))

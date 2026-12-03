@@ -33,7 +33,7 @@ func bgm() -> String:
 
 func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "snowfield_1", "}")
-	exit_to(at(">"), Vector2i.UP, "ice_stage", "{")
+	exit_to(at(">"), Vector2i.UP, "snow_cave", "{")
 	chest(at("!"), "ice_badge_chest", {"item": "ice_badge"})
 	var lock := gate(at("?"), "ice_door")
 	lock.on_interact = open_lock

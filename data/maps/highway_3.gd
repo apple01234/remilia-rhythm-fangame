@@ -26,7 +26,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	exit_to(at("<"), Vector2i.DOWN, "highway_2", "}")
+	exit_to(at("<"), Vector2i.DOWN, "highway_4", "}")
 	person("wrecker", at("1"), talk_wrecker, Vector2i.DOWN, not GameState.won("b04"))
 	chest(at("2"), "hw3_chest", {"points": 90})
 	sign_post(at(";"), ["렉카 차고", "\"사고 난 도전자 견인합니다. 24시간 영업\""])

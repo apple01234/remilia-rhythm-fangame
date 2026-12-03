@@ -30,7 +30,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	door(Vector2i(7, 1), "tower_top", "{", Vector2i.UP)
+	door(Vector2i(7, 1), "tower_5", "{", Vector2i.UP)
 	exit_to(at("<"), Vector2i.DOWN, "tower_3", "}")
 	lever(at("1"), "tower4_lever")
 	gate(at("!"), "tower4_lever")

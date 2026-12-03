@@ -38,7 +38,7 @@ func bgm() -> String:
 
 func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "highway_1", "}")
-	exit_to(at(">"), Vector2i.UP, "highway_3", "{")
+	exit_to(at(">"), Vector2i.UP, "highway_4", "{")
 	person("driver", at("1"), talk_driver)
 	sign_post(at(";"), ["구릿빛 휴게소", "\"졸음운전보다 무서운 건 레엄령\""])
 	chest(at("!"), "hw2_chest", {"points": 70})

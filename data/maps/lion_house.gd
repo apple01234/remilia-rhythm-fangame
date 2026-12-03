@@ -27,7 +27,14 @@ func title() -> String:
 func setup() -> void:
 	if not flag("met_lion"):
 		lion = person("lion", at("1"), func(): pass, Vector2i.LEFT)
-	sign_post(at("2"), ["벽에 사돌단 깃발이 걸려 있다.", "\"즐겁게 치고, 끝까지 올라간다\""])
+	sign_post(at("2"), ["벽에 사돌단 깃발이 걸려 있다.", "\"즐겁게 치고, 끝까지 올라간다\"", "그 아래에 쪽지가 붙어 있다: \"아기 사자들이 래더 여기저기서 길을 잃었어요. 보면 집으로 보내 주세요! (%d / %d)\"" % [cubs_found(), CUBS.size()]])
+	# 집으로 돌아온 아기 사자들
+	var spots := [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1), Vector2i(6, 1), Vector2i(7, 1), Vector2i(8, 1), Vector2i(1, 3), Vector2i(9, 3)]
+	var k := 0
+	for id in CUBS:
+		if flag("cub_" + id):
+			person("cub", spots[k], cub_home, Vector2i.DOWN, GameState.get_var("cubs_rewarded") < cubs_found())
+			k += 1
 	door(Vector2i(5, 6), "town", "{", Vector2i.DOWN)
 
 
@@ -59,6 +66,25 @@ func on_enter() -> void:
 	await say("lion", ["난 마을 광장에 먼저 가 있을게. 막히면 언제든 말 걸어!"])
 	await walk(lion, "ddlld")
 	remove(lion)
+
+
+func cub_home() -> void:
+	var found := cubs_found()
+	var paid := GameState.get_var("cubs_rewarded")
+	if found <= paid:
+		await say("cub", ["집이 최고야! 사돌단 만세!"])
+		return
+	await say("cub", ["데려다줘서 고마워! 이거, 우리가 모은 거야."])
+	GameState.set_var("cubs_rewarded", found)
+	give_points((found - paid) * 60)
+	for a in field.actors.get_children():
+		if a is Actor and a.data.get("id", "") == "cub":
+			a.data["mark"] = false
+			a.queue_redraw()
+	if found == CUBS.size() and not flag("cubs_all"):
+		set_flag("cubs_all")
+		await say("cub", ["우리 아홉 마리 다 모였다! 이제 우리도 사돌단이야!", "{player}한테 주는 특별 선물!"])
+		give_points(300)
 
 
 func bgm() -> String:

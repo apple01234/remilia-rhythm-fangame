@@ -33,7 +33,7 @@ func bgm() -> String:
 
 func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "mine_1", "}")
-	exit_to(at(">"), Vector2i.UP, "mine_boss", "{")
+	exit_to(at(">"), Vector2i.UP, "mine_3", "{")
 	lever(at("1"), "m2_a")
 	lever(at("2"), "m2_b")
 	gate(at("&"), "m2_a")

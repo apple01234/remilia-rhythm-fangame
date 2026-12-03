@@ -13,9 +13,9 @@ const QUIZ := [
 func layout() -> Array:
 	return [
 		"wwwwwwwwwwwwwwww",
-		"wttttttL}ttttttw",
+		"wttttttLtttttttw",
 		"wwwwwww!wwwwwwww",
-		"wttttttttttttttw",
+		"wtttttt}tttttttw",
 		"wtt1tttttttt2ttw",
 		"wttttttttttttttw",
 		"wttttttttttttttw",

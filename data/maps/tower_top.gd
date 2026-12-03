@@ -28,7 +28,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	exit_to(at("<"), Vector2i.DOWN, "tower_4", "}")
+	exit_to(at("<"), Vector2i.DOWN, "tower_5", "}")
 	person("keeper", at("1"), talk_keeper, Vector2i.DOWN, not GameState.won("b11"))
 	chest(at("2"), "tower_top_chest", {"points": 200})
 	if GameState.won("b11"):

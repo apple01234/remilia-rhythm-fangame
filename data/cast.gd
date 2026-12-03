@@ -33,6 +33,17 @@ const PEOPLE := {
 	"snow": {"name": "설원 주민", "body": Color(0.85, 0.3, 0.3), "hair": Color(0.25, 0.2, 0.2), "hat": Color(0.9, 0.9, 0.95)},
 	"spelunker": {"name": "탐험가", "body": Color(0.45, 0.4, 0.3), "hair": Color(0.6, 0.35, 0.15), "hat": Color(0.6, 0.5, 0.3)},
 	"challenger": {"name": "도전자", "body": Color(0.3, 0.3, 0.3), "hair": Color(0.1, 0.1, 0.1)},
+	# 추가 지역 주민
+	"cub": {"name": "아기 사자", "body": Color(1.0, 0.82, 0.4), "hair": Color(0.85, 0.55, 0.2), "lion": true},
+	"postman": {"name": "우체부", "body": Color(0.2, 0.45, 0.3), "hair": Color(0.25, 0.15, 0.1), "hat": Color(0.2, 0.45, 0.3)},
+	"mine_brother": {"name": "광부 동생", "body": Color(0.55, 0.45, 0.3), "hair": Color(0.3, 0.2, 0.1), "hat": Color(0.95, 0.8, 0.2)},
+	"rest_clerk": {"name": "톨게이트 직원", "body": Color(0.2, 0.3, 0.6), "hair": Color(0.15, 0.1, 0.1), "hat": Color(0.2, 0.3, 0.6)},
+	"reed_kid": {"name": "갈대숲 아이", "body": Color(0.4, 0.75, 0.55), "hair": Color(0.35, 0.25, 0.15)},
+	"keeper_w": {"name": "창고지기", "body": Color(0.5, 0.35, 0.2), "hair": Color(0.6, 0.6, 0.6)},
+	"hermit": {"name": "얼음 동굴 은둔자", "body": Color(0.6, 0.7, 0.8), "hair": Color(0.95, 0.95, 0.95)},
+	"miner_ghost": {"name": "수정 광부", "body": Color(0.5, 0.6, 0.9), "hair": Color(0.3, 0.3, 0.5), "hat": Color(0.7, 0.8, 1.0)},
+	"combo_sage": {"name": "콤보 현자", "body": Color(0.9, 0.9, 0.95), "hair": Color(0.7, 0.7, 0.75)},
+	"librarian": {"name": "서고지기 메이드", "body": Color(0.2, 0.1, 0.25), "hair": Color(0.9, 0.85, 0.95), "hat": Color(0.98, 0.98, 1.0)},
 	"maid": {"name": "성의 메이드", "body": Color(0.15, 0.15, 0.2), "hair": Color(0.85, 0.85, 0.9), "hat": Color(0.98, 0.98, 1.0)},
 }
 

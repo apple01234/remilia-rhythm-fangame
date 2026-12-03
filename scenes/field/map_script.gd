@@ -316,6 +316,58 @@ func blackbox_chip(cell: Vector2i, flag_id: String) -> void:
 	)
 
 
+## 숨은 아기 사자 (지역마다 하나). 말을 걸면 사자네 집으로 돌아가고, 거기서 보상을 받는다
+const CUBS := ["town", "mine", "highway", "lake", "market", "snow", "cave", "tower", "castle"]
+
+
+func cub(cell: Vector2i, id: String, lines: Array) -> void:
+	if flag("cub_" + id):
+		return
+	var a := person("cub", cell, func(): pass)
+	a.on_interact = func():
+		await say("cub", lines + ["사자네 집? 거기가 우리 집이야! 먼저 가 있을게!"])
+		set_flag("cub_" + id)
+		remove(a)
+		await narrate(["아기 사자가 사자네 집으로 돌아갔다. (%d / %d)" % [cubs_found(), CUBS.size()]])
+
+
+static func cubs_found() -> int:
+	var n := 0
+	for id in CUBS:
+		n += 1 if GameState.flag("cub_" + id) else 0
+	return n
+
+
+## 우편 배달 (마을 우체부의 부탁). 편지를 받은 뒤 이 사람에게 말을 걸면 전한다
+const MAIL := ["mine_brother", "rest_clerk", "hermit", "librarian"]
+
+
+func mail_person(id: String, cell: Vector2i, lines: Array, letter_lines: Array, facing := Vector2i.DOWN) -> Actor:
+	var pending := func() -> bool: return flag("mail_got") and not flag("mail_" + id)
+	return person(id, cell, func():
+		if pending.call():
+			set_flag("mail_" + id)
+			unmark(id)
+			await say(id, letter_lines)
+			give_points(50)
+			await narrate(["편지를 전했다. (%d / %d)" % [mail_done(), MAIL.size()]])
+		else:
+			await say(id, lines)
+	, facing, pending.call())
+
+
+static func mail_done() -> int:
+	var n := 0
+	for id in MAIL:
+		n += 1 if GameState.flag("mail_" + id) else 0
+	return n
+
+
+## 노트 칸: 밟으면 빛난다. on_step은 맵 스크립트가 정한다
+func note(cell: Vector2i, label: String, on_step: Callable) -> Actor:
+	return spawn("note", cell, {"solid": false, "data": {"label": label, "lit": false}, "on_step": on_step})
+
+
 ## 래더 게이트: 열린 지역으로 순간이동
 func ladder_gate() -> void:
 	var dests := []

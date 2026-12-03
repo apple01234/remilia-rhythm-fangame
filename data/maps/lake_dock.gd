@@ -29,7 +29,7 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	exit_to(at("<"), Vector2i.LEFT, "lake_islands", ")")
+	exit_to(at("<"), Vector2i.LEFT, "lake_reeds", "}")
 	person("fisher", at("1"), talk_fisher, Vector2i.DOWN, not GameState.won("b06"))
 	chest(at("2"), "dock_chest", {"points": 100})
 	sign_post(at(";"), ["\"고기는 기다리는 자에게 온다\""])

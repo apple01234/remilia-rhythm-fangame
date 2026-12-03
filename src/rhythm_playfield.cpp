@@ -200,12 +200,15 @@ void RhythmPlayfield::press(int p_lane, double p_time) {
 	if (n.state != WAITING || diff > MISS_MS * judge_scale) {
 		return; // 너무 일찍 누름
 	}
+	// 정확도: 20ms 안이면 100%, 그 뒤로 11ms마다 10%씩 내려가고 최소 10%
+	double d = diff / judge_scale;
+	float rate = d <= 20.0 ? 1.0f : std::max(0.1f, 1.0f - 0.1f * (float)std::ceil((d - 20.0) / 11.0));
 	if (diff <= PERFECT_MS * judge_scale) {
-		judge("PERFECT", 1.0f, p_lane);
+		judge("PERFECT", rate, p_lane);
 	} else if (diff <= GREAT_MS * judge_scale) {
-		judge("GREAT", 0.8f, p_lane);
+		judge("GREAT", rate, p_lane);
 	} else {
-		judge("GOOD", 0.5f, p_lane);
+		judge("GOOD", rate, p_lane);
 	}
 	n.state = n.end_ms > n.time_ms ? HOLDING : DONE;
 }

@@ -17,7 +17,7 @@ func layout() -> Array:
 		"T.GGGGGGGGGGGGGGGGGGGGGG.T",
 		"T.GKKKGGGGGGGGGGGGGGGGGG.T",
 		"T.GG5GGGGGGGGGGGGGGG!GGG.T",
-		"T.....%.......,..........T",
+		"T.....%.......,.........)>",
 		"T.....+..................T",
 		"TTTTTTTTTTTTTTTTTTTTTTTTTT",
 	]
@@ -36,14 +36,21 @@ func bgm() -> String:
 
 
 func setup() -> void:
-	door(Vector2i(12, 3), "market_hall", "@", Vector2i.UP)
+	trigger(Vector2i(12, 3), func():
+		if not has_item("guild_invite"):
+			await say("guild", ["(문 너머에서) 초대장 없는 사람은 못 들어와! 초대장은 동쪽 창고 금고에 있다네."])
+			field.player.reset_to(Vector2i(12, 4), Vector2i.DOWN)
+			return
+		await go("market_hall", "@", Vector2i.UP)
+	)
+	exit_to(at(">"), Vector2i.RIGHT, "market_warehouse", "{")
 	place_gate()
 	trader("merchant", at("1"), "", "trade_1", ["어서 와! 처음 왔구나. 사과 하나 먹어 봐, 공짜야!", "시장에선 물건을 바꾸고 또 바꾸는 게 재미지."])
 	trader("villager", at("2"), "trade_1", "trade_2", ["그 사과 싱싱하네! 내 사과 주스랑 바꿀래?"])
 	trader("kid", at("3"), "trade_2", "trade_3", ["사과 주스다! 내 주스 쿠폰 묶음 줄게, 바꾸자!"])
 	trader("metronome", at("4"), "trade_3", "trade_4", ["쿠폰 묶음이라... 마침 목이 말랐는데.", "이 낡은 헤드폰이랑 바꾸지. 음질은 의외로 좋다네."])
 	trader("dealer", at("5"), "trade_4", "trade_5", ["오, 그 헤드폰! 리듬게이머들 사이에서 전설인 모델인데?", "골드 레코드랑 바꿔 주지. 조합장이 탐내던 물건이야."])
-	sign_post(at(";"), ["황금 시장", "\"바꾸고, 또 바꾸고, 결국 금이 된다\"", "북쪽 건물: 상인 조합"])
+	sign_post(at(";"), ["황금 시장", "\"바꾸고, 또 바꾸고, 결국 금이 된다\"", "북쪽 건물: 상인 조합 (초대장 필요)", "동쪽 길: 시장 창고"])
 	chest(at("!"), "market_chest", {"points": 100})
 
 
