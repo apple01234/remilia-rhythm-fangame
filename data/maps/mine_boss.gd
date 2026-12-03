@@ -1,0 +1,60 @@
+extends MapScript
+## 반장실: Iron 승급전 b03 광산 반장
+
+
+func layout() -> Array:
+	return [
+		"##############",
+		"#::::::::::::#",
+		"#:r::::1:::r:#",
+		"#:r::::::::r:#",
+		"#:r::2:::::r:#",
+		"#:r::::::::r:#",
+		"#:rrrrrrrrrr:#",
+		"#::::::::::::#",
+		"#::::::{:::::#",
+		"#######<######",
+	]
+
+
+func base_tile() -> String:
+	return ":"
+
+
+func title() -> String:
+	return "반장실"
+
+
+func bgm() -> String:
+	return "mine"
+
+
+func setup() -> void:
+	exit_to(at("<"), Vector2i.DOWN, "mine_2", "}")
+	person("foreman", at("1"), talk_foreman, Vector2i.DOWN, not GameState.won("b03"))
+	chest(at("2"), "mine_boss_chest", {"points": 80})
+
+
+func talk_foreman() -> void:
+	if GameState.won("b03"):
+		await say("foreman", ["구릿빛 고속도로는 래더 게이트로 가면 된다.", "거긴 교통사고가 잦은 곳이야. 차 조심하고."])
+		return
+	await say("foreman", [
+		"수습생을 이기고 여기까지 왔다고?",
+		"레엄령 이후로 승급전 보러 오는 놈은 처음이군.",
+		"Iron 승급전이다. 녹슬었다고 무시하지 마라!",
+	])
+	if await ask("foreman", "승급전을 시작할까?", ["시작!", "준비하고 올게요"]) != 0:
+		return
+	if not await battle("b03"):
+		return
+	set_tier(1)
+	await say("foreman", [
+		"허허, 손이 빠르군. 합격이다!",
+		"옛날 생각나는군. REMILIA도 처음엔 여기서 시작했지.",
+		"그땐 \"저격 환영!\"이라며 래더를 웃으면서 돌던 애였는데...",
+		"레엄령이라니, 무슨 일이 있었던 걸까.",
+		"구릿빛 고속도로로 가는 래더 게이트를 열어 두마.",
+	])
+	Dialogue.toast("래더 게이트에 구릿빛 고속도로가 열렸다!")
+	unmark("foreman")

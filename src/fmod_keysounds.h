@@ -25,6 +25,8 @@ public:
 	// 재생 시작부터 지금 들리는 위치까지의 시간(초)
 	double get_time_sec() const;
 	bool is_running() const { return system != nullptr; }
+	// 0~1. 시작 전에 정해 두어도 된다
+	void set_volume(float p_volume);
 	String get_error() const { return error; }
 
 private:
@@ -43,6 +45,7 @@ private:
 	unsigned int block = 256; // DSP 버퍼 한 블록의 샘플 수
 	double latency_sec = 0.0;
 	String error;
+	float volume = 1.0f;
 
 	// 클럭은 블록 단위로만 올라가므로, 블록 사이는 실제 시간으로 메운다.
 	mutable unsigned long long last_clock = 0;

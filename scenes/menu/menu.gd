@@ -1,0 +1,145 @@
+extends CanvasLayer
+## 필드 메뉴 (X): 상태, 옵션 장착, 아이템, 설정, 저장, 타이틀로
+
+signal closed
+
+const SETTINGS := preload("res://scenes/settings/settings.tscn")
+const PAGES := ["상태", "옵션 장착", "아이템", "설정", "저장", "타이틀로", "닫기"]
+
+var _menu: ItemList
+var _sub: ItemList
+var _detail: Label
+var _page := ""
+var _busy := false
+
+
+func _ready() -> void:
+	var left := Ui.make_panel(self, Rect2(40, 40, 300, 640), "메뉴")
+	_menu = Ui.item_list(PAGES)
+	left.add_child(_menu)
+	var right := Ui.make_panel(self, Rect2(360, 40, 880, 640), "")
+	_sub = Ui.item_list([])
+	_sub.custom_minimum_size = Vector2(0, 300)
+	right.add_child(_sub)
+	_detail = Ui.label("", 20)
+	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(_detail)
+	_sub.item_selected.connect(func(_i): _update_detail())
+	_menu.item_selected.connect(func(_i): _preview())
+	_menu.grab_focus()
+	_preview()
+
+
+func _preview() -> void:
+	_page = PAGES[_menu.get_selected_items()[0]]
+	_sub.clear()
+	_detail.text = ""
+	match _page:
+		"상태":
+			_detail.text = _status_text()
+		"옵션 장착":
+			for id in GameState.options_owned:
+				_sub.add_item(("[장착] " if id in GameState.options_equipped else "       ") + Options.name_of(id))
+			if GameState.options_owned.is_empty():
+				_detail.text = "가진 옵션이 없습니다. 사돌 마을 룰렛 상점에서 얻을 수 있습니다."
+		"아이템":
+			for id in GameState.items:
+				_sub.add_item("%s  x%d" % [Items.name_of(id), GameState.items[id]])
+			if GameState.items.is_empty():
+				_detail.text = "아이템이 없습니다."
+		"저장":
+			_detail.text = "지금 위치에서 저장합니다.\n" + GameState.save_summary()
+		"타이틀로":
+			_detail.text = "저장하지 않은 진행은 사라집니다."
+	if _sub.item_count > 0:
+		_sub.select(0)
+		_update_detail()
+
+
+func _update_detail() -> void:
+	var sel := _sub.get_selected_items()
+	if sel.is_empty():
+		return
+	if _page == "옵션 장착":
+		var id: String = GameState.options_owned[sel[0]]
+		_detail.text = "%s\n%s\n\n장착 %d/%d  [Z] 끼우기/빼기" % [Options.name_of(id), Options.ALL[id]["desc"], GameState.options_equipped.size(), GameState.MAX_EQUIPPED]
+	elif _page == "아이템":
+		_detail.text = Items.desc_of(GameState.items.keys()[sel[0]])
+
+
+func _status_text() -> String:
+	var won := 0
+	for id in Battles.ALL:
+		if GameState.won(id):
+			won += 1
+	var card := ""
+	if not GameState.varchive.is_empty():
+		card = "\nV-ARCHIVE 4B: %s / %s" % [GameState.varchive.get("tier", "-"), GameState.varchive.get("dj_class", "-")]
+	var eq := []
+	for o in GameState.options_equipped:
+		eq.append(Options.name_of(o))
+	return "%s\n\n목표: %s\n\n래더 티어: %s\n포인트: %d P\n리듬 전투: %d / 12판 승리\n장착 옵션: %s\n플레이 시간: %s%s" % [
+		GameState.player_name(), World.objective(), GameState.tier_name(), GameState.points, won,
+		", ".join(eq) if not eq.is_empty() else "없음", GameState.format_time(GameState.playtime), card]
+
+
+func _input(event: InputEvent) -> void:
+	if _busy or event.is_echo():
+		return
+	var in_sub := _sub.has_focus()
+	if event.is_action_pressed("cancel"):
+		get_viewport().set_input_as_handled()
+		if in_sub:
+			_menu.grab_focus()
+		else:
+			closed.emit()
+	elif event.is_action_pressed("interact"):
+		get_viewport().set_input_as_handled()
+		if in_sub:
+			_use_sub()
+		else:
+			_open_page()
+
+
+func _open_page() -> void:
+	match _page:
+		"옵션 장착", "아이템":
+			if _sub.item_count > 0:
+				_sub.grab_focus()
+		"설정":
+			_busy = true
+			var s := SETTINGS.instantiate()
+			add_child(s)
+			await s.closed
+			s.queue_free()
+			_busy = false
+			_menu.grab_focus()
+		"저장":
+			Dialogue.toast("저장했습니다" if Game.save() else "저장하지 못했습니다")
+			_preview()
+		"타이틀로":
+			_busy = true
+			var i: int = await Dialogue.choose("", "타이틀로 돌아갈까요?", ["돌아가기", "취소"])
+			_busy = false
+			if i == 0:
+				closed.emit()
+				Game.to_title()
+		"닫기":
+			closed.emit()
+
+
+func _use_sub() -> void:
+	if _page != "옵션 장착":
+		return
+	var i: int = _sub.get_selected_items()[0]
+	var id: String = GameState.options_owned[i]
+	if id in GameState.options_equipped:
+		GameState.options_equipped.erase(id)
+	elif GameState.options_equipped.size() < GameState.MAX_EQUIPPED:
+		GameState.options_equipped.append(id)
+	else:
+		Dialogue.toast("옵션은 %d개까지 낄 수 있습니다" % GameState.MAX_EQUIPPED)
+	_preview()
+	_sub.select(i)
+	_update_detail()
+	_sub.grab_focus()

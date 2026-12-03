@@ -66,6 +66,7 @@ bool FmodKeysounds::init_system() {
 	// 섞은 소리가 실제로 들리기까지 대기하는 버퍼 길이 (추정값, 나머지는 싱크 보정으로 맞춘다)
 	latency_sec = (double)block * count / rate;
 	FMOD_System_GetMasterChannelGroup(system, &master);
+	FMOD_ChannelGroup_SetVolume(master, volume);
 	return true;
 }
 
@@ -126,6 +127,13 @@ void FmodKeysounds::stop() {
 	sounds.clear();
 	schedule.clear();
 	next_scheduled = 0;
+}
+
+void FmodKeysounds::set_volume(float p_volume) {
+	volume = p_volume;
+	if (master != nullptr) {
+		FMOD_ChannelGroup_SetVolume(master, volume);
+	}
 }
 
 void FmodKeysounds::play_now(int p_sound) {

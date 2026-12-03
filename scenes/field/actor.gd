@@ -1,0 +1,162 @@
+class_name Actor
+extends Node2D
+## 필드 위의 모든 물체: 사람, 표지판, 상자, 문, 바위, 발판, 차, 텔레포트 발판...
+## 맵 스크립트(MapScript)의 도우미 함수로 만든다. 동작은 Callable로 넣는다.
+##   on_interact: 플레이어가 바라보고 Z   on_step: 플레이어가 이 칸에 들어옴   on_bump: 막혀서 부딪힘
+
+var kind := "person"
+var cell := Vector2i.ZERO:
+	set(v):
+		cell = v
+		position = Field.cell_to_pos(v)
+var facing := Vector2i.DOWN
+var look: Dictionary = {}
+var solid := true
+var data: Dictionary = {}
+var on_interact: Callable
+var on_step: Callable
+var on_bump: Callable
+
+var _time := 0.0
+
+
+func _ready() -> void:
+	add_to_group("actors")
+
+
+## 지금 이 칸을 막고 있는지 (상태에 따라 바뀌는 문, 블록 포함)
+func is_blocking() -> bool:
+	match kind:
+		"gate":
+			return not GameState.flag(data["flag"])
+		"block":
+			return is_raised()
+	return solid
+
+
+func is_raised() -> bool:
+	return (data["color"] == "red") == (GameState.get_var("toggle") == 0)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	match kind:
+		"car":
+			_move_car(delta)
+			queue_redraw()
+		"pad", "portal", "sparkle", "crystal":
+			queue_redraw()
+
+
+func _move_car(delta: float) -> void:
+	if Game.busy:
+		return
+	data["t"] = data.get("t", 0.0) + delta
+	if data["t"] < data["period"]:
+		return
+	data["t"] = 0.0
+	var next: Vector2i = cell + data["dir"]
+	if next.x < data["min"] or next.x > data["max"]:
+		next.x = data["min"] if data["dir"].x > 0 else data["max"]
+	cell = next
+	var field := Game.field
+	if field and Field.pos_to_cell(field.player.position) == cell:
+		Game.run_event(field.script_obj.on_accident)
+
+
+func pad_target() -> Vector2i:
+	var targets: Array = data["targets"]
+	return targets[int(_time / data["period"]) % targets.size()]
+
+
+func _draw() -> void:
+	match kind:
+		"person":
+			Cast.draw_person(self, look, facing)
+			if data.get("mark", false):
+				draw_string(ThemeDB.fallback_font, Vector2(-5, -44), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.YELLOW)
+		"sign":
+			draw_rect(Rect2(-3, -2, 6, 20), Color(0.4, 0.25, 0.12))
+			draw_rect(Rect2(-18, -20, 36, 20), Color(0.65, 0.45, 0.22))
+			draw_rect(Rect2(-14, -15, 28, 3), Color(0.35, 0.22, 0.1))
+			draw_rect(Rect2(-14, -9, 20, 3), Color(0.35, 0.22, 0.1))
+		"chest":
+			var opened: bool = GameState.flag(data["flag"])
+			draw_rect(Rect2(-18, -10, 36, 24), Color(0.55, 0.32, 0.12))
+			draw_rect(Rect2(-18, -10, 36, 24), Color(0.85, 0.65, 0.2), false, 2)
+			if opened:
+				draw_rect(Rect2(-18, -20, 36, 10), Color(0.3, 0.16, 0.06))
+			else:
+				draw_rect(Rect2(-18, -16, 36, 8), Color(0.65, 0.4, 0.15))
+				draw_rect(Rect2(-3, -6, 6, 6), Color(0.95, 0.8, 0.2))
+		"terminal":
+			draw_rect(Rect2(-16, -22, 32, 38), Color(0.2, 0.2, 0.25))
+			draw_rect(Rect2(-12, -18, 24, 16), look.get("body", Color.CYAN))
+			draw_rect(Rect2(-12, 4, 24, 4), Color(0.4, 0.4, 0.45))
+		"boulder":
+			draw_circle(Vector2(0, 2), 20, Color(0.45, 0.42, 0.4))
+			draw_circle(Vector2(-6, -4), 8, Color(0.6, 0.57, 0.55))
+		"plate":
+			var pressed := _plate_pressed()
+			draw_rect(Rect2(-18, -18, 36, 36), Color(0.3, 0.28, 0.26))
+			draw_rect(Rect2(-14, -14, 28, 28), Color(0.95, 0.8, 0.2) if pressed else Color(0.6, 0.55, 0.45))
+		"lever":
+			var on: bool = GameState.flag(data["flag"])
+			draw_rect(Rect2(-14, 6, 28, 10), Color(0.3, 0.3, 0.32))
+			draw_line(Vector2(0, 10), Vector2(14 if on else -14, -16), Color(0.6, 0.6, 0.65), 4)
+			draw_circle(Vector2(14 if on else -14, -16), 6, Color(0.9, 0.2, 0.2) if on else Color(0.5, 0.5, 0.5))
+		"gate":
+			if is_blocking():
+				for x in range(-20, 24, 8):
+					draw_rect(Rect2(x, -24, 4, 48), Color(0.35, 0.35, 0.4))
+				draw_rect(Rect2(-24, -6, 48, 5), Color(0.25, 0.25, 0.3))
+		"block":
+			var c := Color(0.85, 0.2, 0.25) if data["color"] == "red" else Color(0.2, 0.4, 0.9)
+			if is_raised():
+				draw_rect(Rect2(-22, -22, 44, 44), c)
+				draw_rect(Rect2(-22, -22, 44, 44), c.lightened(0.4), false, 3)
+			else:
+				draw_rect(Rect2(-20, -20, 40, 40), c, false, 2)
+		"crystal":
+			var c := Color(0.95, 0.25, 0.3) if GameState.get_var("toggle") == 0 else Color(0.3, 0.5, 1.0)
+			var r := 12 + sin(_time * 4) * 2
+			draw_rect(Rect2(-10, 8, 20, 10), Color(0.3, 0.3, 0.35))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -24 - r / 4), Vector2(r, -8), Vector2(0, 8), Vector2(-r, -8)]), c)
+		"car":
+			var c: Color = look.get("body", Color.ORANGE_RED)
+			var d: Vector2i = data["dir"]
+			draw_rect(Rect2(-22, -16, 44, 30), c)
+			draw_rect(Rect2(-14 + d.x * 6, -12, 16, 22), c.darkened(0.4))
+			draw_rect(Rect2(18 * d.x - 3, -12, 6, 6), Color(1, 0.95, 0.6))
+			draw_rect(Rect2(18 * d.x - 3, 4, 6, 6), Color(1, 0.95, 0.6))
+		"pad":
+			var targets: Array = data["targets"]
+			var i := int(_time / data["period"]) % targets.size()
+			draw_circle(Vector2.ZERO, 20, Color(0.15, 0.1, 0.2))
+			for k in targets.size():
+				var a := TAU * k / targets.size() - PI / 2
+				var on := k == i
+				draw_circle(Vector2(cos(a), sin(a)) * 13, 5 if on else 3, Color.from_hsv(float(k) / targets.size(), 0.7, 1.0) if on else Color(0.5, 0.5, 0.5))
+			draw_string(ThemeDB.fallback_font, Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+		"portal":
+			for k in 3:
+				draw_arc(Vector2.ZERO, 8 + k * 6 + sin(_time * 3 + k) * 2, 0, TAU, 24, Color(0.9, 0.2, 0.35, 0.8 - k * 0.2), 3)
+		"sparkle":
+			var r := 6 + sin(_time * 6) * 3
+			draw_line(Vector2(-r, 0), Vector2(r, 0), Color(1, 1, 0.7), 2)
+			draw_line(Vector2(0, -r), Vector2(0, r), Color(1, 1, 0.7), 2)
+		"exit":
+			var d: Vector2i = data["dir"]
+			var tip := Vector2(d) * 14
+			var side := Vector2(-d.y, d.x) * 8
+			draw_colored_polygon(PackedVector2Array([tip, -Vector2(d) * 2 + side, -Vector2(d) * 2 - side]), Color(1, 1, 1, 0.5))
+
+
+func _plate_pressed() -> bool:
+	var field := Game.field
+	if field == null:
+		return false
+	for a in field.actors_at(cell):
+		if a.kind == "boulder":
+			return true
+	return false

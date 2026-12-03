@@ -48,6 +48,23 @@ offset_right = 560.0
 offset_bottom = 460.0
 horizontal_alignment = 1
 
+[node name="Song" type="Label" parent="UI"]
+offset_left = 760.0
+offset_top = 20.0
+offset_right = 1270.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(1, 0.75, 0.3, 1)
+theme_override_font_sizes/font_size = 18
+text = "♪"
+
+[node name="Options" type="Label" parent="UI"]
+offset_left = 760.0
+offset_top = 510.0
+offset_right = 1270.0
+offset_bottom = 540.0
+theme_override_font_sizes/font_size = 16
+text = "옵션: 없음"
+
 [node name="FmodCredit" type="Label" parent="UI"]
 offset_left = 700.0
 offset_top = 688.0

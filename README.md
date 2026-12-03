@@ -1,6 +1,6 @@
 # 레엄령: SCARLET LADDER (가제)
 
-리듬게임 스트리머 **레밀리아(REMILIA)** 의 비공식 팬게임입니다. Godot 4로 만드는 알만툴 스타일 탑다운 RPG이고, 전투는 리듬게임입니다. 리듬 부분(채보 파서, 판정)은 C++ GDExtension, 곡 오디오와 키음 재생은 FMOD Core이고, 필드와 대화는 GDScript입니다.
+리듬게임 스트리머 **레밀리아(REMILIA)** 의 비공식 팬게임입니다. Godot 4로 만든 알만툴 스타일 탑다운 RPG이고, 전투는 4키 리듬게임입니다. 타이틀부터 엔딩까지 끝까지 플레이할 수 있고, **곡(12곡)과 그림은 임시**입니다. 리듬 부분(채보 파서, 판정)은 C++ GDExtension, 곡 오디오와 키음 재생은 FMOD Core이고, 필드와 대화는 GDScript입니다.
 
 > 비영리 팬 창작물입니다. REMILIA 본인, NEOWIZ(DJMAX), V-ARCHIVE와 관계가 없습니다.
 
@@ -8,7 +8,7 @@
 
 | 문서 | 내용 |
 |---|---|
-| [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 장르 추천, 핵심 게임플레이, 모드, 개발 로드맵 |
+| [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 스토리, 지역과 맵, 전투 12판, 옵션, 진행 흐름 |
 | [docs/SUNO_PROMPTS.md](docs/SUNO_PROMPTS.md) | 수록곡 목록과 Suno AI 프롬프트 |
 | [docs/V_ARCHIVE_API.md](docs/V_ARCHIVE_API.md) | V-ARCHIVE Open API 정리와 게임 연동 설계 |
 
@@ -16,7 +16,7 @@
 
 1. [Godot 4.7.2](https://godotengine.org/download) (표준 버전, .NET 아님)를 설치합니다.
 2. Godot 프로젝트 매니저에서 `가져오기` → 이 폴더의 `project.godot`를 선택합니다.
-3. F5로 실행합니다. 시작 씬은 `scenes/field/town.tscn`(사돌 마을)입니다.
+3. F5로 실행합니다. 시작 씬은 `scenes/title/title.tscn`(타이틀)입니다.
 
 Windows(x86_64)와 Linux(x86_64)용 디버그/릴리스 빌드와 FMOD 런타임(`fmod.dll`, `libfmod.so.15`)은 `bin/`에 들어 있어서 C++ 빌드 없이 바로 실행됩니다. C++ 코드(`src/`)를 고쳤을 때만 아래처럼 다시 빌드합니다.
 
@@ -41,7 +41,7 @@ scons target=template_release        # 배포용
 |---|---|---|
 | 방향키 | 한 칸씩 이동 | - |
 | Z / 스페이스 / 엔터 | 조사, 대화 넘기기 | 결과 화면 넘기기 |
-| X / Esc | 취소 | - |
+| X / Esc | 메뉴 열기, 취소 | - |
 
 전투 키는 채보의 레인 수에 따라 바뀝니다. 키 위치는 물리 키 기준이라 한/영 상태와 상관없습니다.
 
@@ -55,9 +55,17 @@ scons target=template_release        # 배포용
 | 9 (PMS) | A S D F Space J K L ; |
 | 10 | A S D F V N J K L ; |
 
-- 마을 동쪽 길의 `광산 수습생`(머리 위 `!`)에게 부딪히면 전투가 시작됩니다.
-- 마을의 `자유곡 단말기`를 조사하면 곡 선택 화면이 열리고, 고른 채보로 연습 전투를 합니다 (MISS로 지지 않음).
-- 마을의 `싱크 보정 단말기`(분홍색)를 조사하면 싱크 보정 화면이 열립니다. 아래 "싱크 보정"을 참고하세요.
+- 메뉴(X)에서 상태(목표, 티어, 포인트), 옵션 장착, 아이템, 설정, 저장을 할 수 있습니다.
+- 사돌 마을의 단말기: `자유곡`(곡 선택 후 연습 전투, MISS로 지지 않음), `싱크 보정`(분홍색, 아래 "싱크 보정" 참고), `V-ARCHIVE`(닉네임으로 4버튼 티어 조회).
+
+## 게임 흐름
+
+- 프롤로그에서 REMILIA에게 지고(강제 패배) 사자의 집에서 깨어납니다. 래더 티어를 올리며 9개 지역을 지나 스칼렛 성에서 REMILIA와 다시 겨룹니다.
+- 리듬 전투는 스토리 12판입니다 (프롤로그 강제 패배 1판 + 이겨야 하는 11판). 다시 도전, 자유곡, 미니게임은 이 12판에 들어가지 않습니다.
+- 지역 사이는 `래더 게이트`(진홍빛 포털)로 오갑니다. 전투를 이길 때마다 다음 지역이 열립니다 (`data/world.gd`의 `REGIONS`).
+- 전투 사이에는 바위 밀기, 레버, 얼음 미끄러지기, 수정 스위치, 룰렛 발판, 퀴즈, 물물교환 같은 퍼즐과 이벤트가 있습니다.
+- 룰렛 옵션 9개: 상자, 보상, 마을 미니게임(메트로놈 챌린지, 고수 찾기), 룰렛 상점에서 얻습니다. 위험 옵션을 끼면 포인트가 더 붙습니다.
+- 엔딩 뒤 크레딧이 나오고, 저장하면 클리어 세이브로 이어할 수 있습니다.
 
 ## 채보
 
@@ -74,7 +82,24 @@ scons target=template_release        # 배포용
 
 - **내장 곡**: `songs/` 아래에 `.osz` 파일이나 BMS 폴더를 넣습니다. 3단계 하위 폴더까지 찾습니다.
 - **플레이어 곡**: `user://songs` (Windows에서는 `%APPDATA%\Godot\app_userdata\<프로젝트 이름>\songs`). 정확한 경로는 곡 선택 화면 아래에 나옵니다.
-- 적 심볼(`enemy_symbol.gd`)은 인스펙터에서 `chart_path`와 osz 안의 `.osu` 이름(`chart_entry`)을 지정합니다.
+- **스토리 곡**: 전투 12판의 곡은 `songs/story/b01.osz` ~ `b12.osz`입니다. 지금은 `tools/gen_placeholder_songs.py`로 만든 임시 곡(사인파 멜로디와 자동 채보)입니다. Suno 곡으로 4키 osu!mania 채보를 만들어 같은 이름의 `.osz`로 바꾸면 됩니다 (osz 안의 첫 `.osu`를 씁니다). 적 HP는 채보 노트 수에 맞춰 자동으로 정해지고, 곡 이름, 공격력, 포인트는 `data/battles.gd`에서 고칩니다.
+
+## 필드 음악
+
+필드 BGM은 `music/<이름>.ogg`(또는 `.mp3`, `.wav`)에 넣으면 반복 재생됩니다. 파일이 없으면 조용히 넘어갑니다. 지금은 비어 있습니다.
+
+| 이름 | 쓰는 곳 |
+|---|---|
+| `title` | 타이틀 |
+| `town` | 사돌 마을, 사자의 집, 룰렛 상점, 투기장 |
+| `mine` | 고철 광산 |
+| `highway` | 구릿빛 고속도로 |
+| `lake` | 은빛 호수 |
+| `market` | 황금 시장 |
+| `snow` | 백금 설원 |
+| `cave` | 다이아 동굴 |
+| `tower` | 마스터의 탑 |
+| `castle` | 스칼렛 성, 프롤로그 |
 
 테스트용 채보: `songs/test_metronome.osz` (4키, 120BPM), `songs/test_bms/test_8k.bme` (7키 + 스크래치, BPM 변경, STOP, 롱노트, 키음).
 
@@ -127,7 +152,7 @@ scons target=template_release        # 배포용
 
 FMOD Engine은 [FMOD EULA](extern/fmod/LICENSE.TXT)에 따라 비상업용으로 무료로 씁니다.
 
-- 게임 안에 "FMOD"와 "Firelight Technologies Pty Ltd."가 들어간 크레딧이 있어야 합니다. 지금은 전투 화면 오른쪽 아래에 표시합니다.
+- 게임 안에 "FMOD"와 "Firelight Technologies Pty Ltd."가 들어간 크레딧이 있어야 합니다. 지금은 전투 화면 오른쪽 아래와 크레딧 화면(`scenes/ending/credits.gd`)에 표시합니다.
 - 비상업 조건에는 어떤 형태의 수익화, 후원, 홍보도 없어야 한다는 내용이 있습니다. 후원이나 판매가 생기면 상업용 조건(프로젝트 등록 등)을 확인해야 합니다.
 - SDK 파일(헤더, `.lib`)은 런타임(`.dll`, `.so`)과 달리 재배포할 수 없습니다. 저장소를 공개로 바꾸기 전에 `extern/fmod/inc`와 `fmod_vc.lib`를 빼야 합니다.
 
@@ -135,31 +160,63 @@ FMOD Engine은 [FMOD EULA](extern/fmod/LICENSE.TXT)에 따라 비상업용으로
 
 ```
 autoload/              게임 전체에서 쓰는 싱글톤
-  game_state.gd        플래그(알만툴의 스위치), 싱크 보정값(settings.cfg)
-  game.gd              필드 <-> 전투 화면 전환
-  dialogue.tscn        대화창
+  game_state.gd        세이브 데이터(플래그, 아이템, 옵션, 티어, 포인트), settings.cfg
+  game.gd              타이틀, 맵 이동, 필드 <-> 전투, 메뉴, 이벤트 실행, BGM
+  dialogue.gd          대화창, 선택지, 토스트
   transition.gd        페이드
-scenes/field/          필드 (맵, 플레이어, NPC, 적 심볼, 자유곡/싱크 보정 단말기)
+data/                  게임 데이터
+  maps/<맵 이름>.gd    맵 32장 (레이아웃 + 이벤트)
+  battles.gd           스토리 전투 12판
+  cast.gd              등장인물 이름과 임시 그림
+  world.gd             지역, 래더 게이트, 목표 문구
+  items.gd, options.gd 아이템, 룰렛 옵션
+scenes/title/          타이틀
+scenes/field/          필드 (맵, 플레이어, 물체, MapScript)
 scenes/battle/         리듬 전투 (HP, 콤보, 결과 화면)
+scenes/menu/           메뉴 (상태, 옵션 장착, 아이템, 설정, 저장)
+scenes/shop/           룰렛 상점
+scenes/minigame/       메트로놈 챌린지, 고수 찾기
+scenes/varchive/       V-ARCHIVE 단말기
+scenes/ending/         크레딧
 scenes/song_select/    곡 선택 화면
 scenes/calibration/    싱크 보정 화면
+scenes/settings/       설정 화면
+scenes/ui/             공용 UI 함수
 src/                   C++ 리듬 코어
   rhythm_chart.*       osu!/BMS 채보 파서
   fmod_keysounds.*     FMOD로 곡 오디오와 키음 재생, 곡 시계
-  rhythm_playfield.*   판정, 입력, 노트 그리기 (Node2D)
+  rhythm_playfield.*   판정, 입력, 노트 그리기, 전투 옵션 (Node2D)
 bin/                   빌드된 GDExtension
 extern/godot-cpp/      godot-cpp (서브모듈)
 extern/fmod/           FMOD Engine 2.04.00 헤더와 라이브러리
-songs/                 내장 곡과 채보
-assets/                폰트, 임시 타일, 싱크 보정용 메트로놈(calibration/)
+songs/                 내장 곡과 채보 (story/에 스토리 곡)
+assets/                폰트, 타일(tiles/), 싱크 보정용 메트로놈(calibration/)
+tests/                 자동 테스트 씬
+tools/                 맵 검사, 임시 타일/곡 생성 스크립트
 ```
 
 ## 맵 만들기
 
-- 맵은 `TileMapLayer`(Ground)에 타일을 칠해서 만듭니다. 지금 타일은 임시 색 블록입니다 (`assets/placeholder/`).
-- 타일셋의 커스텀 데이터 `solid`가 켜진 타일은 지나갈 수 없습니다.
-- NPC는 `Actors` 아래에 Node2D를 만들고 `npc.gd`를 붙인 뒤, 인스펙터에서 이름, 색, 대사를 입력합니다. 위치는 칸 가운데(48의 배수 + 24)에 둡니다.
-- 적은 `enemy_symbol.gd`를 붙이고 채보 경로, HP, 공격력, 플래그 ID를 입력합니다. HP를 0으로 두면 채보에 맞춰 자동으로 정합니다.
+맵 하나는 `data/maps/<맵 이름>.gd` 파일 하나이고 `MapScript`(`scenes/field/map_script.gd`)를 상속합니다.
+
+- `layout()`: 글자 한 개가 한 칸인 문자열 배열입니다. 타일 글자는 `scenes/field/tiles.gd` 맨 위에 있습니다 (`.`풀, `=`흙길, `T`나무, `~`물, `#`바위벽, `I`얼음 등). 지나갈 수 없는 타일은 `Tiles.SOLID`입니다.
+- 숫자와 `@ $ % & ! ? + < > { } ( ) [ ] / ; _`는 위치 표시입니다. 그 칸에는 `base_tile()` 타일이 깔리고, `at("1")`, `all_at("1")`로 위치를 얻습니다.
+  - 관례: `@` 시작/문으로 도착, `%` 래더 게이트, `+` 게이트로 도착, `< > { } ( )` 맵 사이 출구와 도착 칸.
+- `setup()`에서 물체를 놓습니다: `person`, `talker`, `chest`, `pickup`, `door`, `exit_to`, `trigger`, `boulder`, `plate`, `gate`, `lever`, `block`, `crystal`, `car`, `pad`, `terminal`, `place_gate()`.
+- 이벤트는 코루틴 함수입니다: `await say(...)`, `await ask(...)`, `await battle("b05")`, `flag()`, `set_flag()`, `go(맵, 표시)`.
+- 맵을 고친 뒤 `python3 tools/check_maps.py`로 행 길이, 모르는 글자, 없는 표시, 끊긴 출구, 겹치는 상자 플래그를 검사합니다.
+- 타일 그림은 `tools/gen_tiles.py`로 만든 임시 그림(`assets/tiles/tiles.png`, 48px, 8열)입니다. 같은 순서로 그린 그림으로 바꾸면 됩니다.
+
+## 테스트
+
+```sh
+python3 tools/check_maps.py
+godot --headless --path . res://tests/smoke_maps.tscn      # 모든 씬 로드, 모든 맵 열기
+godot --headless --path . res://tests/battle_options.tscn  # 전투 옵션과 포인트 계산
+godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 엔딩, 이어하기까지 자동 진행 (몇 분 걸림)
+```
+
+`walkthrough`는 전투를 곡 없이 이긴 것으로 처리하고(`Game.debug_auto_win`), 길찾기로 맵을 걸어 다니며 퍼즐을 풉니다. 마을 미니게임과 룰렛은 건너뜁니다. 실패가 있으면 종료 코드가 1입니다. **`walkthrough`는 `user://`의 세이브 파일을 덮어쓰므로** 실제로 플레이 중인 세이브가 있으면 먼저 백업하세요.
 
 ## 기술 스택
 
@@ -168,6 +225,6 @@ assets/                폰트, 임시 타일, 싱크 보정용 메트로놈(cali
 - 오디오: [FMOD Core API](https://www.fmod.com) 2.04.00 (C API)
 - 필드, 대화: GDScript
 - 폰트: [갈무리](https://github.com/quiple/galmuri) (SIL OFL 1.1, `assets/fonts/Galmuri-OFL.txt`)
-- 음악: Suno AI (대부분 Instrumental)
+- 음악: Suno AI 예정 (지금은 임시 곡)
 - 외부 데이터: [V-ARCHIVE Open API](https://v-archive.net/info/manual/api) (읽기 전용)
 - 빌드 대상: Windows (Web은 보류)

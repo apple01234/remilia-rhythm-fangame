@@ -1,12 +1,23 @@
 extends CanvasLayer
 ## 알만툴 스타일 대화창. 사용법:
 ##   await Dialogue.show_lines("사자", ["안녕!", "반가워."], Color.GOLDENROD)
+##   var i: int = await Dialogue.choose("사자", "어디 갈래?", ["광산", "마을"], Color.GOLDENROD)
+##   Dialogue.toast("100 P 획득!")  # 기다리지 않는 짧은 알림
 
 signal _advanced
+signal _chosen(index: int)
 
 const CHARS_PER_SEC := 40.0
 
 var is_open := false
+## 테스트용: 대사를 바로 넘긴다
+var auto_advance := false
+
+var _choices: Array = []
+var _choice_index := -1
+var _choice_panel := PanelContainer.new()
+var _choice_list := VBoxContainer.new()
+var _toast_box := VBoxContainer.new()
 
 @onready var _box: Control = $Box
 @onready var _face: ColorRect = $Box/Face
@@ -17,28 +28,109 @@ var is_open := false
 
 
 func _ready() -> void:
-	layer = 10
+	layer = 30
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_box.hide()
+	_choice_panel.add_theme_stylebox_override("panel", _box.get_theme_stylebox("panel"))
+	_choice_panel.position = Vector2(760, 0)
+	_choice_panel.hide()
+	_choice_list.add_theme_constant_override("separation", 6)
+	_choice_panel.add_child(_choice_list)
+	add_child(_choice_panel)
+	_toast_box.position = Vector2(0, 16)
+	_toast_box.size = Vector2(1280, 0)
+	_toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toast_box)
 
 
 func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY) -> void:
 	is_open = true
-	_name.text = speaker
-	_face.color = face_color
-	_face_label.text = speaker.left(1)
+	_set_speaker(speaker, face_color)
 	_box.show()
 	for line in lines:
 		_text.text = line
 		_text.visible_ratio = 0.0
-		await _advanced
+		if auto_advance:
+			await get_tree().process_frame
+		else:
+			await _advanced
 	_box.hide()
 	# 대화를 닫은 키 입력이 같은 프레임에 다시 조사로 처리되지 않도록 한 프레임 쉰다.
 	await get_tree().process_frame
 	is_open = false
 
 
+## 선택지. 고른 번호(0부터)를 돌려준다. X를 누르면 마지막 선택지.
+func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY) -> int:
+	is_open = true
+	_set_speaker(speaker, face_color)
+	_box.show()
+	_text.text = question
+	_text.visible_ratio = 1.0
+	_arrow.hide()
+	_choices = options
+	_choice_index = 0
+	for c in _choice_list.get_children():
+		_choice_list.remove_child(c)
+		c.queue_free()
+	for o in options:
+		var l := Label.new()
+		_choice_list.add_child(l)
+	_refresh_choices()
+	_choice_panel.reset_size()
+	await get_tree().process_frame
+	_choice_panel.reset_size()
+	_choice_panel.position = Vector2(1240 - _choice_panel.size.x, 500 - _choice_panel.size.y)
+	_choice_panel.show()
+	var picked: int
+	if auto_advance:
+		await get_tree().process_frame
+		picked = auto_choice.call(question, options)
+	else:
+		picked = await _chosen
+	_choices = []
+	_choice_panel.hide()
+	_box.hide()
+	await get_tree().process_frame
+	is_open = false
+	return picked
+
+
+## 테스트에서 바꿔 끼우는 자동 선택 (기본: 첫 번째)
+var auto_choice: Callable = func(_q, _o): return 0
+
+
+func toast(text: String, seconds := 2.2) -> void:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	_toast_box.add_child(l)
+	var tween := l.create_tween()
+	tween.tween_interval(seconds)
+	tween.tween_property(l, "modulate:a", 0.0, 0.4)
+	tween.tween_callback(l.queue_free)
+
+
+func _set_speaker(speaker: String, face_color: Color) -> void:
+	_name.text = speaker
+	_face.visible = speaker != ""
+	_face.color = face_color
+	_face_label.text = speaker.left(1)
+	_text.offset_left = 190.0 if speaker != "" else 40.0
+
+
+func _refresh_choices() -> void:
+	var labels := _choice_list.get_children()
+	for i in labels.size():
+		labels[i].text = ("▶ " if i == _choice_index else "   ") + str(_choices[i])
+
+
 func _process(delta: float) -> void:
-	if not _box.visible:
+	if not _box.visible or not _choices.is_empty():
 		return
 	var total := _text.get_total_character_count()
 	if total > 0 and _text.visible_ratio < 1.0:
@@ -47,7 +139,26 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _box.visible or not event.is_action_pressed("interact") or event.is_echo():
+	if not _box.visible or event.is_echo():
+		return
+	if not _choices.is_empty():
+		var key_used := true
+		if event.is_action_pressed("move_up"):
+			_choice_index = (_choice_index - 1 + _choices.size()) % _choices.size()
+			_refresh_choices()
+		elif event.is_action_pressed("move_down"):
+			_choice_index = (_choice_index + 1) % _choices.size()
+			_refresh_choices()
+		elif event.is_action_pressed("interact"):
+			_chosen.emit(_choice_index)
+		elif event.is_action_pressed("cancel"):
+			_chosen.emit(_choices.size() - 1)
+		else:
+			key_used = false
+		if key_used:
+			get_viewport().set_input_as_handled()
+		return
+	if not event.is_action_pressed("interact"):
 		return
 	get_viewport().set_input_as_handled()
 	if _text.visible_ratio < 1.0:

@@ -1,7 +1,9 @@
 extends Node2D
-## 알만툴 스타일 격자 이동 플레이어. 방향키로 한 칸씩 이동, Z/스페이스로 앞 칸 조사.
+## 알만툴 스타일 격자 이동 플레이어. 방향키로 한 칸씩 이동, Z로 앞 칸 조사, X로 메뉴.
+## 바위는 밀 수 있고, 얼음 위에서는 막힐 때까지 미끄러진다.
 
 const MOVE_TIME := 0.16
+const SLIDE_TIME := 0.09
 const DIRECTIONS := {
 	"move_up": Vector2i.UP,
 	"move_down": Vector2i.DOWN,
@@ -9,14 +11,19 @@ const DIRECTIONS := {
 	"move_right": Vector2i.RIGHT,
 }
 
-var facing := Vector2i.DOWN
-var _moving := false
+var facing := Vector2i.DOWN:
+	set(v):
+		facing = v
+		queue_redraw()
+var moving := false
+var _bob := 0.0
+var _tween: Tween
 
 @onready var field: Field = owner
 
 
 func _can_act() -> bool:
-	return not _moving and not Dialogue.is_open and not Game.busy
+	return not moving and not Dialogue.is_open and not Game.busy
 
 
 func _process(_delta: float) -> void:
@@ -24,38 +31,95 @@ func _process(_delta: float) -> void:
 		return
 	for action in DIRECTIONS:
 		if Input.is_action_pressed(action):
-			_step(DIRECTIONS[action])
+			step(DIRECTIONS[action])
 			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("interact") and not event.is_echo() and _can_act():
+	if event.is_echo() or not _can_act():
+		return
+	if event.is_action_pressed("interact"):
 		var target := field.actor_at(Field.pos_to_cell(position) + facing)
-		if target and target.has_method("interact"):
-			target.interact()
+		if target and target.on_interact.is_valid():
+			get_viewport().set_input_as_handled()
+			Game.run_event(target.on_interact)
+	elif event.is_action_pressed("cancel"):
+		get_viewport().set_input_as_handled()
+		Game.open_menu()
 
 
-func _step(dir: Vector2i) -> void:
+func step(dir: Vector2i) -> void:
 	facing = dir
-	queue_redraw()
 	var to := Field.pos_to_cell(position) + dir
 	var actor := field.actor_at(to)
-	if actor:
-		if actor.has_method("on_bump"):
-			actor.on_bump()
+	if actor and actor.is_blocking():
+		if actor.kind == "boulder":
+			await _push(actor, dir)
+		elif actor.on_bump.is_valid():
+			Game.run_event(actor.on_bump)
 		return
-	if field.is_solid(to):
+	if field.is_blocked(to):
 		return
-	_moving = true
+	await _move_to(to, MOVE_TIME)
+	await _arrive(to, dir)
+
+
+func _move_to(to: Vector2i, time: float) -> void:
+	moving = true
+	_bob = 3.0
+	queue_redraw()
+	_tween = create_tween()
+	_tween.tween_property(self, "position", Field.cell_to_pos(to), time)
+	await _tween.finished
+	_bob = 0.0
+	queue_redraw()
+	moving = false
+
+
+func _arrive(cell: Vector2i, dir: Vector2i) -> void:
+	for a in field.actors_at(cell):
+		if a.on_step.is_valid():
+			# 기다리지 않는다: 문이면 이 맵(과 플레이어)이 지워진다
+			Game.run_event(a.on_step)
+			return
+	# 얼음: 막히거나 얼음이 끝날 때까지 미끄러진다
+	if field.is_ice(cell) and is_inside_tree():
+		var next := cell + dir
+		if not field.is_blocked(next) and field.actor_at(next) == null:
+			await _move_to(next, SLIDE_TIME)
+			await _arrive(next, dir)
+
+
+## 이동을 멈추고 바로 옮긴다 (교통사고, 텔레포트)
+func reset_to(cell: Vector2i, dir: Vector2i) -> void:
+	if _tween:
+		_tween.kill()
+	moving = false
+	_bob = 0.0
+	position = Field.cell_to_pos(cell)
+	facing = dir
+	var camera: Camera2D = $Camera2D
+	camera.reset_smoothing()
+
+
+func _push(boulder: Actor, dir: Vector2i) -> void:
+	var to := boulder.cell + dir
+	if field.is_blocked(to) or field.is_ice(to):
+		return
+	for a in field.actors_at(to):
+		if a.kind != "plate":
+			return
+	moving = true
 	var tween := create_tween()
-	tween.tween_property(self, "position", Field.cell_to_pos(to), MOVE_TIME)
+	tween.tween_property(boulder, "position", Field.cell_to_pos(to), MOVE_TIME)
 	await tween.finished
-	_moving = false
+	boulder.cell = to
+	for a in field.actors.get_children():
+		if a is Actor and a.kind == "plate":
+			a.queue_redraw()
+	moving = false
+	Game.run_event(field.script_obj.on_boulder_moved)
 
 
 func _draw() -> void:
-	# 임시 그래픽: 몸통 + 머리 + 바라보는 방향 표시
-	draw_rect(Rect2(-14, -14, 28, 30), Color(0.85, 0.15, 0.25))
-	draw_circle(Vector2(0, -20), 11, Color(1, 0.85, 0.75))
-	var tip := Vector2(facing) * 22
-	draw_circle(tip, 5, Color.WHITE)
+	Cast.draw_person(self, Cast.get_person("player"), facing, 1.0, _bob)

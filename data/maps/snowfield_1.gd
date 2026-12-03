@@ -1,0 +1,61 @@
+extends MapScript
+## 백금 설원 (Platinum 지역 1): 코코아를 받아야 북쪽 길을 지나갈 수 있다
+
+
+func layout() -> Array:
+	return [
+		"^^^^^^^^^^^^^^^^>^^^",
+		"^SSSSSSSSSSSSSSS}SS^",
+		"^SSIIIIIIIISSSS^S^^^",
+		"^SSIIIII^IISSSS^2^^^",
+		"^SSIIIIIIII!SSS^S^^^",
+		"^SSSSSSSSSSSSSSSSSS^",
+		"^SS1SSSSSSSSSSSSSSS^",
+		"^SRRRRSSSSSSSS;SSSS^",
+		"^SWWWWSSSSSSSSSSSSS^",
+		"^SSS%SSSSSSSSSSSSSS^",
+		"^SSS+SSSSSSSSSSSSSS^",
+		"^^^^^^^^^^^^^^^^^^^^",
+	]
+
+
+func base_tile() -> String:
+	return "S"
+
+
+func title() -> String:
+	return "백금 설원 (Platinum)"
+
+
+func bgm() -> String:
+	return "snow"
+
+
+func setup() -> void:
+	exit_to(at(">"), Vector2i.UP, "snowfield_2", "{")
+	place_gate()
+	person("snow", at("1"), talk_cocoa, Vector2i.DOWN, not has_item("hot_cocoa") and not flag("snow_pass"))
+	if not flag("snow_pass"):
+		person("snow", at("2"), talk_guard, Vector2i.DOWN)
+	chest(at("!"), "snow1_chest", {"points": 100})
+	sign_post(at(";"), ["백금 설원", "\"차가운 머리, 뜨거운 손\"", "얼음 위에서는 막힐 때까지 미끄러진다."])
+
+
+func talk_cocoa() -> void:
+	if has_item("hot_cocoa") or flag("snow_pass"):
+		await say("snow", ["몸 녹였어? 빙결 DJ 무대는 북쪽 얼음 들판 너머야."])
+		return
+	await say("snow", ["어이쿠, 그 차림으로 설원에 왔어? 얼어붙겠다!", "자, 따뜻한 코코아. 이거 마시면 좀 버틸 거야."])
+	give_item("hot_cocoa")
+	unmark("snow")
+
+
+func talk_guard() -> void:
+	if not has_item("hot_cocoa"):
+		await say("snow", ["여기서부턴 진짜 추워. 몸을 녹일 게 없으면 못 보내 줘.", "아래 오두막 앞 사람한테 코코아를 얻어 와."])
+		return
+	await say("snow", ["코코아 냄새! 그거면 버틸 수 있겠다. 조심해서 가!"])
+	set_flag("snow_pass")
+	for a in field.actors_at(at("2")):
+		await walk(a, "uu")
+		remove(a)

@@ -37,6 +37,17 @@ public:
 	double get_lead_in_ms() const { return lead_in_ms; }
 	void set_offset_ms(double p_v) { offset_ms = p_v; }
 	double get_offset_ms() const { return offset_ms; }
+	// 판정 범위 배율 (1 = 기본)
+	void set_judge_scale(double p_v) { judge_scale = p_v; }
+	double get_judge_scale() const { return judge_scale; }
+	// 채보 레인 -> 화면 레인. 비어 있거나 레인 수와 다르면 그대로. start() 전에 정한다
+	void set_lane_map(const PackedInt32Array &p_v) { lane_map = p_v; }
+	PackedInt32Array get_lane_map() const { return lane_map; }
+	// 0~1. 판정선까지 거리 중 위쪽 이 비율 구간에서는 노트를 그리지 않는다
+	void set_fade_in(double p_v) { fade_in = p_v; }
+	double get_fade_in() const { return fade_in; }
+	void set_volume(double p_v);
+	double get_volume() const { return volume; }
 
 	void _process(double p_delta) override;
 	void _draw() override;
@@ -65,6 +76,10 @@ private:
 	double field_width = 440.0;
 	double lead_in_ms = 2000.0;
 	double offset_ms = 0.0;
+	double judge_scale = 1.0;
+	PackedInt32Array lane_map;
+	double fade_in = 0.0;
+	double volume = 1.0;
 
 	Ref<RhythmChart> chart;
 	FmodKeysounds audio;

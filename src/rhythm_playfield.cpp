@@ -68,6 +68,18 @@ void RhythmPlayfield::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "field_width"), "set_field_width", "get_field_width");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "lead_in_ms"), "set_lead_in_ms", "get_lead_in_ms");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "offset_ms"), "set_offset_ms", "get_offset_ms");
+	ClassDB::bind_method(D_METHOD("set_judge_scale", "value"), &RhythmPlayfield::set_judge_scale);
+	ClassDB::bind_method(D_METHOD("get_judge_scale"), &RhythmPlayfield::get_judge_scale);
+	ClassDB::bind_method(D_METHOD("set_lane_map", "value"), &RhythmPlayfield::set_lane_map);
+	ClassDB::bind_method(D_METHOD("get_lane_map"), &RhythmPlayfield::get_lane_map);
+	ClassDB::bind_method(D_METHOD("set_fade_in", "value"), &RhythmPlayfield::set_fade_in);
+	ClassDB::bind_method(D_METHOD("get_fade_in"), &RhythmPlayfield::get_fade_in);
+	ClassDB::bind_method(D_METHOD("set_volume", "value"), &RhythmPlayfield::set_volume);
+	ClassDB::bind_method(D_METHOD("get_volume"), &RhythmPlayfield::get_volume);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "judge_scale"), "set_judge_scale", "get_judge_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "lane_map"), "set_lane_map", "get_lane_map");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fade_in"), "set_fade_in", "get_fade_in");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "volume"), "set_volume", "get_volume");
 
 	ADD_SIGNAL(MethodInfo("judged", PropertyInfo(Variant::STRING, "judge"), PropertyInfo(Variant::FLOAT, "accuracy"), PropertyInfo(Variant::INT, "lane")));
 	ADD_SIGNAL(MethodInfo("chart_finished"));
@@ -87,11 +99,14 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	lane_notes.assign(key_count, {});
 	lane_cursor.assign(key_count, 0);
 	notes.clear();
+	const bool remap = lane_map.size() == key_count;
 	for (const ChartNote &n : chart->get_notes()) {
-		notes.push_back({ n.time_ms, n.end_ms, n.lane, n.sound, WAITING });
-		lane_notes[n.lane].push_back((int)notes.size() - 1);
+		int lane = remap ? std::clamp((int)lane_map[n.lane], 0, key_count - 1) : n.lane;
+		notes.push_back({ n.time_ms, n.end_ms, lane, n.sound, WAITING });
+		lane_notes[lane].push_back((int)notes.size() - 1);
 	}
 
+	audio.set_volume((float)volume);
 	failed_sounds = audio.start(chart, lead_in_ms);
 	if (!audio.is_running()) {
 		UtilityFunctions::push_error(audio.get_error());
@@ -101,6 +116,11 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	finished_emitted = false;
 	running = true;
 	return true;
+}
+
+void RhythmPlayfield::set_volume(double p_v) {
+	volume = std::clamp(p_v, 0.0, 1.0);
+	audio.set_volume((float)volume);
 }
 
 void RhythmPlayfield::stop() {
@@ -177,12 +197,12 @@ void RhythmPlayfield::press(int p_lane, double p_time) {
 	}
 	Note &n = notes[ids[cursor]];
 	double diff = std::fabs(p_time - n.time_ms);
-	if (n.state != WAITING || diff > MISS_MS) {
+	if (n.state != WAITING || diff > MISS_MS * judge_scale) {
 		return; // 너무 일찍 누름
 	}
-	if (diff <= PERFECT_MS) {
+	if (diff <= PERFECT_MS * judge_scale) {
 		judge("PERFECT", 1.0f, p_lane);
-	} else if (diff <= GREAT_MS) {
+	} else if (diff <= GREAT_MS * judge_scale) {
 		judge("GREAT", 0.8f, p_lane);
 	} else {
 		judge("GOOD", 0.5f, p_lane);
@@ -211,7 +231,7 @@ void RhythmPlayfield::release(int p_lane, double p_time) {
 		return;
 	}
 	n.state = DONE;
-	if (p_time < n.end_ms - GOOD_MS) {
+	if (p_time < n.end_ms - GOOD_MS * judge_scale) {
 		judge("MISS", 0.0f, p_lane); // 롱노트를 일찍 뗌
 	} else {
 		judge("PERFECT", 1.0f, p_lane);
@@ -234,7 +254,7 @@ void RhythmPlayfield::_process(double p_delta) {
 			if (n.state == HOLDING && t >= n.end_ms) {
 				n.state = DONE;
 				judge("PERFECT", 1.0f, lane); // 끝까지 누르고 있음
-			} else if (n.state == WAITING && t - n.time_ms > MISS_MS) {
+			} else if (n.state == WAITING && t - n.time_ms > MISS_MS * judge_scale) {
 				n.state = DONE;
 				judge("MISS", 0.0f, lane);
 			}
@@ -289,6 +309,7 @@ void RhythmPlayfield::_draw() {
 	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), Color(1.0, 0.8, 0.3));
 
 	const double t = get_song_time_ms();
+	const double hide_y = judge_y * fade_in; // 이 위로는 노트를 그리지 않는다
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
 		const Color c = lane_color(lane);
@@ -305,9 +326,12 @@ void RhythmPlayfield::_draw() {
 			if (n.end_ms > n.time_ms) {
 				double tail_y = judge_y - (n.end_ms - t) * scroll_speed;
 				double body_bottom = n.state == HOLDING ? judge_y : head_y;
-				draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), Color(c, 0.5));
+				tail_y = std::max(tail_y, hide_y);
+				if (body_bottom > tail_y) {
+					draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), Color(c, 0.5));
+				}
 			}
-			if (n.state != HOLDING) {
+			if (n.state != HOLDING && head_y >= hide_y) {
 				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
 			}
 		}
