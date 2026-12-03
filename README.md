@@ -18,7 +18,7 @@
 2. Godot 프로젝트 매니저에서 `가져오기` → 이 폴더의 `project.godot`를 선택합니다.
 3. F5로 실행합니다. 시작 씬은 `scenes/field/town.tscn`(사돌 마을)입니다.
 
-Windows(x86_64)와 Linux(x86_64)용 디버그 빌드와 FMOD 런타임(`fmod.dll`, `libfmod.so.15`)은 `bin/`에 들어 있어서 C++ 빌드 없이 바로 실행됩니다. C++ 코드(`src/`)를 고쳤을 때만 아래처럼 다시 빌드합니다.
+Windows(x86_64)와 Linux(x86_64)용 디버그/릴리스 빌드와 FMOD 런타임(`fmod.dll`, `libfmod.so.15`)은 `bin/`에 들어 있어서 C++ 빌드 없이 바로 실행됩니다. C++ 코드(`src/`)를 고쳤을 때만 아래처럼 다시 빌드합니다.
 
 ## C++ 빌드
 
@@ -27,7 +27,7 @@ Windows(x86_64)와 Linux(x86_64)용 디버그 빌드와 FMOD 런타임(`fmod.dll
 ```sh
 git submodule update --init          # extern/godot-cpp
 scons target=template_debug          # 에디터와 디버그 실행용
-scons target=template_release        # 배포용 (아직 bin/에 없음)
+scons target=template_release        # 배포용
 ```
 
 - Linux에서 Windows용 DLL 만들기: `scons platform=windows use_mingw=yes target=template_debug`
@@ -57,6 +57,7 @@ scons target=template_release        # 배포용 (아직 bin/에 없음)
 
 - 마을 동쪽 길의 `광산 수습생`(머리 위 `!`)에게 부딪히면 전투가 시작됩니다.
 - 마을의 `자유곡 단말기`를 조사하면 곡 선택 화면이 열리고, 고른 채보로 연습 전투를 합니다 (MISS로 지지 않음).
+- 마을의 `싱크 보정 단말기`(분홍색)를 조사하면 싱크 보정 화면이 열립니다. 아래 "싱크 보정"을 참고하세요.
 
 ## 채보
 
@@ -86,12 +87,41 @@ scons target=template_release        # 배포용 (아직 bin/에 없음)
 - 전투 중에는 VSync를 끄고, 필드로 돌아갈 때 원래대로 돌립니다.
 - 판정 범위: PERFECT ±40ms, GREAT ±80ms, GOOD ±120ms. 롱노트는 끝나기 120ms 전보다 일찍 떼면 MISS입니다.
 
+### 싱크 보정
+
+1. 마을의 `싱크 보정 단말기`를 조사합니다.
+2. 120BPM 메트로놈이 나옵니다. 처음 4박은 준비이고, 이어지는 32박에 맞춰 D F J K 또는 스페이스를 누릅니다. 화면에는 박자 표시가 없습니다(눈이 아니라 귀 기준으로 재기 위해).
+3. 누른 시각과 박자의 차이를 중앙값으로 계산해 보정값을 보여 줍니다. ←→로 1ms씩 고치고 Z로 저장합니다.
+
+- 보정값은 출력 장치 지연과 손 습관을 함께 담습니다. 양수면 노트가 더 늦게 내려옵니다.
+- 저장 위치는 `user://settings.cfg`이고, 세이브 파일과 따로 저장됩니다. 이어폰이나 스피커를 바꾸면 다시 재는 것이 좋습니다.
+- 평균 편차가 40ms보다 크면 다시 측정하라고 안내합니다. 8번보다 적게 누르면 측정하지 않고 기존 값을 유지합니다.
+
 ## 알려진 한계
 
 - BMS 제목과 키음 파일 이름이 Shift-JIS나 EUC-KR이면 ASCII가 아닌 글자는 `?`로 나옵니다. 파일 이름이 ASCII가 아니면 키음을 못 찾을 수 있습니다.
 - BMS DP(14키), BGA(영상, 이미지), osu! 표준/태고/캐치 모드는 지원하지 않습니다.
-- 내보내기(Export)할 때 `songs/`의 `.osz`, `.bms`, `.bme`, `.bml`, `.pms`는 Godot 리소스가 아니라서 자동으로 들어가지 않습니다. 내보내기 설정의 `리소스 → 리소스가 아닌 파일 포함`에 `*.osz, *.bms, *.bme, *.bml, *.pms, *.osu`를 넣습니다.
-- 배포용(release) 빌드와 Web 빌드는 아직 만들지 않았습니다. FMOD 라이브러리는 Windows x64, Linux x86_64용만 넣었습니다.
+- Web 빌드는 만들지 않았습니다. FMOD 라이브러리는 Windows x64, Linux x86_64용만 넣었습니다.
+- 내보낸 Windows 빌드는 Linux에서 만들어서 파일 구성만 확인했고, Windows에서 실행해 보지는 않았습니다.
+
+## 배포 빌드 만들기
+
+내보내기 설정은 `export_presets.cfg`에 있습니다 (`Windows`, `Linux`).
+
+1. Godot 에디터에서 `에디터 → 내보내기 템플릿 관리`로 4.7.2 템플릿을 설치합니다.
+2. `프로젝트 → 내보내기`에서 `Windows`를 고르고 `프로젝트 내보내기`를 누릅니다. `디버그와 함께 내보내기`는 끕니다.
+   명령줄: `godot --headless --path . --export-release "Windows" build/windows/ScarletLadder.exe`
+3. `build/windows/`에 생긴 파일 4개를 같은 폴더에 둔 채로 압축해서 배포합니다.
+
+| 파일 | 내용 |
+|---|---|
+| `ScarletLadder.exe` | 게임 실행 파일 (Godot 릴리스 템플릿) |
+| `ScarletLadder.pck` | 게임 데이터 |
+| `librhythm_core.windows.template_release.x86_64.dll` | C++ 리듬 코어 |
+| `fmod.dll` | FMOD 런타임 |
+
+- `.osz`, `.osu`, `.bms`, `.bme`, `.bml`, `.pms`는 Godot 리소스가 아니라서 내보내기 설정의 `리소스가 아닌 파일 포함`에 넣어 두었습니다. 키음 `.wav`는 가져오기 방식이 `Keep File`이라 원본 그대로 들어갑니다. 새 키음 파일도 가져오기 방식을 `Keep File`로 바꿔야 합니다.
+- `build/`는 저장소에 넣지 않습니다.
 
 ## FMOD 라이선스
 
@@ -105,13 +135,14 @@ FMOD Engine은 [FMOD EULA](extern/fmod/LICENSE.TXT)에 따라 비상업용으로
 
 ```
 autoload/              게임 전체에서 쓰는 싱글톤
-  game_state.gd        플래그(알만툴의 스위치), 싱크 보정값
+  game_state.gd        플래그(알만툴의 스위치), 싱크 보정값(settings.cfg)
   game.gd              필드 <-> 전투 화면 전환
   dialogue.tscn        대화창
   transition.gd        페이드
-scenes/field/          필드 (맵, 플레이어, NPC, 적 심볼, 자유곡 단말기)
+scenes/field/          필드 (맵, 플레이어, NPC, 적 심볼, 자유곡/싱크 보정 단말기)
 scenes/battle/         리듬 전투 (HP, 콤보, 결과 화면)
 scenes/song_select/    곡 선택 화면
+scenes/calibration/    싱크 보정 화면
 src/                   C++ 리듬 코어
   rhythm_chart.*       osu!/BMS 채보 파서
   fmod_keysounds.*     FMOD로 곡 오디오와 키음 재생, 곡 시계
@@ -120,7 +151,7 @@ bin/                   빌드된 GDExtension
 extern/godot-cpp/      godot-cpp (서브모듈)
 extern/fmod/           FMOD Engine 2.04.00 헤더와 라이브러리
 songs/                 내장 곡과 채보
-assets/                폰트, 임시 타일
+assets/                폰트, 임시 타일, 싱크 보정용 메트로놈(calibration/)
 ```
 
 ## 맵 만들기

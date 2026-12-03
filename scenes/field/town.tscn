@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scenes/field/npc.gd" id="4_s2h2o"]
 [ext_resource type="Script" path="res://scenes/field/enemy_symbol.gd" id="5_6la5y"]
 [ext_resource type="Script" path="res://scenes/field/song_terminal.gd" id="6_term"]
+[ext_resource type="Script" path="res://scenes/field/calibration_terminal.gd" id="7_calib"]
 
 [node name="Town" type="Node2D" unique_id=827875914]
 script = ExtResource("1_ayces")
@@ -57,3 +58,10 @@ script = ExtResource("6_term")
 display_name = "자유곡 단말기"
 color = Color(0.4, 0.8, 0.9, 1)
 lines = PackedStringArray("osz나 BMS 채보로 연습할 수 있는 단말기다.")
+
+[node name="CalibrationTerminal" type="Node2D" parent="Actors"]
+position = Vector2(888, 264)
+script = ExtResource("7_calib")
+display_name = "싱크 보정 단말기"
+color = Color(0.9, 0.5, 0.85, 1)
+lines = PackedStringArray("메트로놈에 맞춰 키를 누르면 오디오 싱크를 맞춰 주는 단말기다.")
