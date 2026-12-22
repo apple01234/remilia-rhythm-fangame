@@ -38,26 +38,59 @@ func _ready() -> void:
 				row += raw[x]
 		rows.append(row)
 	spawn_cell = spawn if spawn is Vector2i else marks[spawn][0]
-	ground.tile_set = Tiles.tile_set()
-	for y in rows.size():
-		var row: String = rows[y]
-		for x in row.length():
-			var i := Tiles.CHARS.find(row[x])
-			assert(i >= 0, "%s: 알 수 없는 타일 '%s' (%d, %d)" % [map_id, row[x], x, y])
-			ground.set_cell(Vector2i(x, y), 0, Tiles.atlas(i))
+	_paint_ground()
 	var camera: Camera2D = $Actors/Player/Camera2D
-	var size := map_size()
-	# 화면보다 작은 맵은 가운데에 둔다
-	var view := Vector2(1280, 720)
-	var extra := (view - Vector2(size * TILE)).max(Vector2.ZERO) / 2
-	camera.limit_left = int(-extra.x)
-	camera.limit_top = int(-extra.y)
-	camera.limit_right = int(size.x * TILE + extra.x)
-	camera.limit_bottom = int(size.y * TILE + extra.y)
+	var bounds := Vector2(map_size() * TILE)
+	var canvas := Vector2(1280, 720)
+	# 작은 실내를 조금 확대해 빈 여백을 줄인다. 넓은 필드는 기본 배율로 스크롤한다.
+	for zoom in [1.5, 1.25]:
+		var scaled := bounds * float(zoom)
+		if scaled.x <= canvas.x - 32 and scaled.y <= canvas.y - 32:
+			camera.zoom = Vector2.ONE * float(zoom)
+			break
+	var visible_area := canvas / camera.zoom
+	var extra := (visible_area - bounds).max(Vector2.ZERO) / 2.0
+	camera.limit_left = floori(-extra.x)
+	camera.limit_top = floori(-extra.y)
+	camera.limit_right = ceili(bounds.x + extra.x)
+	camera.limit_bottom = ceili(bounds.y + extra.y)
 	script_obj.setup()
 	player.position = cell_to_pos(spawn_cell)
 	player.facing = spawn_facing
 	camera.reset_smoothing()
+
+
+func _paint_ground() -> void:
+	# NPC와 상자 표시가 길, 선로, 부두 한가운데 놓여도 그림은 연결한다.
+	# 충돌, 이동, 미끄럼 판정에는 기존 rows를 사용한다.
+	var visual_rows := rows.duplicate()
+	for cells in marks.values():
+		for cell: Vector2i in cells:
+			for direction in [Vector2i.RIGHT, Vector2i.DOWN]:
+				var before := tile_at(cell - direction)
+				var after := tile_at(cell + direction)
+				var surface := ""
+				if before in ["=", "C", "B", "r", "-"] and before == after:
+					surface = before
+				elif (before == "=" and after == "D") or (before == "D" and after == "="):
+					surface = "="
+				if not surface.is_empty():
+					var row: String = visual_rows[cell.y]
+					visual_rows[cell.y] = row.substr(0, cell.x) + surface + row.substr(cell.x + 1)
+					break
+	ground.tile_set = Tiles.tile_set()
+	for y in visual_rows.size():
+		for x in visual_rows[y].length():
+			var cell := Vector2i(x, y)
+			var tile: String = visual_rows[y][x]
+			assert(Tiles.CHARS.contains(tile), "%s: 알 수 없는 타일 '%s' (%d, %d)" % [map_id, tile, x, y])
+			var neighbors := 0
+			if Tiles.CONNECTED.contains(tile):
+				for side in Tiles.NEIGHBORS.size():
+					var adjacent: Vector2i = cell + Tiles.NEIGHBORS[side]
+					if Tiles.joins(tile, _read_tile(visual_rows, adjacent)):
+						neighbors |= 1 << side
+			ground.set_cell(cell, 0, Tiles.terrain_atlas(tile, neighbors))
 
 
 func map_size() -> Vector2i:
@@ -76,9 +109,13 @@ static func pos_to_cell(pos: Vector2) -> Vector2i:
 
 
 func tile_at(cell: Vector2i) -> String:
-	if cell.y < 0 or cell.y >= rows.size() or cell.x < 0 or cell.x >= rows[cell.y].length():
+	return _read_tile(rows, cell)
+
+
+static func _read_tile(tile_rows: Array, cell: Vector2i) -> String:
+	if cell.y < 0 or cell.y >= tile_rows.size() or cell.x < 0 or cell.x >= tile_rows[cell.y].length():
 		return "O"
-	return rows[cell.y][cell.x]
+	return tile_rows[cell.y][cell.x]
 
 
 func actors_at(cell: Vector2i) -> Array:

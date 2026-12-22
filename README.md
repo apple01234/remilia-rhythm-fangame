@@ -228,7 +228,7 @@ extern/fmod/           FMOD Engine 2.04.00 헤더와 라이브러리
 songs/                 내장 곡과 채보 (story/에 스토리 곡)
 assets/                폰트, 타일(tiles/), 싱크 보정용 메트로놈(calibration/)
 tests/                 자동 테스트 씬
-tools/                 맵 검사, 스토리 채보 빌더, 임시 타일/곡 생성 스크립트
+tools/                 맵 검사, 스토리 채보 빌더, 필드 타일셋 및 임시곡 생성 스크립트
 ```
 
 ## 맵 만들기
@@ -241,7 +241,8 @@ tools/                 맵 검사, 스토리 채보 빌더, 임시 타일/곡 �
 - `setup()`에서 물체를 놓습니다: `person`, `talker`, `chest`, `pickup`, `door`, `exit_to`, `trigger`, `boulder`, `plate`, `gate`, `lever`, `block`, `crystal`, `car`, `pad`, `terminal`, `place_gate()`.
 - 이벤트는 코루틴 함수입니다: `await say(...)`, `await ask(...)`, `await battle("b05")`, `flag()`, `set_flag()`, `go(맵, 표시)`.
 - 맵을 고친 뒤 `python3 tools/check_maps.py`로 행 길이, 모르는 글자, 없는 표시, 끊긴 출구, 겹치는 상자 플래그를 검사합니다.
-- 타일 그림은 `tools/gen_tiles.py`로 만든 임시 그림(`assets/tiles/tiles.png`, 48px, 8열)입니다. 같은 순서로 그린 그림으로 바꾸면 됩니다.
+- 필드의 원본은 공유 Gemini 자료의 8×4 타일 시트(`assets/tiles/source/sheet.png`)입니다. Pillow가 설치된 Python에서 `python3 tools/gen_tiles.py`를 실행하면 게임용 48×48 타일 아틀라스를 만듭니다. 길, 카펫, 물가, 부두, 선로는 주변 타일에 맞춰 가장자리가 이어집니다. 맵 문자와 충돌 규칙은 동일합니다.
+- REMILIA와 사돌이의 대화·전투 이미지 및 아기 사자 초상화도 공유 Gemini 자료를 게임 화면 규격에 맞춰 사용합니다.
 
 ## 테스트
 

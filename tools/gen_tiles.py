@@ -1,161 +1,203 @@
-"""임시 픽셀 타일셋을 만든다: assets/tiles/tiles.png (48x48 타일, 8열 x 4행).
-타일 문자와 순서는 scenes/field/tiles.gd의 TILES와 같아야 한다.
-사용법: python3 tools/gen_tiles.py
+"""Build the field atlas from the 8×4 sheet supplied in the Gemini project.
+
+Run with Python and Pillow. The source is 512×288 pixels. Each logical cell
+keeps its original meaning, with additional edge tiles selected at runtime.
 """
-import random
-from PIL import Image, ImageDraw
+from math import hypot, sqrt
+from pathlib import Path
 
-T = 48
-COLS = 8
-rng = random.Random(7)
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 
-def noise(d, base, var, n=140, size=2):
-    d.rectangle([0, 0, T - 1, T - 1], fill=base)
-    for _ in range(n):
-        x, y = rng.randrange(T), rng.randrange(T)
-        k = rng.randint(-var, var)
-        c = tuple(max(0, min(255, v + k)) for v in base)
-        d.rectangle([x, y, x + size - 1, y + size - 1], fill=c)
+ROOT = Path(__file__).resolve().parents[1]
+SIZE = 48
+COLUMNS = 8
+CHARS = ".,=T~WRDF#:rA-|SI^BsGKc*tXCPOnLw"
+CONNECTED = "=C~Br"
+NORTH, EAST, SOUTH, WEST = 1, 2, 4, 8
+DIRECTIONS = (
+    (NORTH, (24, -1)),
+    (EAST, (48, 24)),
+    (SOUTH, (24, 48)),
+    (WEST, (-1, 24)),
+)
 
 
-def bricks(d, base, mortar, h=8, w=16):
-    d.rectangle([0, 0, T - 1, T - 1], fill=mortar)
-    for row in range(T // h):
-        off = (w // 2) if row % 2 else 0
-        for col in range(-1, T // w + 1):
-            x0 = col * w + off + 1
-            y0 = row * h + 1
-            k = rng.randint(-12, 12)
-            c = tuple(max(0, min(255, v + k)) for v in base)
-            d.rectangle([x0, y0, x0 + w - 3, y0 + h - 3], fill=c)
+def extract(sheet: Image.Image, index: int) -> Image.Image:
+    x = index % COLUMNS * 64
+    y = index // COLUMNS * 72
+    return sheet.crop((x, y, x + 64, y + 72))
 
 
-def planks(d, base, line):
-    d.rectangle([0, 0, T - 1, T - 1], fill=base)
-    for y in range(0, T, 12):
-        d.line([0, y, T, y], fill=line)
-        x = rng.randrange(8, 40)
-        d.line([x, y, x, y + 11], fill=line)
+def scale(image: Image.Image) -> Image.Image:
+    return image.resize((SIZE, SIZE), Image.Resampling.NEAREST)
 
 
-def tile_grass(d): noise(d, (74, 138, 60), 14)
-def tile_flowers(d):
-    noise(d, (74, 138, 60), 14)
-    for _ in range(6):
-        x, y = rng.randrange(4, 44), rng.randrange(4, 44)
-        c = rng.choice([(240, 90, 110), (250, 230, 120), (250, 250, 250)])
-        d.rectangle([x, y, x + 2, y + 2], fill=c)
-def tile_path(d): noise(d, (200, 164, 106), 16)
-def tile_tree(d):
-    noise(d, (60, 120, 50), 10)
-    d.rectangle([21, 30, 27, 46], fill=(100, 64, 34))
-    d.ellipse([6, 2, 42, 36], fill=(31, 92, 40))
-    d.ellipse([12, 6, 30, 22], fill=(48, 120, 56))
-def tile_water(d):
-    noise(d, (47, 111, 176), 10, 80)
-    for y in (10, 26, 40):
-        x = rng.randrange(4, 30)
-        d.line([x, y, x + 12, y], fill=(150, 200, 240), width=2)
-def tile_wall(d): bricks(d, (150, 60, 66), (90, 40, 44))
-def tile_roof(d):
-    d.rectangle([0, 0, T - 1, T - 1], fill=(120, 30, 45))
-    for y in range(0, T, 8):
-        d.line([0, y, T, y], fill=(80, 20, 30), width=2)
-def tile_door(d):
-    tile_wall(d)
-    d.rectangle([10, 6, 37, 47], fill=(70, 40, 24))
-    d.rectangle([13, 9, 34, 47], fill=(110, 66, 36))
-    d.rectangle([29, 26, 31, 29], fill=(240, 200, 80))
-def tile_wood(d): planks(d, (176, 126, 78), (130, 88, 52))
-def tile_rock(d):
-    noise(d, (88, 80, 76), 18, 200, 3)
-    d.line([0, 0, T, 0], fill=(60, 54, 50), width=3)
-def tile_mine(d): noise(d, (120, 100, 82), 14)
-def tile_rail(d):
-    noise(d, (120, 100, 82), 14)
-    for x in range(0, T, 12):
-        d.rectangle([x, 4, x + 6, 44], fill=(96, 66, 40))
-    d.line([0, 14, T, 14], fill=(170, 170, 180), width=3)
-    d.line([0, 34, T, 34], fill=(170, 170, 180), width=3)
-def tile_asphalt(d): noise(d, (62, 62, 68), 8, 200, 1)
-def tile_lane(d):
-    tile_asphalt(d)
-    d.rectangle([4, 21, 28, 26], fill=(240, 220, 90))
-def tile_rail_guard(d):
-    tile_asphalt(d)
-    d.rectangle([0, 18, T - 1, 30], fill=(190, 190, 196))
-    d.rectangle([0, 22, T - 1, 25], fill=(140, 140, 150))
-    for x in (6, 30):
-        d.rectangle([x, 14, x + 4, 40], fill=(110, 110, 120))
-def tile_snow(d): noise(d, (232, 238, 246), 8)
-def tile_ice(d):
-    noise(d, (170, 214, 240), 8, 60)
-    d.line([6, 40, 40, 6], fill=(235, 248, 255), width=2)
-    d.line([20, 44, 44, 20], fill=(210, 236, 250), width=1)
-def tile_pine(d):
-    noise(d, (232, 238, 246), 8)
-    d.rectangle([21, 34, 27, 46], fill=(90, 60, 40))
-    d.polygon([(24, 2), (6, 36), (42, 36)], fill=(40, 96, 80))
-    d.polygon([(24, 2), (14, 20), (34, 20)], fill=(240, 246, 250))
-def tile_bridge(d):
-    noise(d, (47, 111, 176), 10, 60)
-    d.rectangle([0, 4, T - 1, 43], fill=(150, 104, 60))
-    for x in range(0, T, 8):
-        d.line([x, 4, x, 43], fill=(110, 74, 40))
-def tile_sand(d): noise(d, (224, 206, 150), 12)
-def tile_gold(d):
-    d.rectangle([0, 0, T - 1, T - 1], fill=(206, 168, 72))
-    d.rectangle([0, 0, 23, 23], fill=(222, 186, 90))
-    d.rectangle([24, 24, 47, 47], fill=(222, 186, 90))
-def tile_stall(d):
-    tile_gold(d)
-    d.rectangle([2, 4, 45, 18], fill=(200, 50, 60))
-    for x in range(2, 46, 10):
-        d.rectangle([x, 4, x + 4, 18], fill=(250, 240, 230))
-    d.rectangle([4, 20, 43, 44], fill=(140, 90, 50))
-def tile_cave(d): noise(d, (70, 56, 92), 12)
-def tile_crystal(d):
-    noise(d, (70, 56, 92), 12)
-    d.polygon([(24, 2), (12, 30), (24, 46), (36, 30)], fill=(120, 220, 240))
-    d.polygon([(24, 2), (18, 28), (24, 40)], fill=(210, 250, 255))
-def tile_marble(d):
-    d.rectangle([0, 0, T - 1, T - 1], fill=(214, 214, 222))
-    d.rectangle([0, 0, T - 1, T - 1], outline=(180, 180, 192))
-    d.line([8, 12, 30, 30], fill=(196, 196, 206))
-def tile_castle(d): bricks(d, (46, 30, 40), (24, 14, 20), 12, 24)
-def tile_carpet(d):
-    d.rectangle([0, 0, T - 1, T - 1], fill=(150, 20, 36))
-    d.line([4, 0, 4, T], fill=(220, 180, 70), width=2)
-    d.line([43, 0, 43, T], fill=(220, 180, 70), width=2)
-def tile_pillar(d):
-    tile_carpet(d)
-    d.rectangle([12, 0, 35, 47], fill=(70, 50, 60))
-    d.rectangle([16, 0, 20, 47], fill=(110, 86, 96))
-def tile_void(d): d.rectangle([0, 0, T - 1, T - 1], fill=(10, 6, 10))
-def tile_table(d):
-    tile_wood(d)
-    d.rectangle([3, 8, 44, 40], fill=(110, 66, 36))
-    d.rectangle([3, 8, 44, 14], fill=(140, 90, 50))
-def tile_stairs(d):
-    d.rectangle([0, 0, T - 1, T - 1], fill=(120, 110, 104))
-    for y in range(0, T, 8):
-        d.rectangle([0, y, T - 1, y + 3], fill=(160, 150, 140))
-def tile_wallpaper(d):
-    d.rectangle([0, 0, T - 1, T - 1], fill=(200, 170, 140))
-    for x in range(0, T, 12):
-        d.line([x, 0, x, T], fill=(184, 150, 120), width=3)
-    d.rectangle([0, 38, T - 1, 47], fill=(120, 80, 50))
+def smooth_edges(image: Image.Image) -> Image.Image:
+    """Match opposing edges on surfaces that repeat in both directions."""
+    image = image.copy()
+    pixels = image.load()
+    for axis in (0, 1):
+        for length in range(SIZE):
+            for offset in range(4):
+                a = (offset, length)
+                b = (SIZE - 1 - offset, length)
+                if axis:
+                    a, b = a[::-1], b[::-1]
+                left, right = pixels[a], pixels[b]
+                blend = (4 - offset) / 8
+                pixels[a] = tuple(round(x * (1 - blend) + y * blend) for x, y in zip(left, right))
+                pixels[b] = tuple(round(y * (1 - blend) + x * blend) for x, y in zip(left, right))
+    return image
 
-TILES = [tile_grass, tile_flowers, tile_path, tile_tree, tile_water, tile_wall, tile_roof, tile_door,
-         tile_wood, tile_rock, tile_mine, tile_rail, tile_asphalt, tile_lane, tile_rail_guard, tile_snow,
-         tile_ice, tile_pine, tile_bridge, tile_sand, tile_gold, tile_stall, tile_cave, tile_crystal,
-         tile_marble, tile_castle, tile_carpet, tile_pillar, tile_void, tile_table, tile_stairs, tile_wallpaper]
 
-img = Image.new("RGB", (T * COLS, T * ((len(TILES) + COLS - 1) // COLS)))
-for i, f in enumerate(TILES):
-    tile = Image.new("RGB", (T, T))
-    f(ImageDraw.Draw(tile))
-    img.paste(tile, ((i % COLS) * T, (i // COLS) * T))
-img.save("assets/tiles/tiles.png")
-print("tiles:", len(TILES))
+def path(tile: dict[str, Image.Image], dirt: Image.Image, connected: int) -> Image.Image:
+    canvas = tile["."].copy()
+    trail = Image.new("L", (SIZE, SIZE))
+    edges = ImageDraw.Draw(trail)
+    edges.ellipse((7, 7, 40, 40), fill=255)
+    for side, (x, y) in DIRECTIONS:
+        if not connected & side:
+            continue
+        if side in (NORTH, SOUTH):
+            edges.rectangle((7, min(y, 23), 40, max(y, 24)), fill=255)
+        else:
+            edges.rectangle((min(x, 23), 7, max(x, 24), 40), fill=255)
+    # Soften the junctions while retaining hard pixel edges.
+    trail = trail.filter(ImageFilter.MedianFilter(5))
+    shade = ImageOps.colorize(canvas.convert("L"), "#334521", "#959e53")
+    canvas.paste(shade, mask=trail.filter(ImageFilter.MaxFilter(5)))
+    canvas.paste(dirt, mask=trail)
+    return canvas
+
+
+def trim(base: Image.Image, strip: Image.Image, connected: int) -> Image.Image:
+    """Add a border to the outside of a carpet or dock."""
+    sides = (
+        (WEST, strip, (0, 0)),
+        (EAST, ImageOps.mirror(strip), (SIZE - strip.width, 0)),
+        (NORTH, strip.transpose(Image.Transpose.ROTATE_270), (0, 0)),
+        (SOUTH, strip.transpose(Image.Transpose.ROTATE_90), (0, SIZE - strip.width)),
+    )
+    result = base.copy()
+    for direction, border, position in sides:
+        if not connected & direction:
+            result.paste(border, position)
+    return result
+
+
+def shore(water: Image.Image, connected: int) -> Image.Image:
+    result = water.copy()
+    draw = ImageDraw.Draw(result)
+    for side, _ in DIRECTIONS:
+        if connected & side:
+            continue
+        for i in range(SIZE):
+            thickness = 1 + (i // 5 + i // 11) % 2
+            end = thickness + (i // 3) % 2
+            match side:
+                case 1:
+                    coast, foam = (i, 0, i, thickness), (i, end + 1)
+                case 2:
+                    coast, foam = (SIZE - end, i, SIZE - 1, i), (SIZE - end - 1, i)
+                case 4:
+                    coast, foam = (i, SIZE - end, i, SIZE - 1), (i, SIZE - end - 1)
+                case _:
+                    coast, foam = (0, i, thickness, i), (end + 1, i)
+            draw.line(coast, fill="#356b82")
+            if i % 6 < 3:
+                draw.point(foam, fill="#75acb7")
+    return result
+
+
+def rail(bed: Image.Image, connected: int) -> Image.Image:
+    """Render the track from edge to edge, with rounded corner pieces."""
+    result = bed.copy()
+    draw = ImageDraw.Draw(result)
+    center = (24, 24)
+    arms = [p for side, p in DIRECTIONS if connected & side]
+    if len(arms) <= 1:
+        arms = [arms[0] if arms else (24, -1), center]
+    if len(arms) == 2:
+        a, b = arms
+        samples = []
+        for i in range(49):
+            t = i / 48
+            samples.append(tuple((1 - t)**2 * p + 2 * t * (1 - t) * c + t**2 * q
+                                 for p, c, q in zip(a, center, b)))
+        branches = [samples]
+    else:
+        branches = [[(24 + (x - 24) * i / 24, 24 + (y - 24) * i / 24)
+                     for i in range(25)] for x, y in arms]
+    for samples in branches:
+        left, right = [], []
+        distance = 0.0
+        next_tie = 2.5
+        for i, (x, y) in enumerate(samples):
+            p, q = samples[max(i - 1, 0)], samples[min(i + 1, len(samples) - 1)]
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            length = sqrt(dx * dx + dy * dy) or 1
+            nx, ny = -dy / length, dx / length
+            left.append((round(x + nx * 8), round(y + ny * 8)))
+            right.append((round(x - nx * 8), round(y - ny * 8)))
+            if i:
+                distance += hypot(x - p0[0], y - p0[1])
+            if distance >= next_tie:
+                tie = (round(x + nx * 13), round(y + ny * 13),
+                       round(x - nx * 13), round(y - ny * 13))
+                draw.line(tie, fill="#4a2d20", width=5)
+                draw.line(tie, fill="#92704b", width=2)
+                next_tie += 7.5
+            p0 = (x, y)
+        for points in (left, right):
+            draw.line(points, fill="#463931", width=5)
+            draw.line(points, fill="#b7a892", width=2)
+    return result
+
+
+def main() -> None:
+    folder = ROOT / "assets" / "tiles"
+    sheet = Image.open(folder / "source" / "sheet.png").convert("RGB")
+    if sheet.size != (512, 288):
+        raise ValueError(f"Expected a 512×288 reference sheet, got {sheet.size}")
+    original = {symbol: extract(sheet, index) for index, symbol in enumerate(CHARS)}
+    tiles = {symbol: scale(image) for symbol, image in original.items()}
+    # Crop the interior of the source asphalt, whose shoulders are vertical.
+    tiles["A"] = smooth_edges(scale(original["A"].crop((9, 1, 56, 71))))
+    tiles["-"] = tiles["A"].copy()
+    dash = ImageDraw.Draw(tiles["-"])
+    dash.rectangle((7, 22, 35, 26), fill="#a78842")
+    dash.rectangle((8, 22, 34, 24), fill="#e3c175")
+    # Keep the horizontal guardrail over the same asphalt.
+    guard = tiles["A"].copy()
+    guard.paste(tiles["|"].crop((0, 17, 48, 34)), (0, 17))
+    tiles["|"] = guard
+    for symbol in ".,~SscFt":
+        tiles[symbol] = smooth_edges(tiles[symbol])
+    # The source has a light frame around the ice. Keep its interior texture.
+    tiles["I"] = smooth_edges(scale(original["I"].crop((3, 3, 61, 69))))
+    # Keep the stone detail while lowering the glare in indoor scenes.
+    tiles["t"] = Image.blend(tiles["t"], Image.new("RGB", (SIZE, SIZE), "#63576c"), 0.22)
+    dirt = smooth_edges(scale(original["="].crop((9, 1, 55, 71))))
+    carpet = smooth_edges(scale(original["C"].crop((14, 0, 51, 72))))
+    gold = tiles["C"].crop((0, 0, 8, SIZE))
+    deck = smooth_edges(scale(original["B"].crop((5, 24, 60, 48))))
+    railing = scale(original["B"]).crop((0, 15, 48, 22)).transpose(Image.Transpose.ROTATE_90)
+    build_variant = {
+        "=": lambda mask: path(tiles, dirt, mask),
+        "C": lambda mask: trim(carpet, gold, mask),
+        "~": lambda mask: shore(tiles["~"], mask),
+        "B": lambda mask: trim(deck, railing, mask),
+        "r": lambda mask: rail(tiles[":"], mask),
+    }
+    entries = [tiles[c] for c in CHARS]
+    entries.extend(build_variant[c](mask) for c in CONNECTED for mask in range(16))
+    atlas = Image.new("RGB", (SIZE * COLUMNS, SIZE * ((len(entries) + COLUMNS - 1) // COLUMNS)))
+    for index, tile in enumerate(entries):
+        atlas.paste(tile, (index % COLUMNS * SIZE, index // COLUMNS * SIZE))
+    atlas.save(folder / "tiles.png", optimize=True)
+    print(f"{len(CHARS)} base tiles, {len(entries) - len(CHARS)} connected variants")
+
+
+if __name__ == "__main__":
+    main()
