@@ -10,7 +10,7 @@
 
 [![Show to the Remilia 트레일러](docs/media/show-to-the-remilia-cover.png)](docs/media/show-to-the-remilia-trailer.mp4?raw=1)
 
-약 42초 분량의 게임플레이 영상입니다. 치지직 장면은 리허설 모드에서 촬영했습니다.
+공유 픽셀 타일과 캐릭터 그림이 적용된 약 42초 분량의 게임플레이 영상입니다. 치지직 장면은 리허설 모드에서 촬영했습니다.
 
 ## 치지직 시청자 참여
 
