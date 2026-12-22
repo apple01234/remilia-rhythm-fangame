@@ -44,4 +44,8 @@ func _ready() -> void:
 		if not ok:
 			fails += 1
 	print("DONE fails=%d" % fails)
+	Game.stop_bgm()
+	# --fixed-fps에서도 오디오 스레드가 재생 객체를 정리할 실제 시간을 준다.
+	OS.delay_msec(150)
+	await get_tree().process_frame
 	get_tree().quit(1 if fails else 0)

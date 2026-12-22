@@ -5,7 +5,7 @@ signal closed
 
 const SPEED := 60.0
 const LINES := [
-	["레엄령 SCARLET LADDER", 44],
+	["Show to the Remilia", 44],
 	["REMILIA 비공식 팬게임", 24],
 	["", 0],
 	["이 게임은 팬이 만든 비상업 작품입니다.", 20],
@@ -25,21 +25,21 @@ const LINES := [
 	["Galmuri (SIL Open Font License 1.1) by Minseo Lee", 20],
 	["", 0],
 	["- 음악 -", 26],
-	["지금 들어 있는 곡과 채보는 모두 임시입니다.", 20],
-	["정식 곡이 나오면 교체됩니다.", 20],
+	["Over Me  —  SSOMbo     Showtime  —  Ruby Tuesday", 20],
+	["RE; OVER ME 외 전투곡과 필드 음악  —  Gemini", 20],
 	["", 0],
 	["- 연동 -", 26],
 	["V-ARCHIVE (v-archive.net) 공개 API", 20],
 	["", 0],
 	["- 그래픽 -", 26],
-	["임시 도트 (코드로 그림)", 20],
+	["배경 및 캐릭터 픽셀 아트  —  Gemini 및 프로젝트 원본", 20],
 	["", 0],
 	["", 0],
 	["플레이해 주셔서 감사합니다!", 30],
 	["빡겜 말고 즐겜!", 30],
 ]
 
-var _box := VBoxContainer.new()
+@onready var _box := VBoxContainer.new()
 var _fast := false
 
 

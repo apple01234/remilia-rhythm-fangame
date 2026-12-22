@@ -24,6 +24,10 @@ func _ready() -> void:
 	Game.debug_auto_win = true
 	await run()
 	print("DONE fails=%d playtime=%s" % [fails, GameState.format_time(GameState.playtime)])
+	Game.stop_bgm()
+	# --fixed-fps에서도 오디오 스레드가 재생 객체를 정리할 실제 시간을 준다.
+	OS.delay_msec(150)
+	await get_tree().process_frame
 	get_tree().quit(1 if fails else 0)
 
 
@@ -190,7 +194,7 @@ func run() -> void:
 	# 프롤로그: 앞으로 걸으면 REMILIA 이벤트
 	await goto(mark("!"))
 	await expect_map("lion_house")
-	check(not GameState.won("b01") and GameState.flag("met_lion"), "프롤로그: 강제 패배 뒤 사자 합류")
+	check(not GameState.won("b01") and GameState.flag("met_lion"), "프롤로그: 강제 패배 뒤 사돌이 합류")
 
 	await step_on(Vector2i(5, 6))
 	await expect_map("town")
@@ -274,7 +278,7 @@ func run() -> void:
 	await expect_map("highway_1")
 	await gate_to("town")
 	await talk_mark("_")
-	check(GameState.won("b05"), "b05 사자")
+	check(GameState.won("b05"), "b05 사돌이")
 
 	# Silver
 	await gate_to("lake_shore")

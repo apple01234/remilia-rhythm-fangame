@@ -17,7 +17,7 @@ var _time := -1.5
 var _picking := false
 var _cursor := 0
 var _picked: Array = []
-var _canvas := Control.new()
+@onready var _canvas := Control.new()
 var _hint: Label
 
 

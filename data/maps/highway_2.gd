@@ -40,7 +40,7 @@ func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "highway_1", "}")
 	exit_to(at(">"), Vector2i.UP, "highway_4", "{")
 	person("driver", at("1"), talk_driver)
-	sign_post(at(";"), ["구릿빛 휴게소", "\"졸음운전보다 무서운 건 레엄령\""])
+	sign_post(at(";"), ["구릿빛 휴게소", "\"졸리면 한숨 자고 가세요. 졸음운전도 졸음 래더도 금물!\""])
 	chest(at("!"), "hw2_chest", {"points": 70})
 	blackbox_chip(at("2"), "hw2_chip_a")
 	blackbox_chip(at("3"), "hw2_chip_b")

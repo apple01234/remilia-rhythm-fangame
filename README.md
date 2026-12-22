@@ -1,15 +1,22 @@
-# 레엄령: SCARLET LADDER (가제)
+# Show to the Remilia
 
-리듬게임 스트리머 **레밀리아(REMILIA)** 의 비공식 팬게임입니다. Godot 4로 만든 알만툴 스타일 탑다운 RPG이고, 전투는 4키 리듬게임입니다. 타이틀부터 엔딩까지 끝까지 플레이할 수 있고, **곡(12곡)과 그림은 임시**입니다. 리듬 부분(채보 파서, 판정)은 C++ GDExtension, 곡 오디오와 키음 재생은 FMOD Core이고, 필드와 대화는 GDScript입니다.
+리듬게임 스트리머 **레밀리아(REMILIA)** 의 비공식 팬게임입니다. Godot 4로 만든 알만툴 스타일 탑다운 RPG이고, 전투는 4키 리듬게임입니다. 타이틀부터 엔딩까지 40개 맵과 스토리 전투 12판이 있습니다. 리듬 부분(채보 파서, 판정)은 C++ GDExtension, 곡 오디오와 키음 재생은 FMOD Core이고, 필드와 대화는 GDScript입니다.
 
 > 비영리 팬 창작물입니다. REMILIA 본인, NEOWIZ(DJMAX), V-ARCHIVE와 관계가 없습니다.
+
+**개인용 빌드**입니다. 사용자 제공 음원과 공유 대화의 Gemini 생성 자료를 포함합니다. 공개 배포 전 음원과 이미지 사용 권한을 따로 확인하세요.
+
+## 치지직 시청자 참여
+
+타이틀에서 **시청자 참여 → 리허설 시작**을 선택하면 로그인 없이 시험할 수 있습니다. F1~F3으로 투표하고 F6으로 모의 후원을 표시합니다. F9로 종료합니다. 실시간 채팅과 후원 알림을 사용하려면 방송자 본인의 앱을 등록하고 **채팅 + 후원 연결**에서 앱 정보를 입력해 승인하세요. 입력한 시크릿은 파일에 저장하지 않습니다. 수익화 전 음원과 FMOD 이용 조건을 확인하세요.
 
 ## 문서
 
 | 문서 | 내용 |
 |---|---|
+| [docs/CHZZK.md](docs/CHZZK.md) | 치지직 연결, 채팅 투표, 후원 알림, 리허설 |
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 스토리, 지역과 맵, 전투 12판, 옵션, 진행 흐름 |
-| [docs/SUNO_PROMPTS.md](docs/SUNO_PROMPTS.md) | 수록곡 목록과 Suno AI 프롬프트 |
+| [docs/SUNO_PROMPTS.md](docs/SUNO_PROMPTS.md) | 초기 작곡 기획안 |
 | [docs/V_ARCHIVE_API.md](docs/V_ARCHIVE_API.md) | V-ARCHIVE Open API 정리와 게임 연동 설계 |
 
 ## 실행 방법
@@ -19,6 +26,8 @@
 3. F5로 실행합니다. 시작 씬은 `scenes/title/title.tscn`(타이틀)입니다.
 
 Windows(x86_64)와 Linux(x86_64)용 디버그/릴리스 빌드와 FMOD 런타임(`fmod.dll`, `libfmod.so.15`)은 `bin/`에 들어 있어서 C++ 빌드 없이 바로 실행됩니다. C++ 코드(`src/`)를 고쳤을 때만 아래처럼 다시 빌드합니다.
+
+소스 ZIP에는 실행용 라이브러리를 넣었습니다. C++를 다시 컴파일할 때만 Godot C++ 바인딩(커밋 `27d9dd23c83871e0619fca5dc2cddfbfd69e926a`)과 FMOD 2.04.00 개발용 헤더 및 링크 라이브러리를 별도로 준비해야 합니다. 아래 서브모듈 명령은 Git 체크아웃 기준입니다.
 
 ## C++ 빌드
 
@@ -60,11 +69,11 @@ scons target=template_release        # 배포용
 
 ## 게임 흐름
 
-- 프롤로그에서 REMILIA에게 지고(강제 패배) 사자의 집에서 깨어납니다. 래더 티어를 올리며 9개 지역을 지나 스칼렛 성에서 REMILIA와 다시 겨룹니다.
+- 프롤로그에서 REMILIA에게 지고(강제 패배) 사돌이네 집에서 깨어납니다. 래더 티어를 올리며 9개 지역을 지나 스칼렛 성에서 REMILIA와 다시 겨룹니다.
 - 리듬 전투는 스토리 12판입니다 (프롤로그 강제 패배 1판 + 이겨야 하는 11판). 다시 도전, 자유곡, 미니게임은 이 12판에 들어가지 않습니다.
 - 지역 사이는 `래더 게이트`(진홍빛 포털)로 오갑니다. 전투를 이길 때마다 다음 지역이 열립니다 (`data/world.gd`의 `REGIONS`).
 - 전투 사이에는 바위 밀기, 레버, 얼음 미끄러지기, 수정 스위치, 룰렛 발판, 퀴즈, 물물교환, 징검다리 노래, 콤보 계단, 책장 뒤집기 같은 퍼즐과 이벤트가 있습니다. 지역마다 필수 퍼즐 맵이 하나씩 있습니다.
-- 곁가지: 숨은 아기 사자 9마리 찾기(사자의 집에서 보상), 마을 우체부의 편지 4통 배달.
+- 곁가지: 숨은 아기 사자 9마리 찾기(사돌이네 집에서 보상), 마을 우체부의 편지 4통 배달.
 - 전투 화면: 판정을 퍼센트로 보여 주고, 정확하게 칠수록 RUSH 단계(최대 x5)가 올라 피해가 늘어납니다. MISS면 x1로 돌아갑니다. 결과 화면에 등급(S+~D), FULL COMBO, PERFECT PLAY를 표시합니다.
 - 예상 플레이 타임: 처음 하는 사람 기준 약 4~5시간 (추정, 직접 재 본 값은 아님).
 - 룰렛 옵션 9개: 상자, 보상, 마을 미니게임(메트로놈 챌린지, 고수 찾기), 룰렛 상점에서 얻습니다. 위험 옵션을 끼면 포인트가 더 붙습니다.
@@ -85,16 +94,32 @@ scons target=template_release        # 배포용
 
 - **내장 곡**: `songs/` 아래에 `.osz` 파일이나 BMS 폴더를 넣습니다. 3단계 하위 폴더까지 찾습니다.
 - **플레이어 곡**: `user://songs` (Windows에서는 `%APPDATA%\Godot\app_userdata\<프로젝트 이름>\songs`). 정확한 경로는 곡 선택 화면 아래에 나옵니다.
-- **스토리 곡**: 전투 12판의 곡은 `songs/story/b01.osz` ~ `b12.osz`입니다. 지금은 `tools/gen_placeholder_songs.py`로 만든 임시 곡(사인파 멜로디와 자동 채보)입니다. Suno 곡으로 4키 osu!mania 채보를 만들어 같은 이름의 `.osz`로 바꾸면 됩니다 (osz 안의 첫 `.osu`를 씁니다). 적 HP는 채보 노트 수에 맞춰 자동으로 정해지고, 곡 이름, 공격력, 포인트는 `data/battles.gd`에서 고칩니다.
+- **스토리 곡**은 `songs/story/b01.osz`부터 `b12.osz`까지입니다. 게임 실행 시 별도 변환은 필요 없습니다. 체력과 포인트는 `data/battles.gd`, 곡과 난이도 정보는 `data/story_tracks.json`을 참조하세요.
+
+### 채보 다시 만들기
+
+Python 3.10 이상과 FFmpeg의 `ffmpeg`, `ffprobe`를 PATH에 설치한 뒤 프로젝트 루트에서 실행하세요. 현재 채보를 덮어쓰므로 직접 편집한 채보는 먼저 복사해 두세요.
+
+```sh
+python tools/build_all_charts.py
+python tools/build_all_charts.py --only b12
+```
+
+- 별도 원본이 없으면 내장 OSZ의 `audio.ogg`를 그대로 재사용합니다. 시드는 전투 ID로 고정했습니다. 4키 패턴은 곡별 템포와 시작점에 맞춰 자동 생성합니다. 난이도는 설계 목표이며 공식 등급이나 사람의 클리어 실측값이 아닙니다.
+- 새 음원을 쓸 때는 `raw_audio/b01.wav`, `raw_audio/b05.mp3`처럼 넣습니다. `Over Me - SSOMbo.wav`와 파일명에 Showtime이 포함된 음원도 인식합니다. 전체 빌드에서는 아래 표의 이름을 쓴 필드 음악도 OGG로 변환합니다. `b05`의 음원으로 사돌이 테마도 갱신합니다.
+- 교체할 음원의 템포와 첫 박자 위치에 맞춰 JSON의 `bpm`과 `offset`(밀리초)을 수정하세요. 수록본은 공유된 생성곡 중 템포가 다른 곡의 속도를 목표 BPM에 맞춰 조정했습니다. b08 및 b12에는 구간별 보정 `adjust_ms`가 있습니다. 각 항목은 밀리초 기준으로 [시작, 끝, 이동량]입니다. 새 음원으로 바꿀 때는 보정도 확인하세요.
+- `--raw`로 입력 경로를, `--out`으로 저장할 프로젝트 폴더를 지정할 수 있습니다. 빌드한 뒤 Godot에서 다시 가져오세요. 변경 사항을 실행 파일에 반영하려면 다시 내보내세요.
+- 사돌이 대사와 선택지에서는 Showtime이 이어지고 대화를 마치면 원래 음악이 멈췄던 지점에서 다시 시작합니다. b05는 독립적인 FMOD 전투입니다.
 
 ## 필드 음악
 
-필드 BGM은 `music/<이름>.ogg`(또는 `.mp3`, `.wav`)에 넣으면 반복 재생됩니다. 파일이 없으면 조용히 넘어갑니다. 지금은 비어 있습니다.
+필드 BGM은 `music/<이름>.ogg`(또는 `.mp3`, `.wav`)에 넣으면 반복 재생됩니다. 파일이 없으면 조용히 넘어갑니다. 기본 BGM 10곡과 사돌이 테마 1곡을 포함합니다.
 
 | 이름 | 쓰는 곳 |
 |---|---|
 | `title` | 타이틀 |
-| `town` | 사돌 마을, 사자의 집, 룰렛 상점, 투기장 |
+| `showtime` | 사돌이 대화 |
+| `town` | 사돌 마을, 사돌이네 집, 룰렛 상점, 투기장 |
 | `mine` | 고철 광산 |
 | `highway` | 구릿빛 고속도로 |
 | `lake` | 은빛 호수 |
@@ -138,13 +163,13 @@ scons target=template_release        # 배포용
 
 1. Godot 에디터에서 `에디터 → 내보내기 템플릿 관리`로 4.7.2 템플릿을 설치합니다.
 2. `프로젝트 → 내보내기`에서 `Windows`를 고르고 `프로젝트 내보내기`를 누릅니다. `디버그와 함께 내보내기`는 끕니다.
-   명령줄: `godot --headless --path . --export-release "Windows" build/windows/ScarletLadder.exe`
+   명령줄: `godot --headless --path . --export-release "Windows" build/windows/ShowToTheRemilia.exe`
 3. `build/windows/`에 생긴 파일 4개를 같은 폴더에 둔 채로 압축해서 배포합니다.
 
 | 파일 | 내용 |
 |---|---|
-| `ScarletLadder.exe` | 게임 실행 파일 (Godot 릴리스 템플릿) |
-| `ScarletLadder.pck` | 게임 데이터 |
+| `ShowToTheRemilia.exe` | 게임 실행 파일 (Godot 릴리스 템플릿) |
+| `ShowToTheRemilia.pck` | 게임 데이터 |
 | `librhythm_core.windows.template_release.x86_64.dll` | C++ 리듬 코어 |
 | `fmod.dll` | FMOD 런타임 |
 
@@ -163,12 +188,13 @@ FMOD Engine은 [FMOD EULA](extern/fmod/LICENSE.TXT)에 따라 비상업용으로
 
 ```
 autoload/              게임 전체에서 쓰는 싱글톤
+  audience.gd          시청자 투표, 리허설, 응원과 후원 알림
   game_state.gd        세이브 데이터(플래그, 아이템, 옵션, 티어, 포인트), settings.cfg
   game.gd              타이틀, 맵 이동, 필드 <-> 전투, 메뉴, 이벤트 실행, BGM
   dialogue.gd          대화창, 선택지, 토스트
   transition.gd        페이드
 data/                  게임 데이터
-  maps/<맵 이름>.gd    맵 32장 (레이아웃 + 이벤트)
+  maps/<맵 이름>.gd    맵 40장 (레이아웃 + 이벤트)
   battles.gd           스토리 전투 12판
   cast.gd              등장인물 이름과 임시 그림
   world.gd             지역, 래더 게이트, 목표 문구
@@ -183,6 +209,7 @@ scenes/varchive/       V-ARCHIVE 단말기
 scenes/ending/         크레딧
 scenes/song_select/    곡 선택 화면
 scenes/calibration/    싱크 보정 화면
+scenes/audience/       치지직 로그인과 이벤트 수신, 시청자 참여 화면
 scenes/settings/       설정 화면
 scenes/ui/             공용 UI 함수
 src/                   C++ 리듬 코어
@@ -195,7 +222,7 @@ extern/fmod/           FMOD Engine 2.04.00 헤더와 라이브러리
 songs/                 내장 곡과 채보 (story/에 스토리 곡)
 assets/                폰트, 타일(tiles/), 싱크 보정용 메트로놈(calibration/)
 tests/                 자동 테스트 씬
-tools/                 맵 검사, 임시 타일/곡 생성 스크립트
+tools/                 맵 검사, 스토리 채보 빌더, 임시 타일/곡 생성 스크립트
 ```
 
 ## 맵 만들기
@@ -214,6 +241,8 @@ tools/                 맵 검사, 임시 타일/곡 생성 스크립트
 
 ```sh
 python3 tools/check_maps.py
+godot --headless --path . res://tests/audience.tscn        # 모의 채팅·후원과 전투 효과
+godot --headless --path . res://tests/arcade.tscn          # 실제 12곡과 사돌이 테마
 godot --headless --path . res://tests/smoke_maps.tscn      # 모든 씬 로드, 모든 맵 열기
 godot --headless --path . res://tests/battle_options.tscn  # 전투 옵션과 포인트 계산
 godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 엔딩, 이어하기까지 자동 진행 (몇 분 걸림)
@@ -228,6 +257,6 @@ godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 �
 - 오디오: [FMOD Core API](https://www.fmod.com) 2.04.00 (C API)
 - 필드, 대화: GDScript
 - 폰트: [갈무리](https://github.com/quiple/galmuri) (SIL OFL 1.1, `assets/fonts/Galmuri-OFL.txt`)
-- 음악: Suno AI 예정 (지금은 임시 곡)
+- 음악: Over Me (SSOMbo), Showtime (Ruby Tuesday), 공유된 Gemini 생성 음악
 - 외부 데이터: [V-ARCHIVE Open API](https://v-archive.net/info/manual/api) (읽기 전용)
 - 빌드 대상: Windows (Web은 보류)

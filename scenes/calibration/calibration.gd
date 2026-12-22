@@ -27,6 +27,7 @@ var _saved_vsync := DisplayServer.VSYNC_ENABLED
 
 
 func _ready() -> void:
+	Game.pause_music_for(self)
 	# 전투와 같은 조건에서 재도록 수직 동기화를 끈다
 	_saved_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

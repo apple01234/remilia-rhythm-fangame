@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## 알만툴 스타일 대화창. 사용법:
-##   await Dialogue.show_lines("사자", ["안녕!", "반가워."], Color.GOLDENROD)
-##   var i: int = await Dialogue.choose("사자", "어디 갈래?", ["광산", "마을"], Color.GOLDENROD)
+##   await Dialogue.show_lines("사돌이", ["안녕!", "반가워."], Color.GOLDENROD, "lion")
+##   var i: int = await Dialogue.choose("사돌이", "어디 갈래?", ["광산", "마을"], Color.GOLDENROD, "lion")
 ##   Dialogue.toast("100 P 획득!")  # 기다리지 않는 짧은 알림
 
 signal _advanced
@@ -20,8 +20,9 @@ var _choice_list := VBoxContainer.new()
 var _toast_box := VBoxContainer.new()
 
 @onready var _box: Control = $Box
-@onready var _face: ColorRect = $Box/Face
-@onready var _face_label: Label = $Box/Face/Initial
+@onready var _face: Panel = $Box/Face
+var _portrait: Texture2D
+var _look := {}
 @onready var _name: Label = $Box/Name
 @onready var _text: Label = $Box/Text
 @onready var _arrow: Label = $Box/Arrow
@@ -31,6 +32,13 @@ func _ready() -> void:
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_box.hide()
+	_box.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box())
+	_face.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box(ArcadeTheme.SURFACE_ALT))
+	_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_face.draw.connect(_draw_face)
+	_name.add_theme_stylebox_override("normal", ArcadeTheme.make_stamp(ArcadeTheme.CRIMSON))
+	_text.add_theme_color_override("font_color", ArcadeTheme.INK)
+	_arrow.add_theme_color_override("font_color", ArcadeTheme.GOLD)
 	_choice_panel.add_theme_stylebox_override("panel", _box.get_theme_stylebox("panel"))
 	_choice_panel.position = Vector2(760, 0)
 	_choice_panel.hide()
@@ -44,11 +52,12 @@ func _ready() -> void:
 	add_child(_toast_box)
 
 
-func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY) -> void:
+func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> void:
 	is_open = true
-	_set_speaker(speaker, face_color)
+	_set_speaker(speaker, face_color, speaker_id)
 	_box.show()
 	for line in lines:
+		_arrow.hide()
 		_text.text = line
 		_text.visible_ratio = 0.0
 		if auto_advance:
@@ -59,12 +68,13 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 	# 대화를 닫은 키 입력이 같은 프레임에 다시 조사로 처리되지 않도록 한 프레임 쉰다.
 	await get_tree().process_frame
 	is_open = false
+	_restore_music.call_deferred()
 
 
 ## 선택지. 고른 번호(0부터)를 돌려준다. X를 누르면 마지막 선택지.
-func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY) -> int:
+func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> int:
 	is_open = true
-	_set_speaker(speaker, face_color)
+	_set_speaker(speaker, face_color, speaker_id)
 	_box.show()
 	_text.text = question
 	_text.visible_ratio = 1.0
@@ -76,12 +86,15 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 		c.queue_free()
 	for o in options:
 		var l := Label.new()
+		l.custom_minimum_size = Vector2(228, 38)
+		l.add_theme_font_size_override("font_size", 20)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_choice_list.add_child(l)
 	_refresh_choices()
 	_choice_panel.reset_size()
 	await get_tree().process_frame
 	_choice_panel.reset_size()
-	_choice_panel.position = Vector2(1240 - _choice_panel.size.x, 500 - _choice_panel.size.y)
+	_choice_panel.position = Vector2(1226 - _choice_panel.size.x, 480 - _choice_panel.size.y)
 	_choice_panel.show()
 	var picked: int
 	if auto_advance:
@@ -94,6 +107,7 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	_box.hide()
 	await get_tree().process_frame
 	is_open = false
+	_restore_music.call_deferred()
 	return picked
 
 
@@ -103,11 +117,13 @@ var auto_choice: Callable = func(_q, _o): return 0
 
 func toast(text: String, seconds := 2.2) -> void:
 	var l := Label.new()
+	l.add_theme_stylebox_override("normal", ArcadeTheme.make_pixel_box())
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_constant_override("outline_size", 0)
 	_toast_box.add_child(l)
 	var tween := l.create_tween()
 	tween.tween_interval(seconds)
@@ -115,18 +131,37 @@ func toast(text: String, seconds := 2.2) -> void:
 	tween.tween_callback(l.queue_free)
 
 
-func _set_speaker(speaker: String, face_color: Color) -> void:
+func _restore_music() -> void:
+	if not is_open:
+		Game.set_showtime(false)
+
+
+func _set_speaker(speaker: String, face_color: Color, id: String) -> void:
+	Game.set_showtime(id == "lion")
+	_name.visible = speaker != ""
 	_name.text = speaker
-	_face.visible = speaker != ""
-	_face.color = face_color
-	_face_label.text = speaker.left(1)
-	_text.offset_left = 190.0 if speaker != "" else 40.0
+	_name.size.x = maxf(126, _name.get_minimum_size().x + 20)
+	_face.visible = _name.visible
+	_portrait = ArcadeTheme.sprite("portraits", id)
+	_look = Cast.get_person(id) if id != "" else {"body": face_color}
+	_face.queue_redraw()
+	_text.offset_left = 156.0 if _face.visible else 32.0
+
+
+func _draw_face() -> void:
+	if _portrait:
+		_face.draw_texture_rect(_portrait, Rect2(18, 18, 64, 64), false)
+	else:
+		Cast.draw_person(_face, _look, Vector2i.DOWN, 1.25, 0, Vector2(50, 57))
 
 
 func _refresh_choices() -> void:
-	var labels := _choice_list.get_children()
-	for i in labels.size():
-		labels[i].text = ("▶ " if i == _choice_index else "   ") + str(_choices[i])
+	for i in _choice_list.get_child_count():
+		var label: Label = _choice_list.get_child(i)
+		var active := i == _choice_index
+		label.text = ("▶  " if active else "    ") + str(_choices[i])
+		label.add_theme_stylebox_override("normal", ArcadeTheme.make_stamp(ArcadeTheme.CRIMSON if active else ArcadeTheme.SURFACE))
+		label.add_theme_color_override("font_color", Color.WHITE if active else ArcadeTheme.INK_MUTED)
 
 
 func _process(delta: float) -> void:

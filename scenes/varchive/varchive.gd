@@ -6,9 +6,9 @@ signal closed
 
 const API := "https://v-archive.net/api/v2/archive/%s/%s/4"
 
-var _edit := LineEdit.new()
+@onready var _edit := LineEdit.new()
 var _info: Label
-var _http := HTTPRequest.new()
+@onready var _http := HTTPRequest.new()
 var _busy := false
 
 

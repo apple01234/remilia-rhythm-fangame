@@ -24,6 +24,7 @@ func _refresh() -> void:
 	_list.add_item("싱크 보정 (지금 %+d ms)" % roundi(GameState.audio_offset_ms))
 	_list.add_item("노트 속도  ◀ %.1f ▶" % (GameState.scroll_speed / 0.9 * 5.0))
 	_list.add_item("볼륨  ◀ %d%% ▶" % roundi(GameState.volume * 100))
+	_list.add_item("시청자 참여")
 	_list.add_item("닫기")
 	_list.select(sel[0] if not sel.is_empty() else 0)
 
@@ -43,16 +44,17 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
-		if i == 0:
+		if i == 0 or i == 3:
 			_busy = true
-			var c := CALIBRATION.instantiate()
+			var screen := CALIBRATION if i == 0 else preload("res://scenes/audience/audience.tscn")
+			var c := screen.instantiate()
 			add_child(c)
 			await c.closed
 			c.queue_free()
 			_busy = false
 			_refresh()
 			_list.grab_focus()
-		elif i == 3:
+		elif i == 4:
 			closed.emit()
 	elif event.is_action_pressed("cancel"):
 		get_viewport().set_input_as_handled()

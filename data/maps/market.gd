@@ -70,7 +70,7 @@ func trader(look: String, cell: Vector2i, need: String, give: String, lines: Arr
 				take_item(need)
 			set_flag("traded_" + give)
 			give_item(give)
-			await narrate(["%s을(를) 얻었다." % Items.name_of(give), Items.desc_of(give)])
+			await narrate(["아이템 획득!  %s" % Items.name_of(give), Items.desc_of(give)])
 			for b in field.actors.get_children():
 				if b is Actor and b.data.has("give"):
 					b.data["mark"] = _trade_ready(b.data["need"], b.data["give"])

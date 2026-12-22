@@ -18,10 +18,14 @@ var _in_game := false
 var _prev_script: MapScript = null
 var _bgm := AudioStreamPlayer.new()
 var _bgm_id := ""
+var _showtime := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
 	add_child(_bgm)
+	add_child(_showtime)
+	_showtime.stream = preload("res://music/showtime.ogg")
+	_showtime.stream.loop = true
 
 
 func _process(delta: float) -> void:
@@ -164,7 +168,26 @@ func record_win(def: Dictionary, accuracy: float) -> int:
 	return pts
 
 
+## 필드 음악의 재생 위치를 유지하고, 같은 화자가 이어서 말할 때는 곡을 계속 재생한다.
+func set_showtime(active: bool) -> void:
+	if active == _showtime.playing:
+		return
+	if active:
+		_bgm.stream_paused = true
+		_showtime.play()
+	else:
+		_showtime.stop()
+		_bgm.stream_paused = false
+
+
+## 싱크 보정과 무음 챌린지에서는 화면을 닫을 때까지 반주를 멈춘다.
+func pause_music_for(screen: Node) -> void:
+	_bgm.stream_paused = true
+	screen.tree_exiting.connect(func(): _bgm.stream_paused = false, CONNECT_ONE_SHOT)
+
+
 func play_bgm(id: String) -> void:
+	set_showtime(false)
 	if id == _bgm_id:
 		return
 	_bgm_id = id
@@ -181,5 +204,6 @@ func play_bgm(id: String) -> void:
 
 
 func stop_bgm() -> void:
+	set_showtime(false)
 	_bgm_id = ""
 	_bgm.stop()

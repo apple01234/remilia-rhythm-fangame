@@ -31,7 +31,31 @@ var scroll_speed: float = 0.9
 var volume: float = 0.8
 
 
+## 제목 변경 전 버전의 user:// 폴더에서 최초 1회만 복사한다.
+## 기존 파일과 이전 폴더는 덮어쓰거나 지우지 않는다.
+func _import_old_save() -> void:
+	if has_save() or FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var parent := OS.get_user_data_dir().get_base_dir()
+	var sources := ["SCARLET LADDER"]
+	for folder in DirAccess.get_directories_at(parent):
+		if folder.match("??? SCARLET LADDER"):
+			sources.append(folder)
+	for folder in sources:
+		var found := false
+		for path in [SAVE_PATH, SETTINGS_PATH]:
+			var old := parent.path_join(folder).path_join(path.get_file())
+			if FileAccess.file_exists(old):
+				found = true
+				var err := DirAccess.copy_absolute(old, ProjectSettings.globalize_path(path))
+				if err != OK:
+					push_warning("이전 기록을 가져오지 못했습니다. " + error_string(err))
+		if found:
+			return
+
+
 func _ready() -> void:
+	_import_old_save()
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		audio_offset_ms = cfg.get_value("audio", "offset_ms", 0.0)

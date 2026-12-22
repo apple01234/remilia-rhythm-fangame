@@ -14,6 +14,7 @@ var _text: Label
 
 
 func _ready() -> void:
+	Game.pause_music_for(self)
 	target = BPMS.pick_random()
 	var v := Ui.make_panel(self, Rect2(240, 120, 800, 460), "메트로놈 챌린지")
 	_text = Ui.label("", 26)

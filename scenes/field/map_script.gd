@@ -219,7 +219,7 @@ func say(who: String, lines: Array) -> void:
 	var text := []
 	for l in lines:
 		text.append(String(l).replace("{player}", GameState.player_name()))
-	await Dialogue.show_lines(Cast.name_of(who), text, p["body"])
+	await Dialogue.show_lines(Cast.name_of(who), text, p["body"], who)
 
 
 func narrate(lines: Array) -> void:
@@ -228,7 +228,7 @@ func narrate(lines: Array) -> void:
 
 func ask(who: String, question: String, options: Array) -> int:
 	var p := Cast.get_person(who)
-	return await Dialogue.choose(Cast.name_of(who), question.replace("{player}", GameState.player_name()), options, p["body"])
+	return await Dialogue.choose(Cast.name_of(who), question.replace("{player}", GameState.player_name()), options, p["body"], who)
 
 
 func flag(id: String) -> bool:
@@ -265,10 +265,10 @@ func _give_reward(reward: Dictionary) -> void:
 		await narrate(["%d P를 얻었다." % reward["points"]])
 	if reward.has("item"):
 		give_item(reward["item"])
-		await narrate(["%s을(를) 얻었다." % Items.name_of(reward["item"]), Items.desc_of(reward["item"])])
+		await narrate(["아이템 획득!  %s" % Items.name_of(reward["item"]), Items.desc_of(reward["item"])])
 	if reward.has("option"):
 		GameState.add_option(reward["option"])
-		await narrate(["룰렛 옵션 [%s]을(를) 얻었다!" % Options.name_of(reward["option"]), "메뉴(X)의 옵션 장착에서 낄 수 있다."])
+		await narrate(["룰렛 옵션 획득!  [%s]" % Options.name_of(reward["option"]), "X로 메뉴를 열고 ‘옵션 장착’을 선택하자."])
 
 
 ## 스토리 전투. 지면 다시 할지 묻는다. 이기면 true
@@ -279,7 +279,7 @@ func battle(id: String) -> bool:
 			return true
 		if Battles.get_def(id).get("forced_loss", false):
 			return false
-		var choice := await ask("lion", "교통사고 났네... 괜찮아? 다시 해 볼까?", ["바로 다시 도전", "정비하고 올게 (메뉴에서 옵션을 바꿀 수 있어)"])
+		var choice := await ask("lion", "폭사. 바로 다시 붙을까?", ["바로 다시 도전", "옵션 바꾸고 올게"])
 		if choice == 1:
 			return false
 	return false
@@ -309,14 +309,14 @@ func blackbox_chip(cell: Vector2i, flag_id: String) -> void:
 		await narrate([
 			"조각 세 개를 맞추자 블랙박스가 켜졌다.",
 			"영상 재생... 그날, 래더 매치장.",
-			"화면 속 REMILIA가 쓰러진 {player}를 내려다보고 있다.",
+			"화면 속 REMILIA가 이쪽을 내려다본다.",
 			"...웃고 있다. 비웃음이 아니라, 반가운 얼굴로.",
-			"소리는 없지만 입 모양이 이렇게 말했다. \"올라와요. 기다릴게요.\"",
+			"소리 없이 입술만 움직인다. \"다시 올라와. 기다릴게.\"",
 		])
 	)
 
 
-## 숨은 아기 사자 (지역마다 하나). 말을 걸면 사자네 집으로 돌아가고, 거기서 보상을 받는다
+## 숨은 아기 사자 (지역마다 하나). 말을 걸면 사돌이네 집으로 돌아가고, 거기서 보상을 받는다
 const CUBS := ["town", "mine", "highway", "lake", "market", "snow", "cave", "tower", "castle"]
 
 
@@ -325,10 +325,10 @@ func cub(cell: Vector2i, id: String, lines: Array) -> void:
 		return
 	var a := person("cub", cell, func(): pass)
 	a.on_interact = func():
-		await say("cub", lines + ["사자네 집? 거기가 우리 집이야! 먼저 가 있을게!"])
+		await say("cub", lines + ["사돌이네 집? 거기가 우리 집이야! 먼저 가 있을게!"])
 		set_flag("cub_" + id)
 		remove(a)
-		await narrate(["아기 사자가 사자네 집으로 돌아갔다. (%d / %d)" % [cubs_found(), CUBS.size()]])
+		await narrate(["아기 사자가 사돌이네 집으로 돌아갔다. (%d / %d)" % [cubs_found(), CUBS.size()]])
 
 
 static func cubs_found() -> int:

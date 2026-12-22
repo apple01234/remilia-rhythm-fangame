@@ -38,7 +38,7 @@ func setup() -> void:
 	sign_post(at("1"), ["초상화: 첫 래더", "어린 REMILIA가 Beginner 배지를 달고 활짝 웃고 있다."])
 	sign_post(at("2"), ["초상화: 저격 환영", "\"누구든 와요! 한 판 해요!\" 래더 대기실에서 손을 흔드는 모습."])
 	sign_post(at("3"), ["초상화: 웃음이 사라진 래더", "서로를 노려보는 도전자들. 액자 구석에 작은 금이 가 있다."])
-	sign_post(at("4"), ["초상화: 레엄령", "텅 빈 래더를 혼자 내려다보는 REMILIA.", "...그런데 표정은 기다리는 사람의 얼굴이다."])
+	sign_post(at("4"), ["초상화 ‘기다림’", "텅 빈 래더를 혼자 내려다보는 REMILIA.", "시선이 입구에 머물러 있다."])
 	chest(at("7"), "gallery_chest", {"points": 250})
 	person("maid", at("8"), talk_maid)
 

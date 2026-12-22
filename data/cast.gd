@@ -4,7 +4,7 @@ class_name Cast
 
 const PEOPLE := {
 	"player": {"name": "신입", "body": Color(0.85, 0.15, 0.25), "hair": Color(0.2, 0.12, 0.1)},
-	"lion": {"name": "사자", "body": Color(0.92, 0.7, 0.2), "hair": Color(0.7, 0.4, 0.1), "lion": true},
+	"lion": {"name": "사돌이", "body": Color(0.92, 0.7, 0.2), "hair": Color(0.7, 0.4, 0.1), "lion": true},
 	"remilia": {"name": "REMILIA", "body": Color(0.75, 0.08, 0.2), "hair": Color(0.78, 0.76, 0.95), "wings": true, "hat": Color(0.95, 0.9, 0.95)},
 	"system": {"name": "", "body": Color(0.3, 0.3, 0.35), "hair": Color(0.3, 0.3, 0.35)},
 	# 사돌 마을

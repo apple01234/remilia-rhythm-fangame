@@ -1,6 +1,6 @@
 extends MapScript
 ## 사돌 마을: 거점. 단말기(자유곡, 싱크 보정, V-ARCHIVE), 미니게임, 룰렛 상점, 트기장, 래더 게이트.
-## 전투: b02 광산 수습생(튜토리얼), b05 사자
+## 전투: b02 광산 수습생(튜토리얼), b05 사돌이
 
 
 func layout() -> Array:
@@ -56,7 +56,7 @@ func setup() -> void:
 	person("watcher", at("7"), talk_watcher, Vector2i.DOWN)
 	place_gate()
 	person("lion", at("_"), talk_lion, Vector2i.DOWN, GameState.won("b04") and not GameState.won("b05"))
-	sign_post(at(";"), ["사돌 마을", "북쪽: 사자네 집, 룰렛 상점, 트기장   동쪽: 고철 광산", "광장의 래더 게이트로 열린 지역에 바로 갈 수 있다."])
+	sign_post(at(";"), ["사돌 마을", "북쪽: 사돌이네 집, 룰렛 상점, 트기장   동쪽: 고철 광산", "광장의 래더 게이트로 열린 지역에 바로 갈 수 있다."])
 	chest(at("!"), "town_chest", {"points": 50})
 	pickup(at("$"), "town_pond", {"points": 30})
 	person("postman", at("0"), talk_postman, Vector2i.DOWN, not flag("mail_got") or (mail_done() == MAIL.size() and not flag("mail_reward")))
@@ -69,7 +69,7 @@ func talk_postman() -> void:
 		return
 	if not flag("mail_got"):
 		await say("postman", [
-			"레엄령 때문에 래더 길이 막혀서 편지가 산더미야...",
+			"래더가 막힌 뒤로 편지가 이렇게나 쌓였어.",
 			"자네, 래더를 올라간다고? 그럼 가는 길에 이 편지 좀 전해 주겠나?",
 			"받는 사람은 고철 광산의 광부 동생, 구릿빛 톨게이트 직원, 얼음 동굴 은둔자, 그리고... 스칼렛 성의 서고지기 메이드.",
 			"마지막 건 좀 멀지? 하하. 서두를 필요는 없어. 다 전하면 다시 들러 주게.",
@@ -104,26 +104,26 @@ func varchive_terminal() -> void:
 
 
 func talk_trainee() -> void:
-	await say("trainee", ["여기서부터는 고철 광산 가는 길이야.", "광산 수습생인 나를 이겨야 지나갈 수 있어!"])
-	if await ask("trainee", "한 판 할래?", ["좋아, 하자!", "조금 이따가"]) != 0:
+	await say("trainee", ["어, 신입이세요? 저도 출근길에 손 좀 풀고 있었어요.", "저한테 이기면 광산으로 가는 길을 열어 드릴게요."])
+	if await ask("trainee", "가볍게 한 판 붙어 볼래요?", ["좋아, 하자!", "조금 이따가"]) != 0:
 		return
 	if not flag("tutorial_heard"):
 		set_flag("tutorial_heard")
 		await say("lion", [
 			"리듬 전투는 D F J K 키로 해! 노트가 아래 판정선에 닿을 때 눌러.",
-			"정확하게 칠수록 상대 HP가 깎이고, 놓치면 내 HP가 깎여.",
+			"정확하게 칠수록 상대 HP를 더 많이 깎아. 놓치면 네 HP가 줄어들고.",
 			"곡이 끝나기 전에 상대 HP를 0으로 만들면 이겨!",
 		])
 	if not await battle("b02"):
 		return
-	await say("trainee", ["으아, 출근길 피아노에서 지다니...", "약속은 약속이지. 지나가! 광산 반장님은 나보다 훨씬 세다?"])
+	await say("trainee", ["와, 손 진짜 빠르시네요.", "약속대로 길을 열어 드릴게요. 반장님한테도 한번 도전해 보세요!"])
 	Dialogue.toast("고철 광산으로 가는 길이 열렸다!")
 	for a in field.actors_at(at("9")):
 		remove(a)
 
 
 func talk_elder() -> void:
-	await say("elder", ["허허, 사돌 마을에 온 걸 환영하네.", "레엄령이 내려진 뒤로 래더를 오르는 젊은이가 없어서 걱정이었지."])
+	await say("elder", ["허허, 사돌 마을에 온 걸 환영하네.", "요즘엔 통 도전자가 안 보여서 걱정이었지."])
 	if not flag("elder_gift"):
 		set_flag("elder_gift")
 		await say("elder", ["자네 눈빛이 마음에 드는군. 얼마 안 되지만 받아 두게."])
@@ -188,13 +188,12 @@ func talk_lion() -> void:
 		await say("lion", ["우리 진짜 해냈어! 사돌단 최고!"])
 
 
-## 전투 5: 사자. 렉카 기사를 이긴 뒤
+## 전투 5: 사돌이. 렉카 기사를 이긴 뒤
 func lion_battle() -> void:
 	await say("lion", [
-		"블랙박스 봤지? REMILIA... 웃고 있었어.",
-		"나 사실 좀 무서워. 위로 갈수록 상대가 세지잖아.",
-		"그래서 확인하고 싶어. {player}, 네가 정말 끝까지 갈 수 있는지.",
-		"사돌단 사자의 서커스, 받아 줄래?",
+		"잠깐, 나 빼고 판 깔면 섭하지! 오늘은 내가 무대 찢는다.",
+		"블랙박스 속 REMILIA, 웃고 있었지? 널 기다리는 것 같더라.",
+		"자, 스칼렛 성에 가기 전에 나부터 이겨 봐. 곡은 Showtime!",
 	])
 	if await ask("lion", "나랑 한 판!", ["좋아, 덤벼!", "준비하고 올게"]) != 0:
 		await say("lion", ["언제든 기다릴게."])
@@ -202,9 +201,8 @@ func lion_battle() -> void:
 	if not await battle("b05"):
 		return
 	await say("lion", [
-		"하하... 졌다! 완전히 졌어.",
-		"이제 안 무서워. 너라면 갈 수 있어.",
-		"은빛 호수로 가는 래더 게이트를 열어 뒀어. 가자, 같이!",
+		"크, 손맛 제대로네! 몸 좀 풀렸지?",
+		"게이트에 은빛 호수가 떴어. 어서 가자!",
 	])
 	Dialogue.toast("래더 게이트에 은빛 호수가 열렸다!")
 	unmark("lion")

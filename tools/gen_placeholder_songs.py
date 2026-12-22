@@ -1,4 +1,4 @@
-"""스토리 전투 12판의 임시 곡과 4키 채보를 만든다: songs/story/bNN.osz
+"""스토리 전투 12판의 임시 곡과 4키 채보를 만든다: build/placeholder/bNN.osz
 곡은 신스로 만든 자리표시용이다. Suno 곡이 나오면 osu! 에디터로 채보를 만들어 같은 이름의 osz로 바꾼다.
 필요한 것: numpy, ffmpeg. 사용법: python3 tools/gen_placeholder_songs.py
 """
@@ -6,22 +6,22 @@ import io, math, os, random, subprocess, tempfile, wave, zipfile
 import numpy as np
 
 RATE = 44100
-OUT = "songs/story"
+OUT = "build/placeholder"
 
 # id, 제목, BPM, 근음(MIDI), 길이(초), 난이도(1~9)
 SONGS = [
-    ("b01", "Black Box (Prologue)", 150, 50, 50, 9),
+    ("b01", "Over Me", 160, 50, 50, 9),
     ("b02", "출근길 피아노", 120, 57, 70, 1),
     ("b03", "First Match", 140, 52, 80, 2),
     ("b04", "Black Box", 150, 50, 85, 3),
-    ("b05", "Lion's Circus", 136, 55, 85, 3),
+    ("b05", "Showtime", 138, 55, 85, 3),
     ("b06", "Silver Lake (가제)", 145, 53, 90, 4),
     ("b07", "Golden Market (가제)", 165, 56, 90, 5),
     ("b08", "Sunday Arena", 160, 54, 95, 5),
     ("b09", "Cold Brew", 174, 51, 100, 6),
     ("b10", "Roulette Fever", 180, 58, 100, 7),
     ("b11", "Crimson Rank", 190, 49, 105, 8),
-    ("b12", "레엄령 ~Scarlet Decree~", 200, 50, 120, 9),
+    ("b12", "RE; OVER ME", 200, 50, 120, 9),
 ]
 
 # 난이도별: 8분음 확률, 16분 확률, 동시치기 확률, 롱노트 확률

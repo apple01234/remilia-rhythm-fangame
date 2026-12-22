@@ -1,4 +1,6 @@
-# Suno AI 수록곡 프롬프트
+# 초기 작곡 기획안
+
+기획 단계의 참고 자료입니다. 현재 적용한 12곡과 난이도는 [전투 목록](GAME_DESIGN.md)에 있습니다. 사돌이 테마는 Showtime으로 바뀌었습니다.
 
 ## 사용법
 
@@ -47,7 +49,7 @@ instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game trac
 | 7 | Lion's Circus | 사자 동료 이벤트 전투 (사자 밈 오마주) | 136 | 일렉트로 스윙 |
 | 8 | Roulette Fever | 다이아 동굴 (Diamond), 룰렛 마술사 | 180 | J-core |
 | 9 | Crimson Rank | 마스터의 탑 (Master) | 190 | 아트코어 |
-| 10 | 레엄령 ~Scarlet Decree~ | 최종 보스 REMILIA | 200 | 고딕 심포닉 하드코어 |
+| 10 | RE; OVER ME | 최종 보스 REMILIA | 200 | 고딕 심포닉 하드코어 |
 
 은빛 호수(Silver), 황금 시장(Gold) 전투곡은 MVP 이후에 추가합니다.
 
@@ -55,7 +57,7 @@ instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game trac
 
 | # | 가제 | 사용처 | 장르 |
 |---|---|---|---|
-| 1 | SCARLET LADDER | 타이틀 | 심포닉 일렉트로 |
+| 1 | Show to the Remilia | 타이틀 | 심포닉 일렉트로 |
 | 11 | 결과 징글 | 전투 승리 | 짧은 루프 |
 | 12 | 사돌 마을 | 시작 마을 | 아늑한 피아노 |
 | 13 | 고철 광산 | Iron 지역 필드 | 칩튠 섞인 인더스트리얼 |
@@ -67,7 +69,7 @@ instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game trac
 
 ## 프롬프트 (전투곡 및 타이틀)
 
-### 1. SCARLET LADDER (타이틀)
+### 1. Show to the Remilia (타이틀)
 
 ```
 Style: cinematic symphonic electronica, gothic harpsichord arpeggio, warm synth pads, epic strings, light four-on-the-floor beat, scarlet vampire mood, loopable menu theme, 128 BPM, instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game track
@@ -129,7 +131,7 @@ Style: hyper J-core, frantic piano runs, chiptune arpeggios, spinning roulette f
 Style: dramatic artcore, virtuosic piano and violin lead, orchestral hits, fast breakbeat drums, crimson night sky, final rank battle tension, 190 BPM, instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game track
 ```
 
-### 10. 레엄령 ~Scarlet Decree~ (보스)
+### 10. RE; OVER ME (보스)
 
 ```
 Style: gothic symphonic hardcore, pipe organ intro, baroque harpsichord riffs, massive choir pads without lyrics, heavy distorted kicks, blast of brass, vampire queen boss battle, scarlet moon, relentless intensity, 200 BPM, instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game track

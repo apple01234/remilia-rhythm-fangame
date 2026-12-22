@@ -12,3 +12,10 @@
 *.os
 *.o
 *.obj
+
+/raw_audio/*
+!/raw_audio/.gdignore
+__pycache__/
+
+# Local broadcaster credentials
+chzzk.cfg
