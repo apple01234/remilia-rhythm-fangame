@@ -59,6 +59,10 @@ static func name_of(id: String) -> String:
 	return get_person(id)["name"]
 
 
+static func color_of(id: String) -> Color:
+	return get_person(id)["body"]
+
+
 ## 임시 그래픽: 2등신 캐릭터. scale 1이면 필드 한 칸 크기.
 static func draw_person(ci: CanvasItem, look: Dictionary, facing: Vector2i, scale := 1.0, bob := 0.0, origin := Vector2.ZERO) -> void:
 	var s := scale

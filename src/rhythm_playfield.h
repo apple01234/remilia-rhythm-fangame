@@ -7,6 +7,7 @@
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 
+#include <cmath>
 #include <vector>
 
 namespace godot {
@@ -94,7 +95,7 @@ private:
 	int dsp_buffer_size = 256;
 	double visual_offset_ms = 0.0;
 	PackedInt32Array custom_keys;
-	double last_hit_error_ms = 0.0;
+	double last_hit_error_ms = NAN; // 마지막 판정에 타이밍 오차가 없으면 NAN
 
 	Ref<RhythmChart> chart;
 	FmodKeysounds audio;

@@ -55,10 +55,10 @@ theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0.05,0.03,0.08,1)
 
 [node name="FmodCredit" type="Label" parent="UI"]
-offset_left = 700.0
-offset_top = 688.0
-offset_right = 1270.0
-offset_bottom = 712.0
+offset_left = 656.0
+offset_top = 697.0
+offset_right = 1232.0
+offset_bottom = 717.0
 theme_override_colors/font_color = Color(1, 1, 1, 0.45)
 theme_override_font_sizes/font_size = 14
 text = "Audio engine: FMOD Core API by Firelight Technologies Pty Ltd."

@@ -21,6 +21,25 @@ func make(id: String, equipped: Array) -> Node:
 	return b
 
 
+## 첫 노트를 실제 키 입력으로 쳐서 판정과 타이밍 오차를 확인한다
+func press_first_note(b: Node, keys: Array) -> void:
+	var chart := RhythmChart.load("res://songs/story/b02.osz", RhythmChart.list_osz_charts("res://songs/story/b02.osz")[0])
+	var note: Dictionary = chart.get_note_list()[0]
+	while b.playfield.get_song_time_ms() < note.time_ms:
+		await get_tree().process_frame
+	var event := InputEventKey.new()
+	event.physical_keycode = keys[note.lane]
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	var err := float(b.playfield.call("get_last_hit_error_ms"))
+	check(b.combo == 1 and absf(err) < 60.0, "  첫 노트를 새 키로 판정 (오차 %.1fms)" % err)
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	GameState.reset()
@@ -88,6 +107,29 @@ func _ready() -> void:
 	add_child(b)
 	check(b.options.is_empty() and b.playfield.lane_map.is_empty(), "자유곡: 옵션 없음")
 	b.queue_free()
+
+	# 설정 화면의 값이 리듬 엔진까지 전달되는지 (엔진 파일이 예전 빌드면 여기서 걸린다)
+	var saved := [GameState.audio_output_mode, GameState.dsp_buffer_size, GameState.visual_offset_ms, GameState.key_preset]
+	GameState.options_equipped = []
+	GameState.audio_output_mode = 1
+	GameState.dsp_buffer_size = 128
+	GameState.visual_offset_ms = 30.0
+	for preset in GameState.KEY_PRESET_CODES.size():
+		GameState.key_preset = preset
+		b = make("b02", [])
+		check(b.playfield.get("custom_keys") == GameState.active_4k_keys(), "키 배치: %s" % GameState.KEY_PRESET_NAMES[preset])
+		check("".join(b.playfield.get_key_names()) == GameState.KEY_PRESET_NAMES[preset].replace(" ", ""), "  레인 아래 키 표시")
+		await press_first_note(b, GameState.KEY_PRESET_CODES[preset])
+		b.queue_free()
+	b = make("b02", [])
+	check(b.playfield.get("audio_output_mode") == 1, "오디오 출력 설정")
+	check(b.playfield.get("dsp_buffer_size") == 128, "버퍼 크기 설정")
+	check(b.playfield.get("visual_offset_ms") == 30.0, "시각 오프셋 설정")
+	b.queue_free()
+	GameState.audio_output_mode = saved[0]
+	GameState.dsp_buffer_size = saved[1]
+	GameState.visual_offset_ms = saved[2]
+	GameState.key_preset = saved[3]
 
 	# 포인트 배율: 랜덤(1.2) x 원라이프(1.5), 다시 이기면 0.3배
 	GameState.points = 0

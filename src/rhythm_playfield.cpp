@@ -169,10 +169,19 @@ int RhythmPlayfield::get_max_judgments() const {
 	return count;
 }
 
+// 기호 키는 "Semicolon" 대신 ";"처럼 글자 그대로 보여 준다
+static String key_label(Key p_key) {
+	const int64_t code = (int64_t)p_key;
+	if (code > 32 && code < 127) {
+		return String::chr(code);
+	}
+	return OS::get_singleton()->get_keycode_string(p_key);
+}
+
 PackedStringArray RhythmPlayfield::get_key_names() const {
 	PackedStringArray names;
 	for (Key k : keys) {
-		names.push_back(OS::get_singleton()->get_keycode_string(k));
+		names.push_back(key_label(k));
 	}
 	return names;
 }
@@ -259,6 +268,7 @@ void RhythmPlayfield::release(int p_lane, double p_time) {
 		return;
 	}
 	n.state = DONE;
+	last_hit_error_ms = NAN; // 롱노트 끝은 타이밍 오차를 재지 않는다
 	if (p_time < n.end_ms - GOOD_MS * judge_scale) {
 		judge("MISS", 0.0f, p_lane); // 롱노트를 일찍 뗌
 	} else {
@@ -281,6 +291,7 @@ void RhythmPlayfield::_process(double p_delta) {
 			Note &n = notes[ids[cursor]];
 			if (n.state == HOLDING && t >= n.end_ms) {
 				n.state = DONE;
+				last_hit_error_ms = NAN;
 				judge("PERFECT", 1.0f, lane); // 끝까지 누르고 있음
 			} else if (n.state == WAITING && t - n.time_ms > MISS_MS * judge_scale) {
 				n.state = DONE;
@@ -336,7 +347,7 @@ void RhythmPlayfield::_draw() {
 	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, 2.0);
 	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), Color(1.0, 0.8, 0.3));
 
-	const double t = get_song_time_ms() + visual_offset_ms;
+	const double t = get_song_time_ms() - visual_offset_ms; // +면 노트가 늦게 보인다
 	const double hide_y = judge_y * fade_in; // 이 위로는 노트를 그리지 않는다
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
@@ -367,7 +378,7 @@ void RhythmPlayfield::_draw() {
 
 	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 	for (int lane = 0; lane < key_count; lane++) {
-		String name = OS::get_singleton()->get_keycode_string(keys[lane]);
+		String name = key_label(keys[lane]);
 		draw_string(font, Vector2(x0 + lane * w, judge_y + 50), name, HORIZONTAL_ALIGNMENT_CENTER, w, 16);
 	}
 }

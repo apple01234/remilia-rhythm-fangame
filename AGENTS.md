@@ -15,3 +15,12 @@ UI/HUD, 필드 상호작용, 전투 규칙, 아트·스프라이트, 대사·콘
 3. **2레이어 필드 구조**: `$Ground`에는 연속 바닥 타일만 깔고, 오브젝트(`T`, `^`, `*`, `K`, `P`, `n`, `|`, `L`)는 `$Objects` 투명 스프라이트 레이어에 배치합니다. `rows` 충돌 데이터는 변경하지 않습니다.
 4. **CanvasLayer 우선순위**: Title(0) < Atmosphere(5) < Battle UI(10) < Menu/Shop/SongSelect(20) < Settings(24) < Calibration/Audience(26) < ChannelLogin(28) < Audience HUD(29) < Dialogue(35) < Transition(100).
 5. **변경 후 검증**: 수정 후 반드시 `python3 tools/verify_assets.py`를 실행해 에셋·채보·맵 무결성을 확인합니다.
+
+## 이 앱
+- Godot 4.7.2 데스크톱 게임이라 BAZE 미리보기에는 화면이 나오지 않습니다. 사용자는 자기 컴퓨터의 Godot으로 실행합니다.
+- 2026-12-23: 사용자가 Drive 압축 파일로 준 새 버전을 반영했고, 새 설정(오디오 출력, 버퍼, 시각 오프셋, 4K 키 배치)이 전투에 적용되도록 `bin/`의 엔진 4종을 다시 빌드했습니다.
+- `src/`를 고치면 `bin/`의 Windows·Linux 디버그/릴리스 4개를 모두 다시 빌드해야 합니다. `tests/battle_options.tscn`이 예전 빌드를 잡아냅니다.
+- 에셋 검사(`verify_assets.py`)는 스크립트 문법 오류를 잡지 못합니다. 코드를 고친 뒤에는 README의 Godot 테스트도 실행합니다.
+- 시각 오프셋은 +면 노트가 늦게 보입니다. 롱노트 끝 판정은 FAST/SLOW에 넣지 않습니다.
+- `방어 1회`는 원라이프 옵션의 MISS도 한 번 막습니다.
+- 포스트 이펙트(Lit), Phantom Camera, Dialogue Manager 플러그인은 저장소에 없습니다. 없으면 기본 기능으로 동작하고 포스트 이펙트 설정은 효과가 없습니다.

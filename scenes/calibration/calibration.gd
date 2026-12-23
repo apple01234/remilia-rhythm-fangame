@@ -34,6 +34,9 @@ func _ready() -> void:
 	# 노트는 쓰지 않고 소리와 곡 시간만 쓴다
 	_playfield.hide()
 	_playfield.set_process_input(false)
+	# 출력 방식과 버퍼 크기에 따라 지연이 달라지므로 전투와 같은 값으로 잰다
+	_playfield.audio_output_mode = GameState.audio_output_mode
+	_playfield.dsp_buffer_size = GameState.dsp_buffer_size
 	_playfield.chart_finished.connect(_on_chart_finished)
 	_start()
 

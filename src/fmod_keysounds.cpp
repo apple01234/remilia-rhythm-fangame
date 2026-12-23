@@ -73,13 +73,13 @@ bool FmodKeysounds::init_system() {
 	if (output_mode == OUTPUT_ASIO) {
 		r = try_init(FMOD_OUTPUTTYPE_ASIO);
 		if (r != FMOD_OK) {
-			UtilityFunctions::push_warning(fmod_error("ASIO Init", r) + " -> WASAPI/기본 출력으로 전환합니다");
+			UtilityFunctions::push_warning(fmod_error("ASIO Init", r) + String::utf8(" -> WASAPI/기본 출력으로 전환합니다"));
 			r = try_init(FMOD_OUTPUTTYPE_WASAPI);
 		}
 	} else if (output_mode == OUTPUT_WASAPI) {
 		r = try_init(FMOD_OUTPUTTYPE_WASAPI);
 		if (r != FMOD_OK) {
-			UtilityFunctions::push_warning(fmod_error("WASAPI Init", r) + " -> 기본 출력으로 전환합니다");
+			UtilityFunctions::push_warning(fmod_error("WASAPI Init", r) + String::utf8(" -> 기본 출력으로 전환합니다"));
 		}
 	}
 	if (r != FMOD_OK) {
@@ -87,7 +87,7 @@ bool FmodKeysounds::init_system() {
 	}
 	if (r != FMOD_OK) {
 		// 출력 장치가 없는 경우(서버, 자동 테스트): 소리 없이 시계만 실제 시간으로 돈다
-		UtilityFunctions::push_warning(fmod_error("Init", r) + " -> 소리 없이 진행합니다");
+		UtilityFunctions::push_warning(fmod_error("Init", r) + String::utf8(" -> 소리 없이 진행합니다"));
 		r = try_init(FMOD_OUTPUTTYPE_NOSOUND);
 		if (r != FMOD_OK) {
 			error = fmod_error("Init", r);

@@ -87,7 +87,10 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	is_open = true
 	layer = maxi(35, Ui.top_layer() + 4)
 	_focus_active_field()
-	_set_speaker(speaker, face_color, "lion_alt" if speaker_id == "lion" else speaker_id)
+	_set_speaker(speaker, face_color, speaker_id)
+	if speaker_id == "lion":
+		_portrait = ArcadeTheme.sprite("portraits", "lion_alt")
+		_face.queue_redraw()
 	_box.show()
 	_text.text = question
 	_text.visible_ratio = 1.0

@@ -125,6 +125,8 @@ func _ready() -> void:
 	b._tick_support(15.0)
 	b.options = ["onelife"]
 	b._on_judged("MISS",0.0,3)
+	check(b.player_hp > 0.0 and not b._ended and not b._shield, "방어 1회는 한 목숨 옵션의 MISS도 막음")
+	b._on_judged("MISS",0.0,3)
 	check(b.player_hp == 0.0 and b._ended and not Audience.in_battle, "한 목숨 옵션 유지")
 	await get_tree().create_timer(0.6).timeout
 	b.queue_free()

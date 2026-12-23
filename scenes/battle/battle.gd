@@ -55,6 +55,8 @@ var _key_count := 4
 var _flash := {} # 레인 -> [남은 시간, 색, vfx_key]
 var _rush_flash := 0.0
 var _speed_toast_timer := 0.0
+var _miss_fx_timer := 0.0
+var _lit_fx: Dictionary = {}
 var _judge_tween: Tween
 @onready var _fx := Node2D.new()
 
@@ -221,7 +223,7 @@ func _build_hud(chart: RhythmChart) -> void:
 	_speed_toast = A.text($UI, "", Rect2(_lane_x, 112, _lane_width, 36), 22, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_speed_toast.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.08, 0.06, 0.14, 0.88), A.GOLD, 2))
 	_speed_toast.hide()
-	A.text($UI, "[1/2] 배속   [F5] 재시작   [ESC] 일시정지", Rect2(656, 682, 576, 28), 14, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	A.text($UI, "[1/2] 배속   [F5] 재시작   [ESC] 일시정지", Rect2(656, 676, 576, 20), 14, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _display_speed() -> float:
@@ -471,7 +473,8 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 	var has_err := false
 	if playfield.has_method("get_last_hit_error_ms") and accuracy > 0.0:
 		err_ms = float(playfield.call("get_last_hit_error_ms"))
-		has_err = true
+		has_err = not is_nan(err_ms) # 롱노트 끝 판정에는 오차가 없다
+	if has_err:
 		_hit_errors.append([err_ms, 0.0])
 		if _hit_errors.size() > 28:
 			_hit_errors.pop_front()
