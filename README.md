@@ -6,11 +6,15 @@
 
 **개인용 빌드**입니다. 사용자 제공 음원과 공유 대화의 Gemini 생성 자료를 포함합니다. 공개 배포 전 음원과 이미지 사용 권한을 따로 확인하세요.
 
-## 게임플레이 트레일러
+## Encore 트레일러
 
-[![Show to the Remilia 트레일러](docs/media/show-to-the-remilia-cover.png)](docs/media/show-to-the-remilia-trailer.mp4?raw=1)
+[![Show to the Remilia — Encore 트레일러 보기](docs/media/show-to-the-remilia-encore-cover.png)](docs/media/show-to-the-remilia-encore.mp4?raw=1)
 
-공유 픽셀 타일과 캐릭터 그림이 적용된 약 42초 분량의 게임플레이 영상입니다. 치지직 장면은 리허설 모드에서 촬영했습니다.
+[Encore 보기](docs/media/show-to-the-remilia-encore.mp4?raw=1) · 60초 · 1920×1080 · 60fps
+
+첫 패배부터 스칼렛 성의 재대결까지, 신입의 여정을 담았습니다. 필드와 대화는 공유받은 캐릭터 그림과 보행 시트로 연출했고, 전투는 게임플레이 영상에서 가져왔습니다. 치지직 장면은 리허설 모드입니다.
+
+[기존 게임플레이 트레일러 보기 (약 42초)](docs/media/show-to-the-remilia-trailer.mp4?raw=1)
 
 ## 치지직 시청자 참여
 
