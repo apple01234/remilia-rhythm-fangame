@@ -85,18 +85,18 @@
 
 | # | 전투 | 상대 | 곡 | BPM | 목표 난이도 |
 |---|---|---|---|---:|---|
-| b01 | 프롤로그 (강제 패배) | REMILIA | Over Me | 160 | Overjoy ★★7 |
-| b02 | 튜토리얼 (사돌 마을) | 광산 수습생 | 출근길 피아노 | 120 | SC 13 |
-| b03 | Iron 승급전 | 광산 반장 | First Match | 140 | SC 13+ |
-| b04 | Bronze 승급전 | 렉카 기사 | Black Box | 150 | SC 14 |
-| b05 | 사돌이 이벤트 | 사돌이 | Showtime | 138 | SC 14+ |
-| b06 | Silver 승급전 | 낚시꾼 | Silver Lake | 145 | SC 15 |
-| b07 | Gold 승급전 | 상인 조합장 | Golden Market | 165 | SC 15+ / 10th |
-| b08 | 트기장 결승 | 투기장 챔피언 | Sunday Arena | 160 | Alpha |
-| b09 | Platinum 승급전 | 빙결 DJ | Cold Brew | 174 | Beta |
-| b10 | Diamond 승급전 | 룰렛 마술사 | Roulette Fever | 180 | Gamma |
-| b11 | Master 승급전 | 탑 관리자 | Crimson Rank | 190 | Delta |
-| b12 | 최종전 | REMILIA | RE; OVER ME | 200 | Epsilon |
+| b01 | 프롤로그 (강제 패배) | REMILIA | Over Me | 160 | OVER ∞ |
+| b02 | 튜토리얼 (사돌 마을) | 광산 수습생 | 출근길 피아노 | 120 | BEAT 1 |
+| b03 | Iron 승급전 | 광산 반장 | First Match | 140 | BEAT 2 |
+| b04 | Bronze 승급전 | 렉카 기사 | Black Box | 150 | BEAT 3 |
+| b05 | 사돌이 이벤트 | 사돌이 | Showtime | 138 | BEAT 4 |
+| b06 | Silver 승급전 | 낚시꾼 | Silver Lake | 145 | BEAT 5 |
+| b07 | Gold 승급전 | 상인 조합장 | Golden Market | 165 | PEAK 1 |
+| b08 | 트기장 결승 | 투기장 챔피언 | Sunday Arena | 160 | PEAK 2 |
+| b09 | Platinum 승급전 | 빙결 DJ | Cold Brew | 174 | PEAK 3 |
+| b10 | Diamond 승급전 | 룰렛 마술사 | Roulette Fever | 180 | PEAK 4 |
+| b11 | Master 승급전 | 탑 관리자 | Crimson Rank | 190 | PEAK 5 |
+| b12 | 최종전 | REMILIA | RE; OVER ME | 200 | ENCORE |
 
 **시간 배분**
 

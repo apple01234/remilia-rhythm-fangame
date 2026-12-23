@@ -54,6 +54,7 @@ func setup() -> void:
 	terminal(at("8"), Color(0.75, 0.45, 1.0), varchive_terminal)
 	person("metronome", at("6"), talk_metronome, Vector2i.DOWN)
 	person("watcher", at("7"), talk_watcher, Vector2i.DOWN)
+	person("luna", Vector2i(13, 12), talk_luna, Vector2i.DOWN, not flag("luna_met"))
 	place_gate()
 	person("lion", at("_"), talk_lion, Vector2i.DOWN, GameState.won("b04") and not GameState.won("b05"))
 	sign_post(at(";"), ["사돌 마을", "북쪽: 사돌이네 집, 룰렛 상점, 트기장   동쪽: 고철 광산", "광장의 래더 게이트로 열린 지역에 바로 갈 수 있다."])
@@ -206,3 +207,33 @@ func lion_battle() -> void:
 	])
 	Dialogue.toast("래더 게이트에 은빛 호수가 열렸다!")
 	unmark("lion")
+
+
+func talk_luna() -> void:
+	if not flag("luna_met"):
+		set_flag("luna_met")
+		unmark("luna")
+		await say("luna", [
+			"어, 새로 온 도전자 맞지? 반가워! 난 은빛 여우 수인 루나야.",
+			"귀가 예민해서 4키 박자 어긋나는 소리까지 다 들리거든. 이거, 첫 만남 선물이야!",
+		])
+		give_points(80)
+	else:
+		await say("luna", ["꼬리 털 다듬으면서 구경하고 있었어. 오늘 컨디션 어때?"])
+	if await ask("luna", "나랑 가볍게 리듬 스파링 한 판 붙어 볼래?", ["좋아, 한 판 하자!", "다음에 할게"]) != 0:
+		await say("luna", ["알겠어! 손 풀고 싶으면 언제든 말 걸어."])
+		return
+	var spar := {
+		"enemy": "luna",
+		"bg": "arena",
+		"tier": "SPARRING",
+		"color": "#ff6499",
+		"chart_path": "res://songs/story/b02.osz",
+		"attack": 6,
+		"hp_ratio": 0.65,
+	}
+	var result := await Game.start_battle(spar)
+	if result == "win":
+		await say("luna", ["으악, 귀까지 쫑긋했는데 졌네! 손 진짜 빠르다, {player}."])
+	else:
+		await say("luna", ["후훗, 여우 귀는 못 속이지! 다음엔 꼭 이겨 봐."])

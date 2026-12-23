@@ -10,6 +10,7 @@ var _busy := false
 @onready var _menu := VBoxContainer.new()
 var _summary: Label
 var _has_save := false
+var _ready_done := false
 
 
 func _ready() -> void:
@@ -36,7 +37,10 @@ func _ready() -> void:
 		logo.add_theme_color_override("font_shadow_color", Color("#731a35"))
 		logo.add_theme_constant_override("shadow_offset_y", 6)
 		logo.add_theme_constant_override("shadow_offset_x", 4)
-	A.text(self, "REMILIA 비공식 팬게임", Rect2(78, 308, 500, 36), 22, A.INK_MUTED)
+	var sub := A.text(self, "REMILIA 비공식 팬게임", Rect2(78, 308, 500, 36), 22, A.INK_MUTED)
+	sub.add_theme_color_override("font_shadow_color", A.BG_SHADOW)
+	sub.add_theme_constant_override("shadow_offset_x", 2)
+	sub.add_theme_constant_override("shadow_offset_y", 2)
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(76, 624 - (6 if _has_save else 5) * 46)
@@ -57,7 +61,11 @@ func _ready() -> void:
 	_buttons[0].focus_neighbor_top = _buttons[0].get_path_to(_buttons[-1])
 	_buttons[-1].focus_neighbor_bottom = _buttons[-1].get_path_to(_buttons[0])
 	_buttons[0].grab_focus()
-	A.text(self, "↑↓ 선택     Z 결정", Rect2(78, 656, 480, 32), 19, A.INK_MUTED)
+	_ready_done = true
+	var hint := A.text(self, "↑↓ 선택   Z 결정", Rect2(78, 656, 480, 32), 19, A.INK_MUTED)
+	hint.add_theme_color_override("font_shadow_color", A.BG_SHADOW)
+	hint.add_theme_constant_override("shadow_offset_x", 2)
+	hint.add_theme_constant_override("shadow_offset_y", 2)
 
 
 func _draw_mark(canvas: Control) -> void:
@@ -83,6 +91,8 @@ func _add(caption: String, action: Callable) -> void:
 	b.focus_entered.connect(func():
 		b.text = "  ▶  " + caption
 		_summary.text = GameState.save_summary() if _has_save and b == _buttons[0] else ""
+		if _ready_done:
+			Game.play_sfx("cursor", -4.0)
 	)
 	b.focus_exited.connect(func(): b.text = "      " + caption)
 	b.mouse_entered.connect(func():
@@ -91,6 +101,7 @@ func _add(caption: String, action: Callable) -> void:
 	)
 	b.pressed.connect(func():
 		if not _busy:
+			Game.play_sfx("confirm", -3.0)
 			action.call()
 	)
 

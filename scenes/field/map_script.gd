@@ -48,6 +48,11 @@ func on_boulder_moved() -> void:
 ## 차에 부딪힘 (구릿빛 고속도로)
 func on_accident() -> void:
 	GameState.add_var("accidents", 1)
+	field.player.play_action("hurt", 0.35)
+	field.spawn_vfx("hit_miss", field.player.position, 0.8, 1.45, 0.38)
+	field.shake(11.0, 0.32)
+	Game.play_sfx("damage", -2.0)
+	await wait(0.14)
 	await Transition.fade_out(0.2)
 	field.player.reset_to(field.spawn_cell, field.spawn_facing)
 	await Transition.fade_in(0.2)
@@ -106,6 +111,8 @@ func chest(cell: Vector2i, flag_id: String, reward: Dictionary) -> Actor:
 			return
 		set_flag(flag_id)
 		a.queue_redraw()
+		field.spawn_vfx("chest_burst", a.position + Vector2(0, -10), 0.7, 1.45, 0.45)
+		Game.play_sfx("chest", -2.0)
 		await _give_reward(reward)
 	return a
 
@@ -118,6 +125,8 @@ func pickup(cell: Vector2i, flag_id: String, reward: Dictionary, after := Callab
 	a.on_step = func():
 		set_flag(flag_id)
 		a.queue_free()
+		field.spawn_vfx("chest_burst", a.position, 0.65, 1.35, 0.40)
+		Game.play_sfx("chest", -3.0)
 		await _give_reward(reward)
 		if after.is_valid():
 			await after.call()
@@ -126,7 +135,10 @@ func pickup(cell: Vector2i, flag_id: String, reward: Dictionary, after := Callab
 
 ## 밟으면 다른 맵으로 (보이지 않음). to: 칸 또는 그 맵의 표시 문자
 func door(cell: Vector2i, map: String, to: Variant, facing := Vector2i.DOWN) -> Actor:
-	return spawn("door", cell, {"solid": false, "on_step": func(): await go(map, to, facing)})
+	return spawn("door", cell, {"solid": false, "on_step": func():
+		Game.play_sfx("door", -3.0)
+		await go(map, to, facing)
+	})
 
 
 ## 맵 가장자리 출구 (화살표 표시)
@@ -169,6 +181,7 @@ func lever(cell: Vector2i, flag_id: String, on_change := Callable()) -> Actor:
 	a.on_interact = func():
 		set_flag(flag_id, not flag(flag_id))
 		_redraw_all()
+		Game.play_sfx("puzzle_ok", -3.0)
 		Dialogue.toast("철컥!")
 		if on_change.is_valid():
 			await on_change.call()
@@ -190,6 +203,7 @@ func crystal(cell: Vector2i) -> Actor:
 				return
 		GameState.set_var("toggle", 1 - GameState.get_var("toggle"))
 		_redraw_all()
+		Game.play_sfx("puzzle_ok", -3.0)
 		Dialogue.toast("띵!")
 	return a
 
@@ -293,6 +307,8 @@ func go(map: String, to: Variant, facing := Vector2i.DOWN) -> void:
 func open_screen(path: String) -> Variant:
 	var s: Node = load(path).instantiate()
 	field.get_tree().root.add_child(s)
+	if s is CanvasLayer:
+		Ui.push_layer(s)
 	var result = await s.closed
 	s.queue_free()
 	return result
@@ -380,6 +396,8 @@ func ladder_gate() -> void:
 	names.append("그만두기")
 	var i := await ask("system", "래더 게이트가 진홍빛으로 빛난다. 어디로 갈까?", names)
 	if i < dests.size():
+		field.spawn_vfx("portal_warp", field.player.position, 0.6, 1.6, 0.38)
+		await wait(0.18)
 		await go(dests[i][1], "+", Vector2i.DOWN)
 
 
@@ -427,6 +445,7 @@ func remove(actor: Node) -> void:
 
 func set_tier(tier: int) -> void:
 	GameState.tier = maxi(GameState.tier, tier)
+	Game.play_sfx("puzzle_ok", -2.0)
 	Dialogue.toast("티어 승급! → %s" % GameState.tier_name())
 
 
@@ -452,3 +471,8 @@ func unmark(id: String) -> void:
 func _redraw_all() -> void:
 	for a in field.actors.get_children():
 		a.queue_redraw()
+
+
+## Dialogue Manager .dialogue 리소스 재생 헬퍼
+func play_dialogue(res_path: String, title := "start", extra_states: Array = []) -> void:
+	await Dialogue.play_resource(res_path, title, extra_states)

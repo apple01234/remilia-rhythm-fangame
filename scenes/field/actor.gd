@@ -21,6 +21,7 @@ var _time := 0.0
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_to_group("actors")
 
 
@@ -49,7 +50,7 @@ func _process(delta: float) -> void:
 
 
 func _move_car(delta: float) -> void:
-	if Game.busy:
+	if Game.busy or Dialogue.is_open:
 		return
 	data["t"] = data.get("t", 0.0) + delta
 	if data["t"] < data["period"]:
@@ -72,23 +73,36 @@ func pad_target() -> Vector2i:
 func _draw() -> void:
 	match kind:
 		"person":
-			Cast.draw_person(self, look, facing)
+			var pid: String = data.get("id", "")
+			if pid == "" or not ArcadeTheme.draw_field_sprite(self, pid, facing):
+				Cast.draw_person(self, look, facing)
 			if data.get("mark", false):
 				draw_string(ThemeDB.fallback_font, Vector2(-5, -44), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.YELLOW)
 		"sign":
-			draw_rect(Rect2(-3, -2, 6, 20), Color(0.4, 0.25, 0.12))
-			draw_rect(Rect2(-18, -20, 36, 20), Color(0.65, 0.45, 0.22))
-			draw_rect(Rect2(-14, -15, 28, 3), Color(0.35, 0.22, 0.1))
-			draw_rect(Rect2(-14, -9, 20, 3), Color(0.35, 0.22, 0.1))
+			var stex := ArcadeTheme.sprite("sprites", "prop_sign")
+			if stex:
+				draw_texture_rect(stex, Rect2(-22, -24, 44, 44), false)
+			else:
+				draw_rect(Rect2(-3, -2, 6, 20), Color(0.4, 0.25, 0.12))
+				draw_rect(Rect2(-18, -20, 36, 20), Color(0.65, 0.45, 0.22))
+				draw_rect(Rect2(-14, -15, 28, 3), Color(0.35, 0.22, 0.1))
+				draw_rect(Rect2(-14, -9, 20, 3), Color(0.35, 0.22, 0.1))
 		"chest":
 			var opened: bool = GameState.flag(data["flag"])
-			draw_rect(Rect2(-18, -10, 36, 24), Color(0.55, 0.32, 0.12))
-			draw_rect(Rect2(-18, -10, 36, 24), Color(0.85, 0.65, 0.2), false, 2)
-			if opened:
-				draw_rect(Rect2(-18, -20, 36, 10), Color(0.3, 0.16, 0.06))
+			var ctex := ArcadeTheme.sprite("sprites", "prop_chest")
+			if ctex:
+				var mod := Color(0.55, 0.52, 0.60, 0.85) if opened else Color.WHITE
+				draw_texture_rect(ctex, Rect2(-22, -22, 44, 44), false, mod)
+				if opened:
+					draw_rect(Rect2(-14, -10, 28, 5), Color(0.08, 0.06, 0.12, 0.78))
 			else:
-				draw_rect(Rect2(-18, -16, 36, 8), Color(0.65, 0.4, 0.15))
-				draw_rect(Rect2(-3, -6, 6, 6), Color(0.95, 0.8, 0.2))
+				draw_rect(Rect2(-18, -10, 36, 24), Color(0.55, 0.32, 0.12))
+				draw_rect(Rect2(-18, -10, 36, 24), Color(0.85, 0.65, 0.2), false, 2)
+				if opened:
+					draw_rect(Rect2(-18, -20, 36, 10), Color(0.3, 0.16, 0.06))
+				else:
+					draw_rect(Rect2(-18, -16, 36, 8), Color(0.65, 0.4, 0.15))
+					draw_rect(Rect2(-3, -6, 6, 6), Color(0.95, 0.8, 0.2))
 		"terminal":
 			draw_rect(Rect2(-16, -22, 32, 38), Color(0.2, 0.2, 0.25))
 			draw_rect(Rect2(-12, -18, 24, 16), look.get("body", Color.CYAN))

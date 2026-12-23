@@ -16,7 +16,7 @@ var _note: Label
 
 
 func _ready() -> void:
-	layer = 28
+	Ui.push_layer(self, 28)
 	var dim := ColorRect.new()
 	dim.color = Color(A.BG_SHADOW, 0.91)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

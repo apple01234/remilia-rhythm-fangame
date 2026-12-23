@@ -85,7 +85,7 @@ func ending() -> void:
 	await narrate([
 		"그날 이후, 래더에는 다시 웃음소리가 돌아왔다.",
 		"지는 사람도 이기는 사람도 \"한 판 더!\"를 외치는 곳으로.",
-		"Show to the Remilia  /  끝",
+		"Show to the Remilia — 끝",
 	])
 	set_flag("cleared")
 	await open_screen("res://scenes/ending/credits.tscn")

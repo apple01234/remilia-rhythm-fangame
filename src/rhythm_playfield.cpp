@@ -49,6 +49,8 @@ void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_max_judgments"), &RhythmPlayfield::get_max_judgments);
 	ClassDB::bind_method(D_METHOD("get_failed_sound_count"), &RhythmPlayfield::get_failed_sound_count);
 	ClassDB::bind_method(D_METHOD("get_key_names"), &RhythmPlayfield::get_key_names);
+	ClassDB::bind_method(D_METHOD("get_last_hit_error_ms"), &RhythmPlayfield::get_last_hit_error_ms);
+	ClassDB::bind_method(D_METHOD("get_active_audio_driver"), &RhythmPlayfield::get_active_audio_driver);
 
 	ClassDB::bind_method(D_METHOD("set_scroll_speed", "value"), &RhythmPlayfield::set_scroll_speed);
 	ClassDB::bind_method(D_METHOD("get_scroll_speed"), &RhythmPlayfield::get_scroll_speed);
@@ -80,6 +82,18 @@ void RhythmPlayfield::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "lane_map"), "set_lane_map", "get_lane_map");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fade_in"), "set_fade_in", "get_fade_in");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "volume"), "set_volume", "get_volume");
+	ClassDB::bind_method(D_METHOD("set_audio_output_mode", "value"), &RhythmPlayfield::set_audio_output_mode);
+	ClassDB::bind_method(D_METHOD("get_audio_output_mode"), &RhythmPlayfield::get_audio_output_mode);
+	ClassDB::bind_method(D_METHOD("set_dsp_buffer_size", "value"), &RhythmPlayfield::set_dsp_buffer_size);
+	ClassDB::bind_method(D_METHOD("get_dsp_buffer_size"), &RhythmPlayfield::get_dsp_buffer_size);
+	ClassDB::bind_method(D_METHOD("set_visual_offset_ms", "value"), &RhythmPlayfield::set_visual_offset_ms);
+	ClassDB::bind_method(D_METHOD("get_visual_offset_ms"), &RhythmPlayfield::get_visual_offset_ms);
+	ClassDB::bind_method(D_METHOD("set_custom_keys", "value"), &RhythmPlayfield::set_custom_keys);
+	ClassDB::bind_method(D_METHOD("get_custom_keys"), &RhythmPlayfield::get_custom_keys);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "audio_output_mode"), "set_audio_output_mode", "get_audio_output_mode");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "dsp_buffer_size"), "set_dsp_buffer_size", "get_dsp_buffer_size");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "visual_offset_ms"), "set_visual_offset_ms", "get_visual_offset_ms");
+	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "custom_keys"), "set_custom_keys", "get_custom_keys");
 
 	ADD_SIGNAL(MethodInfo("judged", PropertyInfo(Variant::STRING, "judge"), PropertyInfo(Variant::FLOAT, "accuracy"), PropertyInfo(Variant::INT, "lane")));
 	ADD_SIGNAL(MethodInfo("chart_finished"));
@@ -95,6 +109,11 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	has_scratch = chart->get_has_scratch();
 	last_note_ms = chart->get_last_note_ms();
 	keys = default_keys(key_count);
+	if (custom_keys.size() == key_count) {
+		for (int i = 0; i < key_count; i++) {
+			keys[i] = (Key)custom_keys[i];
+		}
+	}
 	held.assign(key_count, false);
 	lane_notes.assign(key_count, {});
 	lane_cursor.assign(key_count, 0);
@@ -106,6 +125,8 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 		lane_notes[lane].push_back((int)notes.size() - 1);
 	}
 
+	audio.set_output_mode(audio_output_mode);
+	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 64, 1024));
 	audio.set_volume((float)volume);
 	failed_sounds = audio.start(chart, lead_in_ms);
 	if (!audio.is_running()) {
@@ -120,6 +141,8 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 
 void RhythmPlayfield::set_volume(double p_v) {
 	volume = std::clamp(p_v, 0.0, 1.0);
+	audio.set_output_mode(audio_output_mode);
+	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 64, 1024));
 	audio.set_volume((float)volume);
 }
 
@@ -196,10 +219,12 @@ void RhythmPlayfield::press(int p_lane, double p_time) {
 		return;
 	}
 	Note &n = notes[ids[cursor]];
-	double diff = std::fabs(p_time - n.time_ms);
+	double signed_err = p_time - n.time_ms;
+	double diff = std::fabs(signed_err);
 	if (n.state != WAITING || diff > MISS_MS * judge_scale) {
 		return; // 너무 일찍 누름
 	}
+	last_hit_error_ms = signed_err;
 	// 정확도: 20ms 안이면 100%, 그 뒤로 11ms마다 10%씩 내려가고 최소 10%
 	double d = diff / judge_scale;
 	float rate = d <= 20.0 ? 1.0f : std::max(0.1f, 1.0f - 0.1f * (float)std::ceil((d - 20.0) / 11.0));
@@ -311,7 +336,7 @@ void RhythmPlayfield::_draw() {
 	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, 2.0);
 	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), Color(1.0, 0.8, 0.3));
 
-	const double t = get_song_time_ms();
+	const double t = get_song_time_ms() + visual_offset_ms;
 	const double hide_y = judge_y * fade_in; // 이 위로는 노트를 그리지 않는다
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;

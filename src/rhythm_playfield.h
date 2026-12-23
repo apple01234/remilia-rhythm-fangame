@@ -24,6 +24,8 @@ public:
 	int get_max_judgments() const; // 일반 노트 1 + 롱노트 2
 	int get_failed_sound_count() const { return failed_sounds; }
 	PackedStringArray get_key_names() const;
+	double get_last_hit_error_ms() const { return last_hit_error_ms; }
+	String get_active_audio_driver() const { return audio.get_active_output_name(); }
 
 	void set_scroll_speed(double p_v) { scroll_speed = p_v; }
 	double get_scroll_speed() const { return scroll_speed; }
@@ -48,6 +50,14 @@ public:
 	double get_fade_in() const { return fade_in; }
 	void set_volume(double p_v);
 	double get_volume() const { return volume; }
+	void set_audio_output_mode(int p_v) { audio_output_mode = p_v; audio.set_output_mode(p_v); }
+	int get_audio_output_mode() const { return audio_output_mode; }
+	void set_dsp_buffer_size(int p_v) { dsp_buffer_size = p_v; audio.set_dsp_buffer_length((unsigned int)p_v); }
+	int get_dsp_buffer_size() const { return dsp_buffer_size; }
+	void set_visual_offset_ms(double p_v) { visual_offset_ms = p_v; }
+	double get_visual_offset_ms() const { return visual_offset_ms; }
+	void set_custom_keys(const PackedInt32Array &p_v) { custom_keys = p_v; }
+	PackedInt32Array get_custom_keys() const { return custom_keys; }
 
 	void _process(double p_delta) override;
 	void _draw() override;
@@ -80,6 +90,11 @@ private:
 	PackedInt32Array lane_map;
 	double fade_in = 0.0;
 	double volume = 1.0;
+	int audio_output_mode = 0;
+	int dsp_buffer_size = 256;
+	double visual_offset_ms = 0.0;
+	PackedInt32Array custom_keys;
+	double last_hit_error_ms = 0.0;
 
 	Ref<RhythmChart> chart;
 	FmodKeysounds audio;

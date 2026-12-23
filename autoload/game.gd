@@ -16,9 +16,14 @@ var debug_auto_win := false
 
 var _in_game := false
 var _prev_script: MapScript = null
+const SFX_POOL_SIZE := 8
+
 var _bgm := AudioStreamPlayer.new()
 var _bgm_id := ""
 var _showtime := AudioStreamPlayer.new()
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_idx := 0
+var _sfx_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -26,6 +31,10 @@ func _ready() -> void:
 	add_child(_showtime)
 	_showtime.stream = preload("res://music/showtime.ogg")
 	_showtime.stream.loop = true
+	for _i in SFX_POOL_SIZE:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_sfx_pool.append(p)
 
 
 func _process(delta: float) -> void:
@@ -116,6 +125,8 @@ func open_menu() -> void:
 	run_event(func():
 		var menu := MENU_SCENE.instantiate()
 		get_tree().root.add_child(menu)
+		if menu is CanvasLayer:
+			Ui.push_layer(menu)
 		await menu.closed
 		menu.queue_free()
 	)
@@ -135,16 +146,16 @@ func start_battle(what) -> String:
 	await Transition.fade_out()
 	var current := tree.current_scene
 	tree.root.remove_child(current)
-	var battle := BATTLE_SCENE.instantiate()
-	battle.setup(def)
-	tree.root.add_child(battle)
-	tree.current_scene = battle
-	await Transition.fade_in()
-
-	var result: String = await battle.finished
-
-	await Transition.fade_out()
-	battle.queue_free()
+	var result := "retry"
+	while result == "retry":
+		var battle := BATTLE_SCENE.instantiate()
+		battle.setup(def)
+		tree.root.add_child(battle)
+		tree.current_scene = battle
+		await Transition.fade_in()
+		result = await battle.finished
+		await Transition.fade_out()
+		battle.queue_free()
 	tree.root.add_child(current)
 	tree.current_scene = current
 	if field:
@@ -207,3 +218,33 @@ func stop_bgm() -> void:
 	set_showtime(false)
 	_bgm_id = ""
 	_bgm.stop()
+
+
+## 효과음 재생 (res://assets/sfx/<id>.wav 또는 .ogg). 파일이 없으면 조용히 무시한다.
+func play_sfx(id: String, volume_db := 0.0, pitch := 1.0) -> void:
+	if id == "" or _sfx_pool.is_empty():
+		return
+	var stream: AudioStream = null
+	if _sfx_cache.has(id):
+		stream = _sfx_cache[id]
+	else:
+		for ext in ["wav", "ogg"]:
+			var path := "res://assets/sfx/%s.%s" % [id, ext]
+			if ResourceLoader.exists(path):
+				stream = load(path)
+				break
+		_sfx_cache[id] = stream
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = null
+	for p in _sfx_pool:
+		if not p.playing:
+			player = p
+			break
+	if player == null:
+		player = _sfx_pool[_sfx_idx]
+		_sfx_idx = (_sfx_idx + 1) % _sfx_pool.size()
+	player.stream = stream
+	player.volume_db = volume_db
+	player.pitch_scale = pitch
+	player.play()

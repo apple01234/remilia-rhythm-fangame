@@ -30,7 +30,7 @@ var _pulse: Tween
 
 
 func _ready() -> void:
-	layer = 26
+	layer = 29
 	_badge = A.text(self, "", Rect2(720, 18, 538, 38), 17, A.MINT, HORIZONTAL_ALIGNMENT_CENTER)
 	_badge.add_theme_stylebox_override("normal", A.make_pixel_box())
 	_badge.hide()

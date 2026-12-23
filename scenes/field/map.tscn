@@ -9,7 +9,12 @@ script = ExtResource("1")
 [node name="Ground" type="TileMapLayer" parent="."]
 texture_filter = 1
 
+[node name="Objects" type="Node2D" parent="."]
+z_index = 1
+texture_filter = 1
+
 [node name="Actors" type="Node2D" parent="."]
+z_index = 2
 y_sort_enabled = true
 
 [node name="Player" type="Node2D" parent="Actors"]
@@ -17,4 +22,4 @@ script = ExtResource("2")
 
 [node name="Camera2D" type="Camera2D" parent="Actors/Player"]
 position_smoothing_enabled = true
-position_smoothing_speed = 8.0
+position_smoothing_speed = 7.5

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "godot": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@npgamedev/godot-mcp-server@1.1.2"
+      ],
+      "env": {
+        "GODOT_PROJECT_PATH": "."
+      }
+    }
+  }
+}

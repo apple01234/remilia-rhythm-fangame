@@ -3,5 +3,5 @@
 [ext_resource type="Script" path="res://scenes/title/title.gd" id="1"]
 
 [node name="Title" type="CanvasLayer"]
-layer = 20
+layer = 0
 script = ExtResource("1")

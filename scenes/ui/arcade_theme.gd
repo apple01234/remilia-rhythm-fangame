@@ -53,8 +53,69 @@ static func text(parent: Node, value: String, rect: Rect2, size := 22, ink := IN
 	return label
 
 
+const ATLAS_MANIFEST_PATH := "res://assets/atlases/manifest.json"
+static var _atlas_manifest: Dictionary = {}
+static var _atlas_loaded := false
+static var _atlas_textures: Dictionary = {}
+static var _sprite_cache: Dictionary = {}
+
+
+static func _ensure_atlas_manifest() -> void:
+	if _atlas_loaded:
+		return
+	_atlas_loaded = true
+	if not FileAccess.file_exists(ATLAS_MANIFEST_PATH):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(ATLAS_MANIFEST_PATH))
+	if typeof(parsed) == TYPE_DICTIONARY:
+		_atlas_manifest = parsed
+
+
 static func sprite(folder: String, id: String) -> Texture2D:
-	if not Cast.PEOPLE.has(id):
+	if id == "":
 		return null
+	var key := folder + "/" + id
+	if _sprite_cache.has(key):
+		return _sprite_cache[key]
+	_ensure_atlas_manifest()
+	var resolved_folder := folder
+	if folder == "portraits" and _atlas_manifest.get("portraits_hd", {}).get("regions", {}).has(id):
+		resolved_folder = "portraits_hd"
+	var entry: Dictionary = _atlas_manifest.get(resolved_folder, {})
+	if not Cast.PEOPLE.has(id) and not entry.get("regions", {}).has(id):
+		return null
+	var regions: Dictionary = entry.get("regions", {})
+	if regions.has(id):
+		var tex_path: String = entry.get("texture", "")
+		if tex_path != "" and ResourceLoader.exists(tex_path):
+			if not _atlas_textures.has(tex_path):
+				_atlas_textures[tex_path] = load(tex_path)
+			var base_tex: Texture2D = _atlas_textures[tex_path]
+			if base_tex != null:
+				var r: Array = regions[id]
+				var atlas := AtlasTexture.new()
+				atlas.atlas = base_tex
+				atlas.region = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+				atlas.filter_clip = true
+				_sprite_cache[key] = atlas
+				return atlas
 	var path := "res://assets/%s/%s.png" % [folder, id]
-	return load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_sprite_cache[key] = tex
+	return tex
+
+
+static func draw_field_sprite(ci: CanvasItem, id: String, facing: Vector2i, bob := 0.0) -> bool:
+	var tex := sprite("sprites", id)
+	if tex == null:
+		return false
+	ci.draw_circle(Vector2(0, 18), 12, Color(0, 0, 0, 0.28))
+	var flip := facing == Vector2i.LEFT
+	var rect := Rect2(-24, -28 - bob, 48, 48)
+	if flip:
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))
+		ci.draw_texture_rect(tex, rect, false)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		ci.draw_texture_rect(tex, rect, false)
+	return true

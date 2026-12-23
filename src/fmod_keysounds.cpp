@@ -12,8 +12,6 @@ using namespace godot;
 
 namespace {
 
-// 작게 잡을수록 지연이 줄지만, 너무 작으면 소리가 끊긴다. 48kHz에서 256 x 4 = 약 21ms
-constexpr unsigned int DSP_BUFFER_LENGTH = 256;
 constexpr int DSP_BUFFER_COUNT = 4;
 constexpr int SOFTWARE_CHANNELS = 256; // 동시에 실제로 섞는 소리 수
 constexpr int MAX_CHANNELS = 1024;
@@ -23,6 +21,18 @@ String fmod_error(const char *p_what, FMOD_RESULT p_result) {
 	return String("FMOD ") + p_what + ": " + FMOD_ErrorString(p_result);
 }
 
+String output_type_name(FMOD_OUTPUTTYPE p_type) {
+	switch (p_type) {
+		case FMOD_OUTPUTTYPE_ASIO: return "ASIO";
+		case FMOD_OUTPUTTYPE_WASAPI: return "WASAPI";
+		case FMOD_OUTPUTTYPE_COREAUDIO: return "CoreAudio";
+		case FMOD_OUTPUTTYPE_PULSEAUDIO: return "PulseAudio";
+		case FMOD_OUTPUTTYPE_ALSA: return "ALSA";
+		case FMOD_OUTPUTTYPE_NOSOUND: return "NOSOUND";
+		default: return "AUTO";
+	}
+}
+
 } // namespace
 
 FmodKeysounds::~FmodKeysounds() {
@@ -30,34 +40,65 @@ FmodKeysounds::~FmodKeysounds() {
 }
 
 bool FmodKeysounds::init_system() {
-	FMOD_RESULT r = FMOD_System_Create(&system, FMOD_VERSION);
-	if (r != FMOD_OK) {
-		error = fmod_error("System_Create", r);
-		system = nullptr;
-		return false;
+	const unsigned int req_buf = std::clamp(dsp_buffer_length, 64u, 1024u);
+	auto try_init = [&](FMOD_OUTPUTTYPE p_out) -> FMOD_RESULT {
+		if (system != nullptr) {
+			FMOD_System_Release(system);
+			system = nullptr;
+		}
+		FMOD_RESULT res = FMOD_System_Create(&system, FMOD_VERSION);
+		if (res != FMOD_OK) {
+			system = nullptr;
+			return res;
+		}
+		if (p_out != FMOD_OUTPUTTYPE_AUTODETECT) {
+			res = FMOD_System_SetOutput(system, p_out);
+			if (res != FMOD_OK) {
+				FMOD_System_Release(system);
+				system = nullptr;
+				return res;
+			}
+		}
+		FMOD_System_SetDSPBufferSize(system, req_buf, DSP_BUFFER_COUNT);
+		FMOD_System_SetSoftwareChannels(system, SOFTWARE_CHANNELS);
+		res = FMOD_System_Init(system, MAX_CHANNELS, FMOD_INIT_NORMAL, nullptr);
+		if (res != FMOD_OK) {
+			FMOD_System_Release(system);
+			system = nullptr;
+		}
+		return res;
+	};
+
+	FMOD_RESULT r = FMOD_ERR_INITIALIZATION;
+	if (output_mode == OUTPUT_ASIO) {
+		r = try_init(FMOD_OUTPUTTYPE_ASIO);
+		if (r != FMOD_OK) {
+			UtilityFunctions::push_warning(fmod_error("ASIO Init", r) + " -> WASAPI/기본 출력으로 전환합니다");
+			r = try_init(FMOD_OUTPUTTYPE_WASAPI);
+		}
+	} else if (output_mode == OUTPUT_WASAPI) {
+		r = try_init(FMOD_OUTPUTTYPE_WASAPI);
+		if (r != FMOD_OK) {
+			UtilityFunctions::push_warning(fmod_error("WASAPI Init", r) + " -> 기본 출력으로 전환합니다");
+		}
 	}
-	FMOD_System_SetDSPBufferSize(system, DSP_BUFFER_LENGTH, DSP_BUFFER_COUNT);
-	FMOD_System_SetSoftwareChannels(system, SOFTWARE_CHANNELS);
-	r = FMOD_System_Init(system, MAX_CHANNELS, FMOD_INIT_NORMAL, nullptr);
+	if (r != FMOD_OK) {
+		r = try_init(FMOD_OUTPUTTYPE_AUTODETECT);
+	}
 	if (r != FMOD_OK) {
 		// 출력 장치가 없는 경우(서버, 자동 테스트): 소리 없이 시계만 실제 시간으로 돈다
 		UtilityFunctions::push_warning(fmod_error("Init", r) + " -> 소리 없이 진행합니다");
-		FMOD_System_Release(system);
-		system = nullptr;
-		r = FMOD_System_Create(&system, FMOD_VERSION);
-		if (r == FMOD_OK) {
-			FMOD_System_SetOutput(system, FMOD_OUTPUTTYPE_NOSOUND);
-			r = FMOD_System_Init(system, MAX_CHANNELS, FMOD_INIT_NORMAL, nullptr);
-		}
+		r = try_init(FMOD_OUTPUTTYPE_NOSOUND);
 		if (r != FMOD_OK) {
 			error = fmod_error("Init", r);
-			if (system != nullptr) {
-				FMOD_System_Release(system);
-				system = nullptr;
-			}
 			return false;
 		}
 	}
+
+	FMOD_OUTPUTTYPE actual_out = FMOD_OUTPUTTYPE_AUTODETECT;
+	FMOD_System_GetOutput(system, &actual_out);
+	active_output_name = output_type_name(actual_out);
+
 	int sample_rate = 48000;
 	FMOD_System_GetSoftwareFormat(system, &sample_rate, nullptr, nullptr);
 	int count = DSP_BUFFER_COUNT;

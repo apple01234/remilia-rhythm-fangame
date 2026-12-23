@@ -1,11 +1,20 @@
 extends Node
 ## 게임 전체에서 공유하는 상태와 세이브/로드.
-## 세이브(진행 상황)는 user://save.json, 설정(싱크 보정 등)은 user://settings.cfg에 따로 저장한다.
+## 세이브(진행 상황)는 user://save.json, 설정(싱크 보정·ASIO·레인 설정 등)은 user://settings.cfg에 따로 저장한다.
 
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.cfg"
 const TIERS := ["Beginner", "Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grand Master"]
 const MAX_EQUIPPED := 2
+const AUDIO_MODES := ["자동 (기본)", "WASAPI (저지연)", "ASIO (초저지연)"]
+const DSP_BUFFERS := [64, 128, 256, 512]
+const POST_FX_MODES := ["표준 (Lit)", "아케이드 CRT", "끄기"]
+const KEY_PRESET_NAMES := ["D  F  J  K", "A  S  ;  '", "Z  X  .  /"]
+const KEY_PRESET_CODES := [
+	[KEY_D, KEY_F, KEY_J, KEY_K],
+	[KEY_A, KEY_S, KEY_SEMICOLON, KEY_APOSTROPHE],
+	[KEY_Z, KEY_X, KEY_PERIOD, KEY_SLASH],
+]
 
 ## 이벤트 진행 여부. 알만툴의 스위치에 해당한다.
 var flags: Dictionary = {}
@@ -24,11 +33,32 @@ var cell := Vector2i.ZERO
 var facing := Vector2i.DOWN
 var playtime := 0.0 # 초
 
-# 설정
+# 리듬게임 설정 (DJMAX Respect V / EZ2ON Reboot:R 필수 옵션)
 ## 오디오 싱크 보정값(ms). 양수면 노트가 더 늦게 내려온다.
 var audio_offset_ms: float = 0.0
+## 시각 판정 보정값(ms). 노트 표시 위치만 미세 조정한다.
+var visual_offset_ms: float = 0.0
 var scroll_speed: float = 0.9
 var volume: float = 0.8
+var keysound_volume: float = 0.85
+## 0 = 자동, 1 = WASAPI, 2 = ASIO
+var audio_output_mode: int = 0
+## FMOD DSP 버퍼 길이 (64 / 128 / 256 / 512)
+var dsp_buffer_size: int = 256
+## 배경 어둡기 (BGA Dim, 0.0 ~ 0.95)
+var bga_dim: float = 0.65
+## 레인 커버 (SUDDEN+, 0.0 ~ 0.50)
+var lane_cover: float = 0.0
+## 판정선 높이 보정 (-60 ~ +40 px)
+var judge_line_offset: float = 0.0
+## FAST / SLOW 판정 표시
+var show_fast_slow: bool = true
+## 판정 오차 바(Hit Error Bar) 표시
+var show_hit_error: bool = true
+## 4K 키 배치 프리셋 인덱스
+var key_preset: int = 0
+## Lit 포스트 프로세스 모드 (0=표준, 1=아케이드 CRT, 2=끄기)
+var post_fx_mode: int = 0
 
 
 ## 제목 변경 전 버전의 user:// 폴더에서 최초 1회만 복사한다.
@@ -59,8 +89,20 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		audio_offset_ms = cfg.get_value("audio", "offset_ms", 0.0)
+		visual_offset_ms = cfg.get_value("audio", "visual_offset_ms", 0.0)
 		volume = cfg.get_value("audio", "volume", 0.8)
-		scroll_speed = cfg.get_value("play", "scroll_speed", 0.9)
+		keysound_volume = cfg.get_value("audio", "keysound_volume", 0.85)
+		audio_output_mode = clampi(int(cfg.get_value("audio", "output_mode", 0)), 0, AUDIO_MODES.size() - 1)
+		var saved_buf := int(cfg.get_value("audio", "dsp_buffer_size", 256))
+		dsp_buffer_size = saved_buf if saved_buf in DSP_BUFFERS else 256
+		scroll_speed = clampf(float(cfg.get_value("play", "scroll_speed", 0.9)), 0.36, 2.7)
+		bga_dim = clampf(float(cfg.get_value("play", "bga_dim", 0.65)), 0.0, 0.95)
+		lane_cover = clampf(float(cfg.get_value("play", "lane_cover", 0.0)), 0.0, 0.50)
+		judge_line_offset = clampf(float(cfg.get_value("play", "judge_line_offset", 0.0)), -60.0, 40.0)
+		show_fast_slow = bool(cfg.get_value("play", "show_fast_slow", true))
+		show_hit_error = bool(cfg.get_value("play", "show_hit_error", true))
+		key_preset = clampi(int(cfg.get_value("play", "key_preset", 0)), 0, KEY_PRESET_NAMES.size() - 1)
+		post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", 0)), 0, POST_FX_MODES.size() - 1)
 	apply_volume()
 
 
@@ -68,10 +110,26 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	cfg.set_value("audio", "offset_ms", audio_offset_ms)
+	cfg.set_value("audio", "visual_offset_ms", visual_offset_ms)
 	cfg.set_value("audio", "volume", volume)
+	cfg.set_value("audio", "keysound_volume", keysound_volume)
+	cfg.set_value("audio", "output_mode", audio_output_mode)
+	cfg.set_value("audio", "dsp_buffer_size", dsp_buffer_size)
 	cfg.set_value("play", "scroll_speed", scroll_speed)
+	cfg.set_value("play", "bga_dim", bga_dim)
+	cfg.set_value("play", "lane_cover", lane_cover)
+	cfg.set_value("play", "judge_line_offset", judge_line_offset)
+	cfg.set_value("play", "show_fast_slow", show_fast_slow)
+	cfg.set_value("play", "show_hit_error", show_hit_error)
+	cfg.set_value("play", "key_preset", key_preset)
+	cfg.set_value("play", "post_fx_mode", post_fx_mode)
 	cfg.save(SETTINGS_PATH)
 	apply_volume()
+
+
+func active_4k_keys() -> PackedInt32Array:
+	var arr: Array = KEY_PRESET_CODES[clampi(key_preset, 0, KEY_PRESET_CODES.size() - 1)]
+	return PackedInt32Array(arr)
 
 
 ## 필드 BGM(Godot 오디오) 볼륨. 전투는 RhythmPlayfield.volume으로 따로 맞춘다
@@ -183,8 +241,8 @@ func save_summary() -> String:
 		return ""
 	var data = JSON.parse_string(f.get_as_text())
 	if typeof(data) != TYPE_DICTIONARY:
-		return "세이브 파일이 손상되었습니다"
-	return "%s  |  %s  |  %s" % [TIERS[clampi(int(data.get("tier", 0)), 0, 8)], format_time(float(data.get("playtime", 0))), data.get("saved_at", "")]
+		return "저장 파일을 읽을 수 없어요."
+	return "%s   %s   %s" % [TIERS[clampi(int(data.get("tier", 0)), 0, 8)], format_time(float(data.get("playtime", 0))), data.get("saved_at", "")]
 
 
 static func format_time(sec: float) -> String:

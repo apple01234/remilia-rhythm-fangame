@@ -15,6 +15,8 @@ var auto_advance := false
 
 var _choices: Array = []
 var _choice_index := -1
+var _blip_cooldown := 0.0
+var _prev_visible_chars := 0
 var _choice_panel := PanelContainer.new()
 var _choice_list := VBoxContainer.new()
 var _toast_box := VBoxContainer.new()
@@ -29,7 +31,7 @@ var _look := {}
 
 
 func _ready() -> void:
-	layer = 30
+	layer = 35
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_box.hide()
 	_box.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box())
@@ -54,18 +56,27 @@ func _ready() -> void:
 
 func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> void:
 	is_open = true
+	layer = maxi(35, Ui.top_layer() + 4)
+	_focus_active_field()
 	_set_speaker(speaker, face_color, speaker_id)
 	_box.show()
 	for line in lines:
+		if speaker_id == "lion":
+			var alt := String(line).contains("!") or String(line).contains("?") or String(line).contains("쇼타임")
+			_portrait = ArcadeTheme.sprite("portraits", "lion_alt" if alt else "lion")
+			_face.queue_redraw()
 		_arrow.hide()
 		_text.text = line
 		_text.visible_ratio = 0.0
+		_prev_visible_chars = 0
+		_blip_cooldown = 0.0
 		if auto_advance:
 			await get_tree().process_frame
 		else:
 			await _advanced
 	_box.hide()
 	# 대화를 닫은 키 입력이 같은 프레임에 다시 조사로 처리되지 않도록 한 프레임 쉰다.
+	_release_active_field()
 	await get_tree().process_frame
 	is_open = false
 	_restore_music.call_deferred()
@@ -74,7 +85,9 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 ## 선택지. 고른 번호(0부터)를 돌려준다. X를 누르면 마지막 선택지.
 func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> int:
 	is_open = true
-	_set_speaker(speaker, face_color, speaker_id)
+	layer = maxi(35, Ui.top_layer() + 4)
+	_focus_active_field()
+	_set_speaker(speaker, face_color, "lion_alt" if speaker_id == "lion" else speaker_id)
 	_box.show()
 	_text.text = question
 	_text.visible_ratio = 1.0
@@ -105,6 +118,7 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	_choices = []
 	_choice_panel.hide()
 	_box.hide()
+	_release_active_field()
 	await get_tree().process_frame
 	is_open = false
 	_restore_music.call_deferred()
@@ -121,9 +135,7 @@ func toast(text: String, seconds := 2.2) -> void:
 	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_color_override("font_color", ArcadeTheme.GOLD)
 	_toast_box.add_child(l)
 	var tween := l.create_tween()
 	tween.tween_interval(seconds)
@@ -140,19 +152,19 @@ func _set_speaker(speaker: String, face_color: Color, id: String) -> void:
 	Game.set_showtime(id == "lion")
 	_name.visible = speaker != ""
 	_name.text = speaker
-	_name.size.x = maxf(126, _name.get_minimum_size().x + 20)
+	_name.size.x = maxf(136, _name.get_minimum_size().x + 20)
 	_face.visible = _name.visible
 	_portrait = ArcadeTheme.sprite("portraits", id)
 	_look = Cast.get_person(id) if id != "" else {"body": face_color}
 	_face.queue_redraw()
-	_text.offset_left = 156.0 if _face.visible else 32.0
+	_text.offset_left = 166.0 if _face.visible else 32.0
 
 
 func _draw_face() -> void:
 	if _portrait:
-		_face.draw_texture_rect(_portrait, Rect2(18, 18, 64, 64), false)
+		_face.draw_texture_rect(_portrait, Rect2(4, 4, 116, 116), false)
 	else:
-		Cast.draw_person(_face, _look, Vector2i.DOWN, 1.25, 0, Vector2(50, 57))
+		Cast.draw_person(_face, _look, Vector2i.DOWN, 1.5, 0, Vector2(62, 72))
 
 
 func _refresh_choices() -> void:
@@ -167,9 +179,16 @@ func _refresh_choices() -> void:
 func _process(delta: float) -> void:
 	if not _box.visible or not _choices.is_empty():
 		return
+	_blip_cooldown = maxf(0.0, _blip_cooldown - delta)
 	var total := _text.get_total_character_count()
 	if total > 0 and _text.visible_ratio < 1.0:
 		_text.visible_ratio = minf(1.0, _text.visible_ratio + CHARS_PER_SEC * delta / total)
+		var shown := int(floor(_text.visible_ratio * total))
+		if shown > _prev_visible_chars:
+			_prev_visible_chars = shown
+			if _blip_cooldown <= 0.0 and not auto_advance:
+				Game.play_sfx("dialogue_blip", -8.0, randf_range(0.95, 1.07))
+				_blip_cooldown = 0.055
 	_arrow.visible = _text.visible_ratio >= 1.0
 
 
@@ -181,12 +200,16 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("move_up"):
 			_choice_index = (_choice_index - 1 + _choices.size()) % _choices.size()
 			_refresh_choices()
+			Game.play_sfx("cursor", -4.0)
 		elif event.is_action_pressed("move_down"):
 			_choice_index = (_choice_index + 1) % _choices.size()
 			_refresh_choices()
+			Game.play_sfx("cursor", -4.0)
 		elif event.is_action_pressed("interact"):
+			Game.play_sfx("confirm", -3.0)
 			_chosen.emit(_choice_index)
 		elif event.is_action_pressed("cancel"):
+			Game.play_sfx("cancel", -3.0)
 			_chosen.emit(_choices.size() - 1)
 		else:
 			key_used = false
@@ -199,4 +222,73 @@ func _input(event: InputEvent) -> void:
 	if _text.visible_ratio < 1.0:
 		_text.visible_ratio = 1.0
 	else:
+		Game.play_sfx("confirm", -6.0)
 		_advanced.emit()
+
+
+func _active_field() -> Node:
+	if Game == null or not ("world" in Game) or Game.world == null:
+		return null
+	if "field" in Game.world:
+		return Game.world.field
+	return null
+
+
+func _focus_active_field() -> void:
+	var f := _active_field()
+	if f == null or not f.has_method("focus_camera") or not ("player" in f) or f.player == null:
+		return
+	var p: Node2D = f.player
+	var focus_pos := p.global_position
+	var front_cell: Vector2i = Field.pos_to_cell(p.position) + p.facing
+	var target = f.actor_at(front_cell) if f.has_method("actor_at") else null
+	if target is Node2D:
+		focus_pos = p.global_position.lerp((target as Node2D).global_position, 0.5)
+	f.focus_camera(focus_pos, 0.14)
+
+
+func _release_active_field() -> void:
+	var f := _active_field()
+	if f != null and f.has_method("clear_camera_focus"):
+		f.clear_camera_focus()
+
+
+## Dialogue Manager 플러그인의 .dialogue 리소스를 게임 전용 픽셀아트 대화창으로 실행한다.
+func play_resource(res_path: String, title := "start", extra_game_states: Array = []) -> void:
+	var dm := get_node_or_null("/root/DialogueManager")
+	if dm == null or not ResourceLoader.exists(res_path):
+		push_warning("DialogueManager 플러그인 또는 리소스를 찾을 수 없습니다: %s" % res_path)
+		return
+	var res := load(res_path)
+	if res == null:
+		return
+	var line = await dm.call("get_next_dialogue_line", res, title, extra_game_states)
+	while line != null:
+		var sp_name := String(line.get("character")) if "character" in line else ""
+		var sp_id := _speaker_id_from_name(sp_name)
+		var sp_col := Cast.color_of(sp_id) if not sp_id.is_empty() else Color.DIM_GRAY
+		var text_str := String(line.get("text")) if "text" in line else ""
+		var responses: Array = line.get("responses") if "responses" in line else []
+		if not responses.is_empty():
+			var labels: Array = []
+			for r in responses:
+				labels.append(String(r.get("text")) if "text" in r else str(r))
+			var pick := await choose(sp_name, text_str, labels, sp_col, sp_id)
+			var next_id := String(responses[clampi(pick, 0, responses.size() - 1)].get("next_id"))
+			line = await dm.call("get_next_dialogue_line", res, next_id, extra_game_states)
+		else:
+			if not text_str.is_empty():
+				await show_lines(sp_name, [text_str], sp_col, sp_id)
+			var next_id := String(line.get("next_id")) if "next_id" in line else ""
+			if next_id.is_empty():
+				break
+			line = await dm.call("get_next_dialogue_line", res, next_id, extra_game_states)
+
+
+func _speaker_id_from_name(sp_name: String) -> String:
+	match sp_name:
+		"루나": return "luna"
+		"사돌이": return "lion"
+		"레밀리아": return "remilia"
+		"촌장": return "elder"
+		_: return ""
