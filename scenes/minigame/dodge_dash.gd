@@ -30,6 +30,7 @@ var _spawn_meteor_acc := 0.0
 var _spawn_coin_acc := 0.0
 var _clock := 0.0
 var _result: Dictionary = {}
+var _last_drawn_hp := -1
 
 var _canvas: Control
 var _hud: Label
@@ -118,27 +119,30 @@ func _reset_round() -> void:
 	_spawn_meteor_acc = 0.45
 	_spawn_coin_acc = 0.2
 	_result = {}
+	_last_drawn_hp = -1
 	for i in 3:
 		_spawn_coin()
 	_refresh_hud()
 
 
 func _refresh_hud() -> void:
-	for c in _hearts_box.get_children():
-		c.queue_free()
-	for i in MAX_HP:
-		var tex := _heart_full if i < _hp else _heart_empty
-		if tex != null:
-			var r := TextureRect.new()
-			r.texture = tex
-			r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			r.custom_minimum_size = Vector2(24, 24)
-			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			_hearts_box.add_child(r)
-		else:
-			var lbl := Ui.label("♥" if i < _hp else "♡", 20, ArcadeTheme.RED if i < _hp else ArcadeTheme.INK_MUTED)
-			_hearts_box.add_child(lbl)
+	if _hp != _last_drawn_hp:
+		_last_drawn_hp = _hp
+		for c in _hearts_box.get_children():
+			c.queue_free()
+		for i in MAX_HP:
+			var tex := _heart_full if i < _hp else _heart_empty
+			if tex != null:
+				var r := TextureRect.new()
+				r.texture = tex
+				r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				r.custom_minimum_size = Vector2(24, 24)
+				r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				_hearts_box.add_child(r)
+			else:
+				var lbl := Ui.label("♥" if i < _hp else "♡", 20, ArcadeTheme.RED if i < _hp else ArcadeTheme.INK_MUTED)
+				_hearts_box.add_child(lbl)
 	var best := GameState.get_var("dodge_best")
 	if _state == "play":
 		_hud.text = "남은 시간 %0.1f초   ·   코인 %d   ·   최고 %d" % [maxf(0.0, _time_left), _coins, best]

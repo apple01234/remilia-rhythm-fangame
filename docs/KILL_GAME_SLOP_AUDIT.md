@@ -71,7 +71,12 @@
 - **수정**: 빈 그림 4장과 효과음 3개를 만듦. 적 반동, 불꽃, HP 잔상, 마지막 일격을 추가. 타격음을 곡과 같은 출력으로 냄. 일시정지는 곡의 시계까지 멈추고 3초를 센 뒤 이어짐.
 - **보존**: 판정 범위, 피해량, RUSH 규칙, 원본 이펙트 4장. 레인은 흔들지 않음.
 
+### F11 / `bin/librhythm_core.*`, `scenes/ui/ui.gd`, `scenes/minigame/dodge_dash.gd`, `project.godot`, `tools/verify_assets.py`, `README.md` / Confirmed defect (Build Sync, UI Layering & Hygiene)
+- **근거**: `c7b9d24` 커밋 이후 Windows 릴리스 `.dll`만 재빌드되어 Linux 디버그/릴리스 `.so` 및 Windows 디버그 `.dll`이 구버전이었음(`battle_options`에서 `note_skin` 실패). `Ui.push_layer()`가 같은 `CanvasLayer`를 중복 등록할 때 스택 제거 시점이 늦어 순서가 어긋날 수 있었고, `dodge_dash.gd` `_refresh_hud()`가 매 프레임 하트 아이콘을 재생성했으며, `project.godot`에 미설치 애드온 3개(`lens_effects`, `rmsmartshape`, `vertex_studio`)가 활성화되어 있었음. `tools/verify_assets.py`도 전투 배경 9종 중 일부와 `credits_bg.png`, `assets/objects/*.png` 10종을 검사하지 않았고, `README.md` 레이턴시/판정 문서가 구현(`src/`)과 어긋나 있었음.
+- **수정**: `extern/godot-cpp` 서브모듈 초기화 후 4개 타깃(`linux`/`windows` × `debug`/`release`) 전부 재빌드(`set_note_skin`, `get_note_skin`, `set_custom_keys`, `set_dsp_buffer_size` 심볼 및 `libfmod.so.15` 링크 확인). `Ui.push_layer()`를 멱등하게 수정, `dodge_dash.gd` 하트 HUD를 HP 변경 시에만 갱신, `project.godot` 미설치 애드온 3개 제거, `tools/verify_assets.py` 검사 대상 확장, `README.md` 레이턴시·DJMAX Respect V Normal 판정 수치 동기화. 필드 오브젝트/오버레이 10종 투명 레이어 분리(`5d72584`) 반영.
+- **보존**: 기존 게임 규칙, `SCARLET ∞`/`STEP`/`GROOVE`/`Rlpha~Repsilon` 표기, `remilia`/`lion`/`cub` 원본 아트워크, 설치된 애드온 5종 유지.
+
 ## 검증 및 미확인 한계
-- **통과한 자동 검증**: `verify_assets.py`, `check_maps.py`, Godot 4.7.2 테스트 8종(`audience`, `arcade`, `smoke_maps`, `battle_options`, `battle_feel`, `field_input`, `settings_apply`, `walkthrough`).
-- **화면 확인**: 맵 40개, 메뉴·설정·메트로놈·싱크 보정, 전투 2곡의 표준·CRT·끄기 화면을 렌더링해 확인.
-- **미확인**: 그래픽카드가 있는 PC에서의 프레임 속도. 그래픽카드 없이 CPU로 그리면 효과를 켰을 때 약 8fps, 껐을 때 약 37fps. 실제 소리와 손으로 플레이한 체감도 확인하지 못함.
+- **통과한 자동 검증**: `python3 tools/verify_assets.py` (오류/경고 0), `python3 tools/check_maps.py` (40개 맵, 문제 0), Godot 4.8-stable 테스트 8종 전원 통과(`audience`, `arcade`, `smoke_maps`, `battle_options`, `battle_feel`, `field_input`, `settings_apply`, `walkthrough` — `fails=0`, `playtime=0:07:08`).
+- **실제 엔진 화면 및 트레일러 확인**: Godot 4.8-stable OpenGL3 + Movie Maker로 12개 장면을 캡처해 1920×1080 60fps 최종 트레일러(`docs/media/show-to-the-remilia-final-trailer.mp4`, 약 58초, 15.74 MB)와 커버(`docs/media/show-to-the-remilia-final-cover.png`) 제작 및 컨택트 시트 전 장면 시각 QA 완료.
+- **미확인**: 그래픽카드가 있는 PC에서의 프레임 속도 및 실제 스피커/헤드셋 환경에서의 오디오 믹스·수동 플레이 체감.

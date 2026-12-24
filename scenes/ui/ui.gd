@@ -7,9 +7,9 @@ static var _layer_stack: Array[CanvasLayer] = []
 ## 새로 연 UI CanvasLayer를 항상 현재 열려 있는 모든 UI보다 높은 레이어에 배치한다.
 static func push_layer(node: CanvasLayer, min_layer := 20) -> int:
 	_prune_layers()
+	_layer_stack.erase(node)
 	var next_layer := maxi(min_layer, top_layer() + 2)
 	node.layer = next_layer
-	_layer_stack.erase(node)
 	_layer_stack.append(node)
 	if not node.tree_exited.is_connected(_on_layer_exited.bind(node)):
 		node.tree_exited.connect(_on_layer_exited.bind(node), CONNECT_ONE_SHOT)

@@ -6,15 +6,15 @@
 
 **개인용 빌드**입니다. 사용자 제공 음원과 공유 대화의 Gemini 생성 자료를 포함합니다. 공개 배포 전 음원과 이미지 사용 권한을 따로 확인하세요.
 
-## Encore 트레일러
+## 최종 게임플레이 트레일러
 
-[![Show to the Remilia — Encore 트레일러 보기](docs/media/show-to-the-remilia-encore-cover.png)](docs/media/show-to-the-remilia-encore.mp4?raw=1)
+[![Show to the Remilia — 최종 게임플레이 트레일러 보기](docs/media/show-to-the-remilia-final-cover.png)](docs/media/show-to-the-remilia-final-trailer.mp4?raw=1)
 
-[Encore 보기](docs/media/show-to-the-remilia-encore.mp4?raw=1) · 60초 · 1920×1080 · 60fps
+[최종 트레일러 보기](docs/media/show-to-the-remilia-final-trailer.mp4?raw=1) · 약 58초 · 1920×1080 · 60fps
 
-첫 패배부터 스칼렛 성의 재대결까지, 신입의 여정을 담았습니다. 필드와 대화는 공유받은 캐릭터 그림과 보행 시트로 연출했고, 전투는 게임플레이 영상에서 가져왔습니다. 치지직 장면은 리허설 모드입니다.
+Godot 4.8-stable 엔진에서 실제 플레이 화면(타이틀, 프롤로그, 투명 오브젝트를 적용한 사돌 마을, 치지직 리허설 배틀 `Showtime`, 고속도로·호수·설원·동굴, 스킨 상점, 낚시·코인 대시 미니게임, 최종전 `RE; OVER ME`)을 직접 캡처하고 원본 음원 및 효과음과 동기화해 제작했습니다.
 
-[기존 게임플레이 트레일러 보기 (약 42초)](docs/media/show-to-the-remilia-trailer.mp4?raw=1)
+[Encore 트레일러 보기 (60초)](docs/media/show-to-the-remilia-encore.mp4?raw=1) · [기존 게임플레이 트레일러 보기 (약 42초)](docs/media/show-to-the-remilia-trailer.mp4?raw=1)
 
 ## 치지직 시청자 참여
 
@@ -154,10 +154,10 @@ python tools/build_all_charts.py --only b12
 
 - 판정과 입력 처리는 C++의 `_input`에서 바로 합니다. 노트 시간은 키를 누른 순간의 오디오 시계로 잽니다.
 - 곡 시간은 FMOD DSP 클럭(키음 예약과 같은 시계)에서 계산하고, 블록 사이는 실제 시간으로 메웁니다.
-- FMOD DSP 버퍼는 256 샘플 × 4개(48kHz에서 약 21ms)이고, 이 버퍼 길이만큼을 출력 지연으로 보고 뺍니다. 실제 기기 지연은 이 값과 다를 수 있어서 싱크 보정(`offset_ms`)으로 맞춥니다. 소리가 끊기면 `src/fmod_keysounds.cpp`의 `DSP_BUFFER_LENGTH`를 512로 올립니다.
+- FMOD DSP 버퍼는 설정에서 `32 / 64 / 128 / 256 / 512` 샘플 × 4개(기본 256, 48kHz에서 약 21ms)를 고를 수 있고, 이 버퍼 길이만큼을 출력 지연으로 보고 뺍니다. 실제 기기 지연은 이 값과 다를 수 있어서 싱크 보정(`offset_ms`)으로 맞춥니다. 소리가 끊기면 버퍼 크기를 `256` 또는 `512`로 올립니다.
 - 오디오 장치가 없으면 FMOD는 소리 없이 시계만 돌립니다 (경고 출력).
 - 전투 중에는 VSync를 끄고, 필드로 돌아갈 때 원래대로 돌립니다.
-- 판정 범위: PERFECT ±40ms, GREAT ±80ms, GOOD ±120ms. 롱노트는 끝나기 120ms 전보다 일찍 떼면 MISS입니다.
+- 판정 범위 (**DJMAX Respect V 노말 기준**): MAX 100%(PERFECT) ±41.67ms, GREAT ±104.17ms, GOOD ±166.67ms, BREAK(MISS) > 208.33ms (±41.67ms 초과 시 20.83ms마다 10% 하락). 롱노트는 끝나기 166.67ms 전보다 일찍 떼면 MISS입니다.
 
 ### 싱크 보정
 

@@ -21,7 +21,11 @@ PORTRAITS_STANDARD = [
 ]
 PORTRAITS_SUPPLIED = ["remilia", "lion", "cub"]
 BATTLE_SPRITES_SUPPLIED = ["remilia", "lion"]
-BATTLE_BGS = ["arena", "castle", "frost", "industrial"]
+BATTLE_BGS = [
+    "arena", "arena_final", "castle", "castle_gate",
+    "castle_prologue", "frost", "industrial", "industrial_deep", "lake",
+]
+OBJECTS_10 = ["D", "K", "L", "P", "T", "crystal", "dash", "guard", "n", "pine"]
 BGMS = [
     "title", "town", "mine", "highway", "lake",
     "market", "snow", "cave", "tower", "castle", "showtime",
@@ -42,7 +46,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 
 def check_images(errors: list[str], warnings: list[str]) -> None:
-    # 1. 타일셋 및 타이틀 배경
+    # 1. 타일셋 및 타이틀·크레딧 배경
     tiles_path = ROOT / "assets/tiles/tiles.png"
     if not tiles_path.exists():
         errors.append("누락: assets/tiles/tiles.png")
@@ -51,15 +55,31 @@ def check_images(errors: list[str], warnings: list[str]) -> None:
         if (w, h) != (384, 672):
             errors.append(f"타일셋 해상도 불일치: assets/tiles/tiles.png ({w}x{h}, 기대 384x672)")
 
-    title_bg = ROOT / "assets/ui/title_bg.png"
-    if not title_bg.exists():
-        errors.append("누락: assets/ui/title_bg.png")
-    else:
-        w, h = png_size(title_bg)
-        if w * 9 != h * 16:
-            warnings.append(f"타이틀 배경 비율 확인 필요: {w}x{h} (16:9 권장)")
+    for ui_name, label in [("title_bg.png", "타이틀 배경"), ("credits_bg.png", "크레딧 배경")]:
+        ui_path = ROOT / f"assets/ui/{ui_name}"
+        if not ui_path.exists():
+            errors.append(f"누락: assets/ui/{ui_name}")
+        else:
+            w, h = png_size(ui_path)
+            if w * 9 != h * 16:
+                warnings.append(f"{label} 비율 확인 필요: {w}x{h} (16:9 권장)")
 
-    # 2. 전투 배경 4종
+    # 1-1. 오브젝트 아틀라스 및 개별 투명 오브젝트 10종 (48x48)
+    obj_atlas = ROOT / "assets/atlases/objects_atlas.png"
+    if not obj_atlas.exists():
+        errors.append("누락: assets/atlases/objects_atlas.png")
+    else:
+        png_size(obj_atlas)
+    for oid in OBJECTS_10:
+        p = ROOT / f"assets/objects/{oid}.png"
+        if not p.exists():
+            errors.append(f"누락: {p.relative_to(ROOT)}")
+        else:
+            w, h = png_size(p)
+            if (w, h) != (48, 48):
+                errors.append(f"오브젝트 규격 불일치: {p.relative_to(ROOT)} ({w}x{h}, 기대 48x48)")
+
+    # 2. 전투 배경 9종
     for bg in BATTLE_BGS:
         p = ROOT / f"assets/battle_bg/{bg}.png"
         if not p.exists():
