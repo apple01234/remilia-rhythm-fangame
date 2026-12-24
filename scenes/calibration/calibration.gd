@@ -12,7 +12,6 @@ const LAST_BEAT := 35
 const MIN_TAPS := 8
 const MAX_ERROR_MS := 250.0 # 이보다 벗어난 입력은 박자를 놓친 것으로 보고 버린다
 const UNSTEADY_MS := 40.0 # 편차가 이보다 크면 다시 측정을 권한다
-const TAP_KEYS := [KEY_D, KEY_F, KEY_J, KEY_K, KEY_SPACE]
 
 enum State { MEASURING, RESULT }
 
@@ -21,6 +20,8 @@ var _errors: Array[float] = []
 var _value := 0.0
 var _note := ""
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
+var _tap_keys := GameState.active_4k_keys()
+var _result_ticks := 0
 
 @onready var _playfield: RhythmPlayfield = $Playfield
 @onready var _body: Label = $Panel/Body
@@ -63,10 +64,13 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if _state == State.MEASURING:
-		if key.physical_keycode in TAP_KEYS:
+		if key.physical_keycode == KEY_SPACE or _tap_keys.has(key.physical_keycode):
 			_tap(_playfield.get_song_time_ms())
 		elif key.physical_keycode == KEY_X or key.physical_keycode == KEY_ESCAPE:
 			closed.emit()
+		return
+	# Z나 X로 박자를 치던 사람이 한 번 더 눌러 결과를 못 보고 저장하거나 닫지 않게 한다
+	if _tap_keys.has(key.physical_keycode) and Time.get_ticks_msec() - _result_ticks < 800:
 		return
 	match key.physical_keycode:
 		KEY_LEFT:
@@ -116,14 +120,15 @@ func _on_chart_finished() -> void:
 
 func _show_result(note: String) -> void:
 	_state = State.RESULT
+	_result_ticks = Time.get_ticks_msec()
 	_note = note
 	_update_text()
 
 
 func _update_text() -> void:
 	if _state == State.MEASURING:
-		_body.text = "들리는 박자에 맞춰 D F J K 또는 스페이스를 누르세요.\n처음 4박은 준비, 이어서 32박을 잽니다.\n\n입력 %d / %d\n\n[X] 취소" % [
-			_errors.size(), LAST_BEAT - FIRST_BEAT + 1]
+		_body.text = "들리는 박자에 맞춰 %s 또는 스페이스를 누르세요.\n처음 4박은 준비, 이어서 32박을 잽니다.\n\n입력 %d / %d\n\n[%s] 취소" % [
+			" ".join(GameState.active_4k_key_names()), _errors.size(), LAST_BEAT - FIRST_BEAT + 1, "ESC" if _tap_keys.has(KEY_X) else "X"]
 	else:
 		_body.text = "%s\n\n보정값  %+d ms   (지금 저장된 값 %+d ms)\n양수면 노트가 더 늦게 내려옵니다.\n\n[←→] 1ms 조정   [Z] 저장   [R] 다시 측정   [X] 취소" % [
 			_note, roundi(_value), roundi(GameState.audio_offset_ms)]

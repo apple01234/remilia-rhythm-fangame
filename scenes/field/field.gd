@@ -18,6 +18,8 @@ const OBJECT_TILES := {
 	"|": "guard",
 	"L": "L",
 }
+## 출구, 도착 칸, 문 표시. 사람이나 물건이 서지 않는 칸이라 길을 이어 그린다
+const EXIT_MARKS := "<>{}()[]?"
 const FLOOR_CANDIDATES := [".", ",", "S", "c", "G", "t", "F", "A", "I", "=", "C", "B", "r", "-"]
 
 var map_id := ""
@@ -42,7 +44,7 @@ var _fx_overlay: Control
 var _pcam_host: Node = null
 var _pcam_main: Node2D = null
 var _pcam_focus: Node2D = null
-var _lit_fx: Dictionary = {}
+var _post_fx: Dictionary = {}
 
 @onready var ground: TileMapLayer = $Ground
 @onready var objects_layer: Node2D = $Objects
@@ -177,10 +179,13 @@ func _paint_ground() -> void:
 					surface = before
 				elif (before == "=" and after == "D") or (before == "D" and after == "="):
 					surface = "="
+				elif before == "D" and after == "r":
+					surface = "r"
 				if not surface.is_empty():
-					var row: String = visual_rows[cell.y]
-					visual_rows[cell.y] = row.substr(0, cell.x) + surface + row.substr(cell.x + 1)
+					_set_tile(visual_rows, cell, surface)
 					break
+	_extend_paths_to_exits(visual_rows)
+	_match_floor_around_marks(visual_rows)
 
 	# 오브젝트 레이어 초기화
 	for child in objects_layer.get_children():
@@ -213,13 +218,107 @@ func _paint_ground() -> void:
 						if Tiles.joins(tile, _read_tile(visual_rows, adjacent)):
 							neighbors |= 1 << side
 				ground.set_cell(cell, 0, Tiles.terrain_atlas(tile, neighbors))
+	_fill_path_corners(visual_rows)
+
+
+static func _set_tile(tile_rows: Array, cell: Vector2i, tile: String) -> void:
+	var row: String = tile_rows[cell.y]
+	tile_rows[cell.y] = row.substr(0, cell.x) + tile + row.substr(cell.x + 1)
+
+
+## 그 칸에 놓인 표시 문자. 없으면 빈 문자열
+func _mark_at(cell: Vector2i) -> String:
+	for mark: String in marks:
+		if cell in marks[mark]:
+			return mark
+	return ""
+
+
+## 출구와 문 표시가 줄지어 있어도 흙길과 카펫이 문이나 맵 끝까지 이어지게 그린다
+func _extend_paths_to_exits(visual_rows: Array) -> void:
+	for step in 3:
+		for mark: String in marks:
+			for cell: Vector2i in marks[mark]:
+				for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var ahead: Vector2i = cell + direction
+					var next := _mark_at(ahead)
+					var leads_out := next in ["<", ">"] or (next == "" and _read_tile(visual_rows, ahead) in ["D", "L"])
+					if EXIT_MARKS.contains(mark) and not leads_out:
+						leads_out = next != "" or _read_tile(visual_rows, ahead) == "O"
+					var surface := _read_tile(visual_rows, cell - direction)
+					if leads_out and surface in ["=", "C"]:
+						_set_tile(visual_rows, cell, surface)
+						break
+
+
+## 사람, 상자, 표지판 밑은 맵의 기본 바닥 대신 주변 바닥과 같게 그린다.
+## 얼음은 미끄러지는 칸으로 오해할 수 있어서 따라 그리지 않는다.
+func _match_floor_around_marks(visual_rows: Array) -> void:
+	var base := script_obj.base_tile()
+	for mark: String in marks:
+		if EXIT_MARKS.contains(mark):
+			continue
+		for cell: Vector2i in marks[mark]:
+			if tile_at(cell) != _read_tile(visual_rows, cell):
+				continue
+			var counts: Dictionary = {}
+			for direction in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var near: Vector2i = cell + direction
+				var tile := tile_at(near)
+				if tile == ",":
+					tile = "."
+				if _mark_at(near) == "" and (tile == base or ".SctGFAs:".contains(tile)):
+					counts[tile] = int(counts.get(tile, 0)) + 1
+			var best := base
+			for tile: String in counts:
+				if int(counts[tile]) > int(counts.get(best, 0)):
+					best = tile
+			_set_tile(visual_rows, cell, best)
+
+
+## 두 칸 이상 넓은 흙길은 타일 네 장이 만나는 곳에 풀 모서리가 구멍처럼 남는다. 그 자리를 흙으로 메운다
+func _fill_path_corners(visual_rows: Array) -> void:
+	var old := ground.get_node_or_null("PathCorners")
+	if old != null:
+		old.free()
+	var corners := Node2D.new()
+	corners.name = "PathCorners"
+	ground.add_child(corners)
+	var tile_origin := Vector2(Tiles.terrain_atlas("=", 15) * Tiles.SIZE)
+	var source: TileSetAtlasSource = ground.tile_set.get_source(0)
+	for y in visual_rows.size():
+		for x in visual_rows[y].length():
+			if visual_rows[y][x] != "=":
+				continue
+			var cell := Vector2i(x, y)
+			for side in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+				if not (Tiles.joins("=", _read_tile(visual_rows, cell + Vector2i(side.x, 0)))
+						and Tiles.joins("=", _read_tile(visual_rows, cell + Vector2i(0, side.y)))
+						and Tiles.joins("=", _read_tile(visual_rows, cell + side))):
+					continue
+				var patch := Sprite2D.new()
+				patch.texture = source.texture
+				patch.region_enabled = true
+				patch.region_rect = Rect2(tile_origin + Vector2(20, 20), Vector2(8, 8))
+				patch.position = cell_to_pos(cell) + Vector2(side) * 20.0
+				corners.add_child(patch)
 
 
 func _floor_under(tile_rows: Array, cell: Vector2i) -> String:
+	# 가드레일은 도로 끝에 줄지어 서므로, 한 칸이라도 아스팔트와 닿으면 모두 아스팔트 위에 세운다
+	if _read_tile(tile_rows, cell) == "|":
+		for d in [Vector2i.UP, Vector2i.DOWN]:
+			if _read_tile(tile_rows, cell + d) == "A":
+				return "A"
 	var counts: Dictionary = {}
 	for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT,
 			Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 		var n := _read_tile(tile_rows, cell + d)
+		if n == ",":
+			n = "."
+		# 길, 카펫, 선로는 물건 양옆으로 이어질 때만 깐다. 한쪽만 닿으면 물건 밑에 끊긴 조각이 보인다
+		if n in ["=", "C", "B", "r", "-"] and _read_tile(tile_rows, cell - d) != n:
+			continue
 		if n in FLOOR_CANDIDATES:
 			counts[n] = int(counts.get(n, 0)) + (2 if d.x == 0 or d.y == 0 else 1)
 	var best := script_obj.base_tile()
@@ -383,20 +482,26 @@ func _setup_camera_and_fx() -> void:
 	# Phantom Camera 2D 플러그인 자동 연동 (설치·활성화 시 시네마틱 댐핑/포커스 카메라 활성화)
 	_setup_phantom_camera(camera.limit_left, camera.limit_top, camera.limit_right, camera.limit_bottom)
 
-	# Lit 2D Post-Process 플러그인 자동 연동 (지역별 Bloom/Halation/Vignette/FilmGrain/CRT)
-	var lit_profile := _lit_profile_for_map(map_id)
-	_lit_fx = PluginBridge.setup_lit_post_process(self, lit_profile, GameState.post_fx_mode)
-	var manual_vignette := float(_cam_profile.get("vignette", 0.15))
-	if _lit_fx.has("vignette"):
-		manual_vignette *= 0.25
-
 	# 지역별 분위기 오버레이(비네트 + 눈/불티/반딧불이/수정빛)
 	_fx_layer = CanvasLayer.new()
 	_fx_layer.layer = 5
 	add_child(_fx_layer)
 	_fx_overlay = _FieldAtmosphere.new()
-	_fx_overlay.setup(String(_cam_profile.get("fx", "")), manual_vignette)
+	_fx_overlay.setup(String(_cam_profile.get("fx", "")), float(_cam_profile.get("vignette", 0.15)))
 	_fx_layer.add_child(_fx_overlay)
+
+	_apply_post_fx()
+	GameState.post_fx_changed.connect(_apply_post_fx)
+
+
+## 지역별 화면 효과. 메뉴에서 설정을 바꾸면 다시 불려 바로 적용된다
+func _apply_post_fx() -> void:
+	if _post_fx.has("root"):
+		_post_fx["root"].queue_free()
+	_post_fx = PluginBridge.setup_post_process(self, _post_fx_profile(map_id), GameState.post_fx_mode)
+	# Lit가 비네트를 그리면 겹쳐서 너무 어두워지지 않게 기본 비네트를 줄인다
+	var vignette := float(_cam_profile.get("vignette", 0.15))
+	_fx_overlay.set_vignette(vignette * 0.25 if _post_fx.has("vignette") else vignette)
 
 
 func _setup_phantom_camera(lim_l: int, lim_t: int, lim_r: int, lim_b: int) -> void:
@@ -441,7 +546,7 @@ func _setup_phantom_camera(lim_l: int, lim_t: int, lim_r: int, lim_b: int) -> vo
 		PluginBridge.set_prop(_pcam_focus, "priority", 0)
 
 
-func _lit_profile_for_map(id: String) -> Dictionary:
+func _post_fx_profile(id: String) -> Dictionary:
 	if id in ["prologue", "throne"]:
 		return {"bloom": 0.34, "bloom_threshold": 0.75, "halation": 0.24, "vignette": 0.38}
 	if id.begins_with("castle_"):
@@ -452,6 +557,8 @@ func _lit_profile_for_map(id: String) -> Dictionary:
 		return {"bloom": 0.32, "bloom_threshold": 0.74, "grain": 0.06, "vignette": 0.30}
 	if id.begins_with("highway"):
 		return {"bloom": 0.26, "aberration": 0.08, "vignette": 0.16}
+	if id.begins_with("snowfield"):
+		return {"bloom": 0.10, "bloom_threshold": 0.85, "vignette": 0.14}
 	if id in ["arena", "ice_stage", "tower_top"]:
 		return {"bloom": 0.32, "bloom_threshold": 0.76, "halation": 0.14, "vignette": 0.26}
 	return {"bloom": 0.18, "bloom_threshold": 0.85, "vignette": 0.14}
@@ -564,6 +671,10 @@ class _FieldAtmosphere extends Control:
 				"v": randf_range(18.0, 62.0),
 				"p": randf_range(0.0, TAU),
 			})
+
+	func set_vignette(vignette: float) -> void:
+		_vignette = vignette
+		queue_redraw()
 
 	func _process(delta: float) -> void:
 		_time += delta

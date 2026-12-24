@@ -22,6 +22,7 @@ driver/output_latency=10
 
 PluginBridge="*res://autoload/plugin_bridge.gd"
 GameState="*res://autoload/game_state.gd"
+ScreenFx="*res://autoload/screen_fx.gd"
 Transition="*res://autoload/transition.gd"
 Dialogue="*res://autoload/dialogue.tscn"
 Audience="*res://autoload/audience.gd"

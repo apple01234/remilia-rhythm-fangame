@@ -84,13 +84,31 @@ func active_plugin_summary() -> String:
 	return ", ".join(active)
 
 
-## Lit 2D PostProcess 스택을 씬에 안전하게 구성한다.
-## mode: 0 = 표준, 1 = 아케이드 CRT, 2 = 끄기
-func setup_lit_post_process(parent: Node, profile: Dictionary, mode: int = 0) -> Dictionary:
-	var handles: Dictionary = {}
-	if mode == 2 or not has_lit() or parent == null:
-		return handles
+## 화면 효과를 붙이고 조절용 핸들을 돌려준다. Lit가 있으면 Lit로, 없으면 기본 효과(PostFx)로 그린다.
+## 아케이드 CRT는 모든 화면을 덮어야 해서 ScreenFx가 따로 맡는다.
+func setup_post_process(parent: Node, profile: Dictionary, mode: int = 0) -> Dictionary:
+	if mode == GameState.POST_FX_OFF or parent == null:
+		return {}
+	if has_lit():
+		return _setup_lit_post_process(parent, profile)
+	var fx := PostFx.new()
+	fx.name = "PostFx"
+	fx.setup(profile)
+	parent.add_child(fx)
+	return {"root": fx}
 
+
+## 효과 하나의 세기를 바꾼다. 화면 효과가 꺼져 있으면 아무 일도 하지 않는다
+func set_fx(handles: Dictionary, effect: String, amount: float) -> void:
+	if handles.get("root") is PostFx:
+		handles["root"].set_amount(effect, amount)
+	elif handles.has(effect):
+		set_prop(handles[effect], "intensity", amount)
+		set_prop(handles[effect], "amount", amount)
+
+
+func _setup_lit_post_process(parent: Node, profile: Dictionary) -> Dictionary:
+	var handles: Dictionary = {}
 	var post: Node = instantiate_class("LitPostProcess") as Node
 	if post == null:
 		return handles
@@ -163,16 +181,5 @@ func setup_lit_post_process(parent: Node, profile: Dictionary, mode: int = 0) ->
 			set_prop(gr, "intensity", grain_amt)
 			post.add_child(gr)
 			handles["grain"] = gr
-
-	# 7. Arcade CRT (설정에서 아케이드 CRT 선택 시)
-	if mode == 1 and has_plugin_class("LitPostCrt"):
-		var crt: Node = instantiate_class("LitPostCrt") as Node
-		if crt:
-			crt.name = "ArcadeCRT"
-			set_prop(crt, "scanline_intensity", 0.22)
-			set_prop(crt, "curvature", 0.04)
-			set_prop(crt, "intensity", 0.35)
-			post.add_child(crt)
-			handles["crt"] = crt
 
 	return handles

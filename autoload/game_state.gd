@@ -2,13 +2,18 @@ extends Node
 ## 게임 전체에서 공유하는 상태와 세이브/로드.
 ## 세이브(진행 상황)는 user://save.json, 설정(싱크 보정·ASIO·레인 설정 등)은 user://settings.cfg에 따로 저장한다.
 
+signal post_fx_changed
+signal key_preset_changed
+
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.cfg"
 const TIERS := ["Beginner", "Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grand Master"]
 const MAX_EQUIPPED := 2
 const AUDIO_MODES := ["자동 (기본)", "WASAPI (저지연)", "ASIO (초저지연)"]
 const DSP_BUFFERS := [64, 128, 256, 512]
-const POST_FX_MODES := ["표준 (Lit)", "아케이드 CRT", "끄기"]
+const POST_FX_MODES := ["표준", "아케이드 CRT", "끄기"]
+const POST_FX_CRT := 1
+const POST_FX_OFF := 2
 const KEY_PRESET_NAMES := ["D  F  J  K", "A  S  ;  '", "Z  X  .  /"]
 const KEY_PRESET_CODES := [
 	[KEY_D, KEY_F, KEY_J, KEY_K],
@@ -56,9 +61,17 @@ var show_fast_slow: bool = true
 ## 판정 오차 바(Hit Error Bar) 표시
 var show_hit_error: bool = true
 ## 4K 키 배치 프리셋 인덱스
-var key_preset: int = 0
-## Lit 포스트 프로세스 모드 (0=표준, 1=아케이드 CRT, 2=끄기)
-var post_fx_mode: int = 0
+var key_preset: int = 0:
+	set(value):
+		if key_preset != value:
+			key_preset = value
+			key_preset_changed.emit()
+## 화면 효과 (0=표준, 1=아케이드 CRT, 2=끄기)
+var post_fx_mode: int = 0:
+	set(value):
+		if post_fx_mode != value:
+			post_fx_mode = value
+			post_fx_changed.emit()
 
 
 ## 제목 변경 전 버전의 user:// 폴더에서 최초 1회만 복사한다.
@@ -130,6 +143,16 @@ func save_settings() -> void:
 func active_4k_keys() -> PackedInt32Array:
 	var arr: Array = KEY_PRESET_CODES[clampi(key_preset, 0, KEY_PRESET_CODES.size() - 1)]
 	return PackedInt32Array(arr)
+
+
+## 지금 고른 4K 배치의 키 이름. 왼쪽 레인부터 네 개
+func active_4k_key_names() -> PackedStringArray:
+	return KEY_PRESET_NAMES[clampi(key_preset, 0, KEY_PRESET_NAMES.size() - 1)].split("  ")
+
+
+## 대사에 넣을 키 이름: [D] [F] [J] [K]. 마침표나 따옴표 키가 문장부호로 읽히지 않게 괄호로 묶는다
+func key_text(names: PackedStringArray) -> String:
+	return "[%s]" % "] [".join(names)
 
 
 ## 필드 BGM(Godot 오디오) 볼륨. 전투는 RhythmPlayfield.volume으로 따로 맞춘다

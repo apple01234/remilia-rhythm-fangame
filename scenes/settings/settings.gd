@@ -21,7 +21,7 @@ const DESCRIPTIONS := [
 	"판정선 아래에 실시간 타이밍 오차 바(Hit Error Bar)를 표시합니다.",
 	"마스터 오디오 볼륨을 조절합니다.",
 	"노트 타격 효과음(키음) 볼륨을 조절합니다.",
-	"Lit 플러그인 화면 후처리(Bloom/비네트/CRT). 끄기로 두면 순수 픽셀로 출력됩니다.",
+	"표준은 밝은 곳에 빛이 번지고, 아케이드 CRT는 옛 오락실 모니터처럼 보입니다. 화면이 끊기면 끄세요.",
 	"치지직 등 시청자 참여 응원 투표 설정을 엽니다.",
 	"설정을 저장하고 이전 화면으로 돌아갑니다.",
 ]
@@ -77,7 +77,7 @@ func _refresh() -> void:
 	_list.add_item("판정 오차 바 (Hit Error)   ◀ %s ▶" % ("ON" if GameState.show_hit_error else "OFF"))
 	_list.add_item("마스터 볼륨   ◀ %d%% ▶" % roundi(GameState.volume * 100.0))
 	_list.add_item("타건음(키음) 볼륨   ◀ %d%% ▶" % roundi(GameState.keysound_volume * 100.0))
-	_list.add_item("포스트 이펙트 (Lit)   ◀ %s ▶" % GameState.POST_FX_MODES[GameState.post_fx_mode])
+	_list.add_item("화면 효과   ◀ %s ▶" % GameState.POST_FX_MODES[GameState.post_fx_mode])
 	_list.add_item("시청자 참여 설정   [Z 열기]")
 	_list.add_item("닫기")
 	idx = clampi(idx, 0, _list.item_count - 1)

@@ -66,7 +66,7 @@ scons target=template_release        # 배포용
 
 | 레인 | 키 |
 |---|---|
-| 4 | D F J K |
+| 4 | D F J K (설정에서 A S ; ' 또는 Z X . / 로 바꿀 수 있음) |
 | 5 | D F Space J K |
 | 6 | S D F J K L |
 | 7 | S D F Space J K L |
@@ -153,7 +153,7 @@ python tools/build_all_charts.py --only b12
 ### 싱크 보정
 
 1. 마을의 `싱크 보정 단말기`를 조사합니다.
-2. 120BPM 메트로놈이 나옵니다. 처음 4박은 준비이고, 이어지는 32박에 맞춰 D F J K 또는 스페이스를 누릅니다. 화면에는 박자 표시가 없습니다(눈이 아니라 귀 기준으로 재기 위해).
+2. 120BPM 메트로놈이 나옵니다. 처음 4박은 준비이고, 이어지는 32박에 맞춰 4키 전투 키(기본 D F J K) 또는 스페이스를 누릅니다. 화면에는 박자 표시가 없습니다(눈이 아니라 귀 기준으로 재기 위해).
 3. 누른 시각과 박자의 차이를 중앙값으로 계산해 보정값을 보여 줍니다. ←→로 1ms씩 고치고 Z로 저장합니다.
 
 - 보정값은 출력 장치 지연과 손 습관을 함께 담습니다. 양수면 노트가 더 늦게 내려옵니다.
@@ -256,6 +256,7 @@ godot --headless --path . res://tests/audience.tscn        # 모의 채팅·후�
 godot --headless --path . res://tests/arcade.tscn          # 실제 12곡과 사돌이 테마
 godot --headless --path . res://tests/smoke_maps.tscn      # 모든 씬 로드, 모든 맵 열기
 godot --headless --path . res://tests/battle_options.tscn  # 전투 옵션과 포인트 계산
+godot --headless --path . res://tests/settings_apply.tscn  # 설정 변경이 필드·퍼즐·미니게임에 바로 반영되는지
 godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 엔딩, 이어하기까지 자동 진행 (몇 분 걸림)
 ```
 

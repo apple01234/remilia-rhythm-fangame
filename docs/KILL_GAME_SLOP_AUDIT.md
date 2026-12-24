@@ -9,7 +9,7 @@
 | 도메인 | 커버리지 | 근거 / 샘플 | 발견 ID 또는 한계 |
 | --- | --- | --- | --- |
 | Art consistency | reviewed | `assets/atlases/manifest.json`, `data/cast.gd`, `scenes/field/actor.gd`, `scenes/field/field.gd` | F05 수정, 전 캐릭터 38종 초상화·스프라이트 매칭 확인 |
-| Form and continuity | partial | `scenes/field/actor.gd` (`chest`, `sign`, `person`), `autoload/dialogue.gd` | F05 수정; 실제 Godot 런타임 렌더링 시각 확인 미실행 |
+| Form and continuity | partial | `scenes/field/actor.gd` (`chest`, `sign`, `person`), `autoload/dialogue.gd` | F05, F08 수정; 맵 40개 렌더링 확인 |
 | Information hierarchy | reviewed | `scenes/menu/menu.gd`, `scenes/settings/settings.gd`, `autoload/dialogue.tscn`, `image_d03c5b.png` | F01, F03 수정 |
 | Action feedback | reviewed | `scenes/battle/battle.gd`, `scenes/settings/settings.gd`, `scenes/field/field.gd` | F02, F03 수정; 실제 오디오 믹스 청취 미실행 |
 | Rule/expression agreement | reviewed | `scenes/battle/battle.gd` (`_shield` vs `onelife`), `scenes/field/actor.gd` (`_move_car`), `scenes/field/field.gd` | F02, F03, F04 수정 |
@@ -46,6 +46,22 @@
 - **수정**: 열린 상태에서도 `prop_chest` 스프라이트를 유지하되 어두운 톤(`Color(0.55, 0.52, 0.60, 0.85)`)과 열린 틈 그림자로 상태를 구분.
 - **보존**: 상자 플래그 판정 및 보상 지급 흐름 유지.
 
+### F06 / `autoload/plugin_bridge.gd`, `scenes/settings/settings.gd` / Confirmed defect (Feature Purpose)
+- **근거**: Lit 플러그인이 저장소에 없어 설정의 `포스트 이펙트`를 어떻게 바꿔도 화면이 같았음.
+- **수정**: 플러그인이 없으면 자체 셰이더(`scenes/fx/`)로 표준 효과를 그리고, 아케이드 CRT는 `ScreenFx`가 타이틀·메뉴까지 덮음. 설정을 바꾸면 바로 적용됨. 눈밭처럼 넓게 밝은 바닥은 번짐을 줄이고, MISS 색 어긋남은 좌우로만 줘서 판정선이 흐려지지 않음.
+- **보존**: Lit가 설치되면 기존처럼 Lit를 사용. CanvasLayer 순서 유지.
+
+### F07 / 튜토리얼, 메트로놈, 싱크 보정, 갈대 늪 / Confirmed defect (Rule/Expression Agreement)
+- **근거**: 4K 키 배치를 바꿔도 안내와 퍼즐이 D F J K로 고정됨. `Z X . /` 배치에서는 박자로 누른 X가 창을 닫음.
+- **수정**: 안내, 입력, 돌에 적힌 키가 고른 배치를 따름. X가 레인 키면 취소는 ESC로만 함. 마지막 박자 직후 0.8초는 입력을 받지 않아 결과를 못 보고 닫히지 않음.
+- **보존**: 갈대 늪의 정답은 레인 순서(1·3·2·4·2·3) 그대로.
+
+### F08 / `scenes/field/field.gd` / Confirmed defect (Form and Continuity)
+- **근거**: 맵 40개 렌더링에서 인물·표지판 밑 바닥이 주변과 다른 네모로 보임. 흙길과 카펫이 문 앞에서 끊기고, 나무·탁자 밑에 길 조각이 보임.
+- **수정**: 표시 칸은 주변 바닥을 따르고, 길과 카펫은 문·출구까지 이어짐. 넓은 흙길의 풀 모서리 구멍을 메움.
+- **보존**: `rows` 충돌 데이터, 이동·미끄럼 판정, `$Ground`/`$Objects` 구조.
+
 ## 검증 및 미확인 한계
-- **통과한 자동 검증**: `python3 tools/verify_assets.py` (에셋·음원·채보 12곡·맵 40개 오류 0건, 경고 0건).
-- **미실행 한계 (`kill-game-slop` 원칙에 따라 명시)**: 샌드박스 환경에 Godot 실행 런타임/오디오 출력이 없어, 수정된 화면의 실제 렌더링 캡처 비교·애니메이션 프레임 타이밍·오디오 믹스 청취 검증은 로컬 Godot 실행 시 추가 확인이 필요합니다.
+- **통과한 자동 검증**: `verify_assets.py`, `check_maps.py`, Godot 4.7.2 테스트 6종(`audience`, `arcade`, `smoke_maps`, `battle_options`, `settings_apply`, `walkthrough`).
+- **화면 확인**: 맵 40개, 메뉴·설정·메트로놈·싱크 보정, 전투 2곡의 표준·CRT·끄기 화면을 렌더링해 확인.
+- **미확인**: 그래픽카드가 있는 PC에서의 프레임 속도. 그래픽카드 없이 CPU로 그리면 효과를 켰을 때 약 8fps, 껐을 때 약 37fps. 실제 소리와 손으로 플레이한 체감도 확인하지 못함.

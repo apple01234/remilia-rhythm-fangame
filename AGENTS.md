@@ -24,4 +24,7 @@ UI/HUD, 필드 상호작용, 전투 규칙, 아트·스프라이트, 대사·콘
 - 에셋 검사(`verify_assets.py`)는 스크립트 문법 오류를 잡지 못합니다. 코드를 고친 뒤에는 README의 Godot 테스트도 실행합니다.
 - 시각 오프셋은 +면 노트가 늦게 보입니다. 롱노트 끝 판정은 FAST/SLOW에 넣지 않습니다.
 - `방어 1회`는 원라이프 옵션의 MISS도 한 번 막습니다.
-- 포스트 이펙트(Lit), Phantom Camera, Dialogue Manager 플러그인은 저장소에 없습니다. 없으면 기본 기능으로 동작하고 포스트 이펙트 설정은 효과가 없습니다.
+- Lit, Phantom Camera, Dialogue Manager 플러그인은 저장소에 없습니다. 없으면 기본 기능으로 동작하고, 화면 효과는 `scenes/fx/`의 자체 셰이더와 `ScreenFx`(CRT, 레이어 110)가 그립니다.
+- 화면 효과는 화면을 읽는 횟수가 곧 부담입니다. 전투에도 켜지므로 셰이더를 무겁게 만들지 않습니다.
+- 안내 문구에 D F J K를 직접 쓰지 않습니다. `GameState.active_4k_key_names()`를 쓰고, 대사 속에서는 `GameState.key_text()`로 괄호를 붙입니다.
+- 인물·표지판·문 밑 바닥 그림은 `field.gd`가 주변에 맞춰 고릅니다. 이동 판정용 `rows`는 그대로입니다.

@@ -56,7 +56,7 @@ var _flash := {} # 레인 -> [남은 시간, 색, vfx_key]
 var _rush_flash := 0.0
 var _speed_toast_timer := 0.0
 var _miss_fx_timer := 0.0
-var _lit_fx: Dictionary = {}
+var _post_fx: Dictionary = {}
 var _judge_tween: Tween
 @onready var _fx := Node2D.new()
 
@@ -168,7 +168,7 @@ func _ready() -> void:
 	player_hp = player_max_hp
 	Audience.begin_battle(not def.get("forced_loss", false))
 	Audience.stopped.connect(_stop_support)
-	_lit_fx = PluginBridge.setup_lit_post_process(self, {
+	_post_fx = PluginBridge.setup_post_process(self, {
 		"bloom": 0.16, "bloom_threshold": 0.84, "reactive_aberration": true, "reactive_glitch": true
 	}, GameState.post_fx_mode)
 	_update_stats()
@@ -358,6 +358,9 @@ func _process(delta: float) -> void:
 			kept_errors.append(e)
 	_hit_errors = kept_errors
 	_rush_flash = maxf(0.0, _rush_flash - delta)
+	if _miss_fx_timer > 0.0:
+		_miss_fx_timer = maxf(0.0, _miss_fx_timer - delta)
+		PluginBridge.set_fx(_post_fx, "aberration", 0.45 * _miss_fx_timer / 0.18)
 	queue_redraw()
 	_fx.queue_redraw()
 
@@ -522,9 +525,7 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 	_show_judge(accuracy, err_ms, has_err)
 	_flash[lane] = [0.18, _rate_color(accuracy), vfx_key]
 	combo_label.text = "%d" % combo if combo >= 2 else ""
-	if _lit_fx.has("bloom"):
-		var target_bloom := clampf(0.16 + float(rush_level - 1) * 0.08 + minf(0.10, float(combo) * 0.0008), 0.14, 0.42)
-		PluginBridge.set_prop(_lit_fx["bloom"], "intensity", target_bloom)
+	PluginBridge.set_fx(_post_fx, "bloom", clampf(0.16 + float(rush_level - 1) * 0.08 + minf(0.10, float(combo) * 0.0008), 0.14, 0.42))
 
 	if enemy_hp <= 0.0:
 		_finish("win")

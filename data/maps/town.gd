@@ -111,7 +111,7 @@ func talk_trainee() -> void:
 	if not flag("tutorial_heard"):
 		set_flag("tutorial_heard")
 		await say("lion", [
-			"리듬 전투는 D F J K 키로 해! 노트가 아래 판정선에 닿을 때 눌러.",
+			"리듬 전투는 %s 키로 해! 노트가 아래 판정선에 닿을 때 눌러." % GameState.key_text(GameState.active_4k_key_names()),
 			"정확하게 칠수록 상대 HP를 더 많이 깎아. 놓치면 네 HP가 줄어들고.",
 			"곡이 끝나기 전에 상대 HP를 0으로 만들면 이겨!",
 		])
