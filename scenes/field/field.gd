@@ -52,6 +52,7 @@ var _lit_dynamic_lights: Array = [] # [[light, actor_or_null, base_energy, phase
 var _water_layer: Node2D = null
 var _water_strips: Array = [] # [[liquid_node, world_rect]]
 var _fx_clock := 0.0
+var _lit_tick_acc := 0.0
 
 @onready var ground: TileMapLayer = $Ground
 @onready var objects_layer: Node2D = $Objects
@@ -91,11 +92,13 @@ func _exit_tree() -> void:
 	_clear_lit_lighting()
 	if GameState.post_fx_changed.is_connected(_apply_post_fx):
 		GameState.post_fx_changed.disconnect(_apply_post_fx)
+	if GameState.skin_changed.is_connected(_sync_player_skin_light):
+		GameState.skin_changed.disconnect(_sync_player_skin_light)
 
 
 func _process(delta: float) -> void:
 	_fx_clock += delta
-	_tick_lit_lights()
+	_tick_lit_lights(delta)
 	# 플레이어 시선 방향으로 부드럽게 선행 카메라 오프셋 이동
 	var target_look := Vector2(player.facing) * _look_ahead_px
 	if Dialogue.is_open:
@@ -124,7 +127,8 @@ func _process(delta: float) -> void:
 
 ## 외부 이벤트(고속도로 사고, 보스 연출 등)에서 카메라 흔들림 호출
 ## 필드 전용 픽셀아트 VFX 스프라이트 재생 (먼지, 얼음 반짝임, 상호작용, 상자, 워프, 피격)
-func spawn_vfx(fx_name: String, world_pos: Vector2, scale_from := 0.75, scale_to := 1.25, duration := 0.32) -> void:
+## dir이 주어지면(예: step_dust) 이동 반대 방향으로 회전·반전 및 잔류 이동을 적용한다.
+func spawn_vfx(fx_name: String, world_pos: Vector2, scale_from := 0.75, scale_to := 1.25, duration := 0.32, dir := Vector2i.ZERO) -> void:
 	var tex := ArcadeTheme.sprite("vfx", fx_name)
 	if tex == null:
 		return
@@ -132,6 +136,19 @@ func spawn_vfx(fx_name: String, world_pos: Vector2, scale_from := 0.75, scale_to
 	sp.texture = tex
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sp.centered = true
+	var drift := Vector2.ZERO
+	if dir != Vector2i.ZERO:
+		if dir == Vector2i.RIGHT:
+			sp.flip_h = true
+			drift = Vector2(-10.0, 0.0)
+		elif dir == Vector2i.LEFT:
+			drift = Vector2(10.0, 0.0)
+		elif dir == Vector2i.UP:
+			sp.rotation = PI * 0.5
+			drift = Vector2(0.0, 11.0)
+		elif dir == Vector2i.DOWN:
+			sp.rotation = -PI * 0.5
+			drift = Vector2(0.0, -10.0)
 	sp.position = world_pos
 	sp.z_index = 3
 	sp.scale = Vector2.ONE * scale_from
@@ -139,6 +156,8 @@ func spawn_vfx(fx_name: String, world_pos: Vector2, scale_from := 0.75, scale_to
 	var tw := sp.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(sp, "scale", Vector2.ONE * scale_to, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if drift != Vector2.ZERO:
+		tw.tween_property(sp, "position", world_pos + drift, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sp, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(sp.queue_free)
 
@@ -501,6 +520,7 @@ func _setup_camera_and_fx() -> void:
 	_fx_layer.add_child(_fx_overlay)
 
 	GameState.post_fx_changed.connect(_apply_post_fx)
+	GameState.skin_changed.connect(_sync_player_skin_light)
 
 
 ## 액터 배치 완료 후 Lit 2D 조명·포스트 이펙트·Liquid2D 수면을 한 번에 구성한다
@@ -565,11 +585,12 @@ func _rebuild_lit_lighting() -> void:
 	var ambient: Color = _cam_profile.get("ambient", Color(0.86, 0.86, 0.88))
 	PluginBridge.setup_lit_ambient(_lit_root, ambient, 1.0)
 
-	# 플레이어 주변 은은한 가시광 (어두운 광산·동굴·성에서도 지형과 퍼즐이 선명하게 보인다)
+	# 플레이어 주변 은은한 가시광 (장착한 스킨에 따라 광원 색조가 바뀐다)
 	var p_energy := minf(0.50, float(_cam_profile.get("player_light", 0.3)))
 	if p_energy > 0.01 and is_instance_valid(player):
+		var skin_col: Color = Skins.char_info(GameState.equipped_char_skin).get("light", Color(1.0, 0.94, 0.84))
 		_lit_player_light = PluginBridge.spawn_point_light(
-			player, Vector2(0, -6), Color(1.0, 0.94, 0.84), p_energy, 270.0, 1.65)
+			player, Vector2(0, -6), skin_col, p_energy, 270.0, 1.65)
 		PluginBridge.set_prop(_lit_player_light, "height", 44.0)
 
 	# 맵 타일 광원 (가로등 L, 동굴/광산 수정 *)
@@ -633,17 +654,25 @@ func _rebuild_lit_lighting() -> void:
 			_lit_dynamic_lights.append([bl, null, 1.2, 1.7, "boss"])
 
 
-func _tick_lit_lights() -> void:
+func _sync_player_skin_light() -> void:
+	if is_instance_valid(_lit_player_light):
+		var skin_col: Color = Skins.char_info(GameState.equipped_char_skin).get("light", Color(1.0, 0.94, 0.84))
+		PluginBridge.set_prop(_lit_player_light, "color", skin_col)
+
+
+func _tick_lit_lights(delta := 0.016) -> void:
 	if _lit_dynamic_lights.is_empty():
 		return
+	_lit_tick_acc += delta
+	var pulse_due := _lit_tick_acc >= 0.05
+	if pulse_due:
+		_lit_tick_acc = 0.0
 	var toggle_col := Color(1.0, 0.28, 0.34) if GameState.get_var("toggle") == 0 else Color(0.32, 0.58, 1.0)
 	for entry in _lit_dynamic_lights:
 		var light: Node2D = entry[0]
 		if not is_instance_valid(light):
 			continue
 		var actor = entry[1]
-		var base_energy: float = entry[2]
-		var phase: float = entry[3]
 		var kind: String = entry[4]
 		if actor != null:
 			if not is_instance_valid(actor):
@@ -652,8 +681,12 @@ func _tick_lit_lights() -> void:
 			if kind == "car":
 				var d: Vector2i = actor.data.get("dir", Vector2i.RIGHT)
 				light.position = actor.position + Vector2(d) * 34.0
-			else:
-				light.position = actor.position
+				continue
+			light.position = actor.position
+		if not pulse_due:
+			continue
+		var base_energy: float = entry[2]
+		var phase: float = entry[3]
 		match kind:
 			"portal":
 				PluginBridge.set_prop(light, "energy", base_energy * (0.88 + 0.22 * sin(_fx_clock * 3.4)))
@@ -889,6 +922,7 @@ class _FieldAtmosphere extends Control:
 	var _vignette := 0.15
 	var _particles: Array = []
 	var _time := 0.0
+	var _redraw_acc := 0.0
 
 	func setup(fx: String, vignette: float) -> void:
 		_fx = fx
@@ -897,14 +931,14 @@ class _FieldAtmosphere extends Control:
 		size = Vector2(1280, 720)
 		var count := 0
 		match _fx:
-			"snow": count = 48
-			"embers": count = 32
-			"fireflies": count = 24
-			"crystal": count = 22
-			"wind": count = 18
-			"leaves": count = 14
-			"dust": count = 20
-			"spotlight": count = 16
+			"snow": count = 44
+			"embers": count = 28
+			"fireflies": count = 22
+			"crystal": count = 20
+			"wind": count = 16
+			"leaves": count = 12
+			"dust": count = 18
+			"spotlight": count = 14
 		for i in count:
 			_particles.append({
 				"x": randf_range(0.0, 1280.0),
@@ -913,6 +947,9 @@ class _FieldAtmosphere extends Control:
 				"v": randf_range(18.0, 62.0),
 				"p": randf_range(0.0, TAU),
 			})
+		if _particles.is_empty() and _fx != "spotlight":
+			set_process(false)
+			queue_redraw()
 
 	func set_vignette(vignette: float) -> void:
 		_vignette = vignette
@@ -920,24 +957,29 @@ class _FieldAtmosphere extends Control:
 
 	func _process(delta: float) -> void:
 		_time += delta
+		_redraw_acc += delta
+		if _redraw_acc < 0.033:
+			return
+		var dt := _redraw_acc
+		_redraw_acc = 0.0
 		for p in _particles:
 			match _fx:
 				"snow":
-					p["x"] = fposmod(float(p["x"]) - float(p["v"]) * 0.35 * delta, 1280.0)
-					p["y"] = fposmod(float(p["y"]) + float(p["v"]) * 1.15 * delta, 720.0)
+					p["x"] = fposmod(float(p["x"]) - float(p["v"]) * 0.35 * dt, 1280.0)
+					p["y"] = fposmod(float(p["y"]) + float(p["v"]) * 1.15 * dt, 720.0)
 				"embers":
-					p["x"] = fposmod(float(p["x"]) + sin(_time * 2.0 + float(p["p"])) * 18.0 * delta, 1280.0)
-					p["y"] = fposmod(float(p["y"]) - float(p["v"]) * 0.85 * delta, 720.0)
+					p["x"] = fposmod(float(p["x"]) + sin(_time * 2.0 + float(p["p"])) * 18.0 * dt, 1280.0)
+					p["y"] = fposmod(float(p["y"]) - float(p["v"]) * 0.85 * dt, 720.0)
 				"fireflies", "crystal":
-					p["x"] = fposmod(float(p["x"]) + cos(_time * 1.1 + float(p["p"])) * 14.0 * delta, 1280.0)
-					p["y"] = fposmod(float(p["y"]) + sin(_time * 1.3 + float(p["p"])) * 12.0 * delta, 720.0)
+					p["x"] = fposmod(float(p["x"]) + cos(_time * 1.1 + float(p["p"])) * 14.0 * dt, 1280.0)
+					p["y"] = fposmod(float(p["y"]) + sin(_time * 1.3 + float(p["p"])) * 12.0 * dt, 720.0)
 				"wind":
-					p["x"] = fposmod(float(p["x"]) - float(p["v"]) * 5.2 * delta, 1280.0)
+					p["x"] = fposmod(float(p["x"]) - float(p["v"]) * 5.2 * dt, 1280.0)
 				"leaves":
-					p["x"] = fposmod(float(p["x"]) + float(p["v"]) * 0.45 * delta, 1280.0)
-					p["y"] = fposmod(float(p["y"]) + float(p["v"]) * 0.35 * delta, 720.0)
+					p["x"] = fposmod(float(p["x"]) + float(p["v"]) * 0.45 * dt, 1280.0)
+					p["y"] = fposmod(float(p["y"]) + float(p["v"]) * 0.35 * dt, 720.0)
 				_:
-					p["y"] = fposmod(float(p["y"]) - float(p["v"]) * 0.25 * delta, 720.0)
+					p["y"] = fposmod(float(p["y"]) - float(p["v"]) * 0.25 * dt, 720.0)
 		queue_redraw()
 
 	func _draw() -> void:

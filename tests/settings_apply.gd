@@ -155,6 +155,23 @@ func _ready() -> void:
 	check(field.ground.get_cell_atlas_coords(field.marks["}"][0]) == Tiles.terrain_atlas("C", 5), "성문 카펫이 문까지 이어진다")
 	check(field.tile_at(field.marks["}"][0]) == field.script_obj.base_tile(), "이동 판정에 쓰는 바닥은 바뀌지 않는다")
 
+	# 배속 1칸(0.1) 증감, 스킨 장착, 신규 미니게임·상점 씬 로드 확인
+	GameState.scroll_speed = 0.9
+	var spd_before := GameState.display_speed()
+	var spd_after := GameState.step_scroll_speed(1)
+	check(is_equal_approx(spd_after - spd_before, 0.1), "배속 1칸(0.1) 증감: %.1f -> %.1f" % [spd_before, spd_after])
+	GameState.add_skin("char_lion")
+	GameState.equip_skin("char_lion", false)
+	check(GameState.equipped_char_skin == "char_lion" and Skins.get_player_frame("down_0", "char_lion") != null, "캐릭터 스킨 재채색 캐시 생성")
+	GameState.equip_skin("char_default", false)
+	for path in ["res://scenes/shop/skin_shop.tscn", "res://scenes/minigame/fishing.tscn", "res://scenes/minigame/dodge_dash.tscn"]:
+		var sc: Node = load(path).instantiate()
+		add_child(sc)
+		await get_tree().process_frame
+		check(sc != null, "신규 씬 로드: " + path.get_file())
+		sc.queue_free()
+		await get_tree().process_frame
+
 	GameState.key_preset = saved[0]
 	GameState.post_fx_mode = saved[1]
 	GameState.audio_offset_ms = saved[2]

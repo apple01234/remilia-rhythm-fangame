@@ -34,6 +34,10 @@ func setup() -> void:
 	person("maid", at("1"), talk_maid)
 	chest(at("!"), "castle_gate_chest", {"points": 200})
 	sign_post(at(";"), ["스칼렛 성", "진홍빛 달 아래, 래더의 정상."])
+	person("dealer", Vector2i(14, 8), func():
+		await say("dealer", ["여기까지 올라오다니 대단한데? 스칼렛 성 한정 코트랑 네온 노트 구경하고 가."])
+		await open_skin_shop("castle")
+	, Vector2i.LEFT)
 
 
 func open_gate() -> void:

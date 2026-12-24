@@ -52,6 +52,10 @@ func setup() -> void:
 	trader("dealer", at("5"), "trade_4", "trade_5", ["오, 그 헤드폰! 리듬게이머들 사이에서 전설인 모델인데?", "골드 레코드랑 바꿔 주지. 조합장이 탐내던 물건이야."])
 	sign_post(at(";"), ["황금 시장", "\"바꾸고, 또 바꾸고, 결국 금이 된다\"", "북쪽 건물: 상인 조합 (초대장 필요)", "동쪽 길: 시장 창고"])
 	chest(at("!"), "market_chest", {"points": 100})
+	person("merchant", Vector2i(19, 10), func():
+		await say("merchant", ["황금 시장 한정 스킨 부티크야! 시장에서만 파는 옷이랑 노트 보고 가."])
+		await open_skin_shop("market")
+	, Vector2i.DOWN)
 
 
 ## 교환 상인: need가 있으면 give로 바꿔 준다 (need가 ""면 그냥 준다)

@@ -63,39 +63,45 @@ static func color_of(id: String) -> Color:
 	return get_person(id)["body"]
 
 
-## 임시 그래픽: 2등신 캐릭터. scale 1이면 필드 한 칸 크기.
+## 도트 폴백 그래픽: 2등신 픽셀 캐릭터 (스프라이트가 없는 임시 NPC용).
 static func draw_person(ci: CanvasItem, look: Dictionary, facing: Vector2i, scale := 1.0, bob := 0.0, origin := Vector2.ZERO) -> void:
 	var s := scale
-	var o := origin + Vector2(0, -bob)
+	var o := origin + Vector2(0, -roundf(bob))
 	var body: Color = look.get("body", Color.GRAY)
 	var hair: Color = look.get("hair", Color.BLACK)
+	var outline := Color(0.09, 0.06, 0.12)
 	ci.draw_set_transform(o, 0.0, Vector2(s, s))
-	ci.draw_circle(Vector2(0, 18), 13, Color(0, 0, 0, 0.25))
+	ci.draw_rect(Rect2(-12, 16, 24, 6), Color(0, 0, 0, 0.28))
 	if look.get("wings", false):
 		for side in [-1, 1]:
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(side * 8, -4), Vector2(side * 30, -18), Vector2(side * 26, -2), Vector2(side * 30, 8), Vector2(side * 10, 6)]), Color(0.25, 0.05, 0.12))
+			ci.draw_rect(Rect2(side * 12 - (6 if side < 0 else 0), -10, 14, 14), Color(0.22, 0.06, 0.14))
+	# 몸통 + 외곽선 (도트 블록)
+	ci.draw_rect(Rect2(-14, -8, 28, 26), outline)
 	ci.draw_rect(Rect2(-12, -6, 24, 22), body)
 	ci.draw_rect(Rect2(-12, 12, 24, 4), body.darkened(0.3))
+	# 머리 + 외곽선
+	var head_col := body.lightened(0.2) if look.get("lion", false) else Color(1, 0.86, 0.74)
 	if look.get("lion", false):
-		ci.draw_circle(Vector2(0, -16), 17, hair)
-	ci.draw_circle(Vector2(0, -16), 13, Color(1, 0.86, 0.74) if not look.get("lion", false) else body.lightened(0.2))
+		ci.draw_rect(Rect2(-18, -32, 36, 28), outline)
+		ci.draw_rect(Rect2(-16, -30, 32, 24), hair)
+	ci.draw_rect(Rect2(-14, -30, 28, 24), outline)
+	ci.draw_rect(Rect2(-12, -28, 24, 20), head_col)
 	if not look.get("lion", false):
-		# 머리카락: 바라보는 방향에 따라 앞머리 위치를 바꾼다
-		ci.draw_rect(Rect2(-13, -30, 26, 9), hair)
+		ci.draw_rect(Rect2(-13, -30, 26, 8), hair)
 		if facing == Vector2i.UP:
-			ci.draw_rect(Rect2(-13, -24, 26, 14), hair)
+			ci.draw_rect(Rect2(-13, -24, 26, 16), hair)
 		else:
-			ci.draw_rect(Rect2(-14, -24, 5, 12), hair)
-			ci.draw_rect(Rect2(9, -24, 5, 12), hair)
+			ci.draw_rect(Rect2(-14, -24, 4, 12), hair)
+			ci.draw_rect(Rect2(10, -24, 4, 12), hair)
 	if look.has("hat"):
-		ci.draw_rect(Rect2(-15, -33, 30, 6), look["hat"])
-		ci.draw_rect(Rect2(-10, -40, 20, 8), look["hat"])
+		ci.draw_rect(Rect2(-16, -34, 32, 6), look["hat"])
+		ci.draw_rect(Rect2(-10, -40, 20, 6), look["hat"])
 	if facing != Vector2i.UP:
 		var eye := Vector2(facing.x * 4, 0)
 		var eye_color := Color(0.75, 0.05, 0.15) if look.get("wings", false) else Color(0.1, 0.08, 0.1)
 		if facing.x == 0:
-			ci.draw_rect(Rect2(Vector2(-6, -16) + eye, Vector2(3, 4)), eye_color)
-			ci.draw_rect(Rect2(Vector2(3, -16) + eye, Vector2(3, 4)), eye_color)
+			ci.draw_rect(Rect2(Vector2(-6, -18) + eye, Vector2(4, 4)), eye_color)
+			ci.draw_rect(Rect2(Vector2(2, -18) + eye, Vector2(4, 4)), eye_color)
 		else:
-			ci.draw_rect(Rect2(Vector2(-1.5 + facing.x * 5, -16), Vector2(3, 4)), eye_color)
+			ci.draw_rect(Rect2(Vector2(-2 + facing.x * 5, -18), Vector2(4, 4)), eye_color)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

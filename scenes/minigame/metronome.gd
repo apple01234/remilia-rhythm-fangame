@@ -1,5 +1,5 @@
 extends CanvasLayer
-## 메트로놈 챌린지: 소리 없이 화면의 BPM에 맞춰 17번 누른다. 누른 간격으로 BPM을 계산해 오차를 본다.
+## 박자 감각 테스트: 소리 없이 화면의 BPM에 맞춰 17번 누른다. 누른 간격으로 BPM을 계산해 오차를 본다.
 ## closed(result): {"bpm": 목표, "measured": 잰 값, "error": 오차 비율}. 취소하면 빈 딕셔너리
 
 signal closed(result: Dictionary)
@@ -18,7 +18,7 @@ var _tap_keys := GameState.active_4k_keys()
 func _ready() -> void:
 	Game.pause_music_for(self)
 	target = BPMS.pick_random()
-	var v := Ui.make_panel(self, Rect2(240, 120, 800, 460), "메트로놈 챌린지")
+	var v := Ui.make_panel(self, Rect2(240, 120, 800, 460), "박자 감각 테스트")
 	_text = Ui.label("", 26)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -30,9 +30,14 @@ func setup() -> void:
 
 
 func talk_dealer() -> void:
-	await say("dealer", ["어서 오세요, 룰렛 상점입니다!", "한 번에 100 P. 아직 없는 옵션이 하나 나와요."])
-	await open_screen("res://scenes/shop/roulette.tscn")
-	await say("dealer", ["옵션은 메뉴(X) > 옵션 장착에서 두 개까지 낄 수 있어요. 또 오세요!"])
+	await say("dealer", ["어서 와! 룰렛 돌리러 왔어, 아니면 마을 한정 스킨 보러 왔어?"])
+	var pick := await ask("dealer", "어느 쪽을 볼래?", ["옵션 룰렛 돌리기 (100 P)", "사돌 마을 스킨 샵 보기", "다음에 올게"])
+	if pick == 0:
+		await open_screen("res://scenes/shop/roulette.tscn")
+		await say("dealer", ["뽑은 옵션은 X 메뉴 > 옵션 장착에서 두 개까지 낄 수 있어!"])
+	elif pick == 1:
+		await open_skin_shop("town")
+		await say("dealer", ["스킨은 X 메뉴 > 스킨 장착에서 언제든 갈아입을 수 있어. 또 놀러 와!"])
 
 
 func bgm() -> String:

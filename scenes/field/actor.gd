@@ -18,6 +18,7 @@ var on_step: Callable
 var on_bump: Callable
 
 var _time := 0.0
+var _redraw_acc := 0.0
 var _portal_ring: Node2D = null
 
 
@@ -31,6 +32,8 @@ func _ready() -> void:
 			Color(0.95, 0.18, 0.36, 0.18), Color(1.0, 0.78, 0.38, 0.85), 2.5)
 		if _portal_ring:
 			_portal_ring.z_index = -1
+	if not (kind in ["car", "pad", "portal", "sparkle", "crystal"]):
+		set_process(false)
 
 
 ## 지금 이 칸을 막고 있는지 (상태에 따라 바뀌는 문, 블록 포함)
@@ -54,6 +57,10 @@ func _process(delta: float) -> void:
 			_move_car(delta)
 			queue_redraw()
 		"pad", "portal", "sparkle", "crystal":
+			_redraw_acc += delta
+			if _redraw_acc < 0.033:
+				return
+			_redraw_acc = 0.0
 			if _portal_ring != null:
 				var pulse := 0.92 + 0.12 * sin(_time * 3.2)
 				_portal_ring.scale = Vector2(pulse, pulse)

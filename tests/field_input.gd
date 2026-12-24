@@ -191,6 +191,27 @@ func _ready() -> void:
 	await frames(30)
 	check(me() == Vector2i(3, 3) and not player().moving, "걷다가 순간이동하면 그 자리에 선다 %s" % me())
 
+	# 상하좌우 이동 시 발 먼지 방향(rotation / flip_h) 확인
+	await room()
+	for pair in [
+		[Vector2i.UP, PI * 0.5, false, "위"],
+		[Vector2i.DOWN, -PI * 0.5, false, "아래"],
+		[Vector2i.LEFT, 0.0, false, "왼쪽"],
+		[Vector2i.RIGHT, 0.0, true, "오른쪽"],
+	]:
+		var before_cnt := Game.field.get_child_count()
+		player().reset_to(START, pair[0])
+		player().step(pair[0])
+		await frames(2)
+		var found_dust: Sprite2D = null
+		for ch in Game.field.get_children():
+			if ch is Sprite2D and ch.get_index() >= before_cnt:
+				found_dust = ch
+		check(found_dust != null and is_equal_approx(found_dust.rotation, float(pair[1])) and found_dust.flip_h == bool(pair[2]),
+			"먼지 방향(%s): rot=%.2f flip_h=%s" % [pair[3], found_dust.rotation if found_dust else -9.0, str(found_dust.flip_h) if found_dust else "null"])
+		while player().moving:
+			await get_tree().process_frame
+
 	print("DONE fails=%d" % fails)
 	Game.stop_bgm()
 	OS.delay_msec(150)

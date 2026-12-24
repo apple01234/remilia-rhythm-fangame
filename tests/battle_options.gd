@@ -126,6 +126,19 @@ func _ready() -> void:
 	check(b.playfield.get("dsp_buffer_size") == 128, "버퍼 크기 설정")
 	check(b.playfield.get("visual_offset_ms") == 30.0, "시각 오프셋 설정")
 	b.queue_free()
+
+	# 오디오 버퍼 32, 직접 설정 4키, 노트 스킨 전달 확인
+	GameState.dsp_buffer_size = 32
+	GameState.set_custom_4k_keys(PackedInt32Array([KEY_Q, KEY_W, KEY_O, KEY_P]))
+	GameState.add_skin("note_scarlet")
+	GameState.equip_skin("note_scarlet", true)
+	b = make("b02", [])
+	check(b.playfield.get("dsp_buffer_size") == 32, "오디오 버퍼 크기 32 지원")
+	check(b.playfield.get("custom_keys") == PackedInt32Array([KEY_Q, KEY_W, KEY_O, KEY_P]), "커스텀 4키 배치 전달")
+	check(b.playfield.get("note_skin") == 1, "노트 스킨 전달 (note_scarlet=1)")
+	b.queue_free()
+	GameState.equip_skin("note_classic", true)
+
 	GameState.audio_output_mode = saved[0]
 	GameState.dsp_buffer_size = saved[1]
 	GameState.visual_offset_ms = saved[2]

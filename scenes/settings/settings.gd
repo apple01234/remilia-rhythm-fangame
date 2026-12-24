@@ -1,28 +1,27 @@
 extends CanvasLayer
-## 리듬게임 통합 설정 (DJMAX Respect V / EZ2ON Reboot:R 필수 옵션 반영)
-## 오디오 드라이버(ASIO/WASAPI), DSP 버퍼, 오디오·시각 싱크, 노트 속도, BGA Dim, 레인 커버(SUDDEN+),
-## 판정선 높이, FAST/SLOW, 판정 오차 바, 4K 키 프리셋, 타건음·마스터 볼륨.
+## 리듬게임 설정: 오디오 출력, 오디오 버퍼(32~512), 싱크 보정, 1칸 단위 배속,
+## 원하는 키 직접 지정 4K 키배치, BGA 어둡기, 레인 커버, 판정선 높이, 화면 효과.
 
 signal closed
 
 const CALIBRATION := preload("res://scenes/calibration/calibration.tscn")
 
 const DESCRIPTIONS := [
-	"FMOD 오디오 출력 드라이버. ASIO 장치가 없으면 자동으로 WASAPI/기본 출력으로 전환됩니다.",
-	"FMOD DSP 버퍼 길이(샘플). 낮을수록 입력 지연이 줄어듭니다. (64~128 권장, 끊기면 256)",
-	"실제 소리에 맞춰 오디오 싱크 보정(ms)을 측정합니다. [Z]로 측정 화면을 엽니다.",
-	"노트 표시 위치만 미세 조정합니다. (+면 노트가 늦게 보이고, -면 빠르게 보입니다)",
-	"노트 낙하 속도. 전투 중에도 [1]/[2] 또는 [F3]/[F4] 키로 실시간 조절할 수 있습니다.",
-	"4K 기본 키 배치를 선택합니다. (D F J K / A S ; ' / Z X . /)",
-	"전투 배경(BGA)을 어둡게 눌러 노트 시인성을 높입니다. (0% ~ 95%)",
-	"레인 상단을 가리는 SUDDEN+ 커버입니다. 시선 고정에 유용합니다. (0% ~ 50%)",
-	"판정선의 세로 위치를 조절합니다. (-60px ~ +40px)",
-	"PERFECT 외 판정 시 FAST(빠름) / SLOW(느림) 방향을 함께 표시합니다.",
-	"판정선 아래에 실시간 타이밍 오차 바(Hit Error Bar)를 표시합니다.",
-	"마스터 오디오 볼륨을 조절합니다.",
-	"노트 타격 효과음(키음) 볼륨을 조절합니다.",
-	"표준은 밝은 곳에 빛이 번지고, 아케이드 CRT는 옛 오락실 모니터처럼 보입니다. 화면이 끊기면 끄세요.",
-	"치지직 등 시청자 참여 응원 투표 설정을 엽니다.",
+	"소리 출력 방식이에요. ASIO 장치가 없으면 자동으로 WASAPI나 기본 출력으로 넘어갑니다.",
+	"오디오 버퍼 크기예요. 낮출수록 입력 지연이 줄어듭니다. (32~128 추천, 소리가 끊기면 256)",
+	"메트로놈 박자에 맞춰 눌러 오디오 싱크(ms)를 맞춥니다. [Z]로 측정 화면을 열어요.",
+	"노트가 보이는 위치만 미세하게 맞춥니다. (+면 노트가 늦게 보이고, -면 빨리 보여요)",
+	"노트 내려오는 속도예요. ←→나 플레이 중 [1]/[2] 키로 한 번에 0.1(1칸)씩 조절합니다.",
+	"4K 키 배치예요. ←→로 프리셋을 고르거나, [Z]를 눌러 원하는 키 4개를 직접 지정하세요!",
+	"플레이 배경(BGA)을 어둡게 눌러 노트가 더 잘 보이게 합니다. (0% ~ 95%)",
+	"레인 위쪽을 가리는 SUDDEN+ 커버예요. 시선 고정할 때 유용합니다. (0% ~ 50%)",
+	"판정선 세로 위치를 위아래로 맞춥니다. (-60px ~ +40px)",
+	"100%가 아닐 때 빠른지(FAST) 느린지(SLOW) 함께 보여 줍니다.",
+	"판정선 아래에 실시간 타이밍 오차 바를 띄웁니다.",
+	"전체 음량을 조절합니다.",
+	"노트 칠 때 나는 타격음 볼륨을 조절합니다.",
+	"표준은 조명·빛 번짐이 켜지고, 아케이드 CRT는 옛 오락실 화면처럼 보입니다. 버벅이면 끄세요.",
+	"치지직 등 시청자 응원 투표 설정을 엽니다.",
 	"설정을 저장하고 이전 화면으로 돌아갑니다.",
 ]
 
@@ -30,6 +29,8 @@ var _list: ItemList
 var _desc: Label
 var _busy := false
 var _ready_done := false
+var _rebinding := false
+var _rebind_keys: PackedInt32Array = PackedInt32Array()
 
 
 func _ready() -> void:
@@ -38,7 +39,7 @@ func _ready() -> void:
 	dim.color = Color(0.04, 0.03, 0.07, 0.76)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var v := Ui.make_panel(self, Rect2(200, 56, 880, 608), "리듬게임 설정")
+	var v := Ui.make_panel(self, Rect2(200, 56, 880, 608), "게임 설정")
 	_list = Ui.item_list([])
 	v.add_child(_list)
 	_desc = Ui.label("", 17, ArcadeTheme.GOLD)
@@ -49,7 +50,7 @@ func _ready() -> void:
 	footer.add_child(Ui.hint_bar([
 		[["move_up", "move_down"], "항목", "↑↓"],
 		[["move_left", "move_right"], "변경", "←→"],
-		["interact", "실행", "Z"],
+		["interact", "실행/키지정", "Z"],
 		["cancel", "닫기", "X"],
 	], 15, ArcadeTheme.INK_MUTED))
 	var plug_lbl := Ui.label(PluginBridge.active_plugin_summary(), 13, ArcadeTheme.INK_MUTED)
@@ -66,31 +67,45 @@ func _ready() -> void:
 	)
 	_refresh()
 	_list.grab_focus()
+	_list.get_v_scroll_bar().set_deferred("value", 0.0)
 	_ready_done = true
 
 
 func _update_desc(idx: int) -> void:
+	if _rebinding:
+		var chosen := PackedStringArray()
+		for c in _rebind_keys:
+			chosen.append("[%s]" % GameState.key_short_name(c))
+		var cur_txt := " ".join(chosen) if not chosen.is_empty() else "없음"
+		_desc.text = "%d번 레인 키를 누르세요!  (지정됨: %s  /  [ESC] 취소)" % [_rebind_keys.size() + 1, cur_txt]
+		return
 	if idx >= 0 and idx < DESCRIPTIONS.size():
 		_desc.text = DESCRIPTIONS[idx]
+
+
+func _key_preset_label() -> String:
+	if GameState.key_preset == GameState.KEY_PRESET_CUSTOM:
+		return "직접 (%s)" % GameState.active_4k_display()
+	return GameState.KEY_PRESET_NAMES[GameState.key_preset]
 
 
 func _refresh() -> void:
 	var sel := _list.get_selected_items()
 	var idx := sel[0] if not sel.is_empty() else 0
 	_list.clear()
-	_list.add_item("오디오 출력 드라이버   ◀ %s ▶" % GameState.AUDIO_MODES[GameState.audio_output_mode])
-	_list.add_item("DSP 버퍼 크기   ◀ %d samples ▶" % GameState.dsp_buffer_size)
+	_list.add_item("오디오 출력 방식   ◀ %s ▶" % GameState.AUDIO_MODES[GameState.audio_output_mode])
+	_list.add_item("오디오 버퍼 크기   ◀ %d samples ▶" % GameState.dsp_buffer_size)
 	_list.add_item("오디오 싱크 보정   (현재 %+d ms)  [Z 측정]" % roundi(GameState.audio_offset_ms))
 	_list.add_item("시각 판정 오프셋   ◀ %+d ms ▶" % roundi(GameState.visual_offset_ms))
-	_list.add_item("노트 속도 (SPEED)   ◀ %.1f ▶" % (GameState.scroll_speed / 0.9 * 5.0))
-	_list.add_item("4K 키 배치 프리셋   ◀ %s ▶" % GameState.KEY_PRESET_NAMES[GameState.key_preset])
+	_list.add_item("노트 배속 (SPEED)   ◀ %.1f ▶" % GameState.display_speed())
+	_list.add_item("4K 키 배치   ◀ %s ▶  [Z 직접 지정]" % _key_preset_label())
 	_list.add_item("배경 어둡기 (BGA DIM)   ◀ %d%% ▶" % roundi(GameState.bga_dim * 100.0))
 	_list.add_item("레인 커버 (SUDDEN+)   ◀ %d%% ▶" % roundi(GameState.lane_cover * 100.0))
 	_list.add_item("판정선 높이   ◀ %+d px ▶" % roundi(GameState.judge_line_offset))
 	_list.add_item("FAST / SLOW 표시   ◀ %s ▶" % ("ON" if GameState.show_fast_slow else "OFF"))
 	_list.add_item("판정 오차 바 (Hit Error)   ◀ %s ▶" % ("ON" if GameState.show_hit_error else "OFF"))
-	_list.add_item("마스터 볼륨   ◀ %d%% ▶" % roundi(GameState.volume * 100.0))
-	_list.add_item("타건음(키음) 볼륨   ◀ %d%% ▶" % roundi(GameState.keysound_volume * 100.0))
+	_list.add_item("전체 음량   ◀ %d%% ▶" % roundi(GameState.volume * 100.0))
+	_list.add_item("타격음 볼륨   ◀ %d%% ▶" % roundi(GameState.keysound_volume * 100.0))
 	_list.add_item("화면 효과   ◀ %s ▶" % GameState.POST_FX_MODES[GameState.post_fx_mode])
 	_list.add_item("시청자 참여 설정   [Z 열기]")
 	_list.add_item("닫기")
@@ -100,13 +115,50 @@ func _refresh() -> void:
 	_update_desc(idx)
 
 
+func _handle_rebind_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.is_echo():
+		return
+	get_viewport().set_input_as_handled()
+	var code: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+	if code == KEY_ESCAPE:
+		_rebinding = false
+		_rebind_keys.clear()
+		Game.play_sfx("cancel", -3.0)
+		_refresh()
+		return
+	if code == KEY_NONE or code == KEY_UNKNOWN:
+		return
+	if code in _rebind_keys:
+		Game.play_sfx("cancel", -4.0)
+		_desc.text = "[%s] 키는 이미 지정됐어요! 다른 키를 눌러 주세요. ([ESC] 취소)" % GameState.key_short_name(code)
+		return
+	_rebind_keys.append(code)
+	Game.play_sfx("cursor", -3.0)
+	if _rebind_keys.size() >= 4:
+		_rebinding = false
+		GameState.set_custom_4k_keys(_rebind_keys)
+		GameState.save_settings()
+		_rebind_keys.clear()
+		Game.play_sfx("confirm", -2.0)
+		_refresh()
+		_desc.text = "4K 키 배치가 [%s]로 저장됐어요!" % GameState.active_4k_display()
+	else:
+		_update_desc(5)
+
+
 func _input(event: InputEvent) -> void:
-	if _busy or event.is_echo() and not (event.is_action("move_left") or event.is_action("move_right")):
+	if _busy:
+		return
+	if _rebinding:
+		_handle_rebind_input(event)
 		return
 	var sel := _list.get_selected_items()
 	if sel.is_empty():
 		return
 	var i: int = sel[0]
+	# 배속(4번)은 키를 꾹 눌러도 한 번에 1칸씩만 깔끔하게 움직이도록 echo 차단
+	if event.is_echo() and (i == 4 or not (event.is_action("move_left") or event.is_action("move_right"))):
+		return
 	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
 		var dir := 1 if event.is_action_pressed("move_right") else -1
 		var changed := true
@@ -115,14 +167,14 @@ func _input(event: InputEvent) -> void:
 				GameState.audio_output_mode = posmod(GameState.audio_output_mode + dir, GameState.AUDIO_MODES.size())
 			1:
 				var bi := GameState.DSP_BUFFERS.find(GameState.dsp_buffer_size)
-				bi = clampi((bi if bi >= 0 else 2) + dir, 0, GameState.DSP_BUFFERS.size() - 1)
+				bi = clampi((bi if bi >= 0 else 3) + dir, 0, GameState.DSP_BUFFERS.size() - 1)
 				GameState.dsp_buffer_size = GameState.DSP_BUFFERS[bi]
 			2:
 				GameState.audio_offset_ms = clampf(GameState.audio_offset_ms + dir * 5.0, -250.0, 250.0)
 			3:
 				GameState.visual_offset_ms = clampf(GameState.visual_offset_ms + dir * 5.0, -100.0, 100.0)
 			4:
-				GameState.scroll_speed = clampf(GameState.scroll_speed + dir * 0.09, 0.36, 2.7)
+				GameState.step_scroll_speed(dir)
 			5:
 				GameState.key_preset = posmod(GameState.key_preset + dir, GameState.KEY_PRESET_NAMES.size())
 			6:
@@ -150,6 +202,12 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
+		if i == 5:
+			Game.play_sfx("confirm", -3.0)
+			_rebinding = true
+			_rebind_keys = PackedInt32Array()
+			_update_desc(5)
+			return
 		if i == 2 or i == 14:
 			Game.play_sfx("confirm", -3.0)
 			_busy = true

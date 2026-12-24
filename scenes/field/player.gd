@@ -5,6 +5,7 @@ extends Node2D
 signal _move_ended(id: int)
 
 const MOVE_TIME := 0.16
+const DASH_TIME := 0.10
 const SLIDE_TIME := 0.09
 ## 걷는 중에 짧게 누른 키를 도착할 때까지 기억하는 시간(초). 한 칸을 걷는 시간보다 조금 길다
 const INPUT_BUFFER := 0.18
@@ -43,6 +44,8 @@ var _prompt_icon: TextureRect = null
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	use_parent_material = true
+	if not GameState.skin_changed.is_connected(queue_redraw):
+		GameState.skin_changed.connect(queue_redraw)
 	_setup_interact_prompt()
 
 
@@ -191,6 +194,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.open_menu()
 
 
+func _is_dashing() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT)
+
+
 func step(dir: Vector2i) -> void:
 	facing = dir
 	var to := Field.pos_to_cell(position) + dir
@@ -204,7 +211,7 @@ func step(dir: Vector2i) -> void:
 		return
 	if field.is_blocked(to):
 		return
-	if await _move_to(to, MOVE_TIME, "walk"):
+	if await _move_to(to, DASH_TIME if _is_dashing() else MOVE_TIME, "walk"):
 		await _arrive(to, dir)
 
 
@@ -212,7 +219,12 @@ func step(dir: Vector2i) -> void:
 func _move_to(to: Vector2i, time: float, mode := "walk") -> bool:
 	_step_parity = 1 - _step_parity
 	if mode == "walk":
-		field.spawn_vfx("step_dust", position + Vector2(0, 14), 0.45, 0.85, 0.24)
+		var dust_offset := Vector2(0, 18) if facing == Vector2i.UP else (
+			Vector2(0, 6) if facing == Vector2i.DOWN else Vector2(-facing.x * 8.0, 14.0))
+		if time < MOVE_TIME:
+			field.spawn_vfx("step_dust", position + dust_offset, 0.55, 1.0, 0.20, facing)
+		else:
+			field.spawn_vfx("step_dust", position + dust_offset, 0.45, 0.85, 0.24, facing)
 		if field.has_method("ripple_nearby_water"):
 			field.ripple_nearby_water(Field.cell_to_pos(to))
 	elif mode == "slide":
@@ -293,7 +305,7 @@ func _can_push(boulder: Actor, dir: Vector2i) -> bool:
 
 func _push(boulder: Actor, dir: Vector2i) -> void:
 	var to := boulder.cell + dir
-	field.spawn_vfx("step_dust", boulder.position + Vector2(0, 12), 0.6, 1.15, 0.30)
+	field.spawn_vfx("step_dust", boulder.position + Vector2(0, 12), 0.6, 1.15, 0.30, dir)
 	Game.play_sfx("push", -5.0)
 	var tween := create_tween()
 	tween.tween_property(boulder, "position", Field.cell_to_pos(to), MOVE_TIME)
@@ -335,7 +347,7 @@ func _frame_info() -> Array:
 func _draw() -> void:
 	var info := _frame_info()
 	var bob := 2.0 if _is_striding() else 0.0
-	var tex := ArcadeTheme.sprite("player_anim", String(info[0]))
+	var tex := Skins.get_player_frame(String(info[0]), GameState.equipped_char_skin)
 	if tex != null:
 		draw_circle(Vector2(0, 18), 12, Color(0, 0, 0, 0.28))
 		var rect := Rect2(-24, -28 - bob, 48, 48)

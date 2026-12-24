@@ -3,6 +3,7 @@
 #include "fmod_keysounds.h"
 #include "rhythm_chart.h"
 
+#include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node2d.hpp>
@@ -65,6 +66,8 @@ public:
 	double get_visual_offset_ms() const { return visual_offset_ms; }
 	void set_custom_keys(const PackedInt32Array &p_v) { custom_keys = p_v; }
 	PackedInt32Array get_custom_keys() const { return custom_keys; }
+	void set_note_skin(int p_v);
+	int get_note_skin() const { return note_skin; }
 
 	void _process(double p_delta) override;
 	void _draw() override;
@@ -101,9 +104,11 @@ private:
 	int dsp_buffer_size = 256;
 	double visual_offset_ms = 0.0;
 	PackedInt32Array custom_keys;
+	int note_skin = 0;
 	double last_hit_error_ms = NAN; // 마지막 판정에 타이밍 오차가 없으면 NAN
 
 	Ref<RhythmChart> chart;
+	Ref<Font> cached_font;
 	FmodKeysounds audio;
 	int key_count = 0;
 	bool has_scratch = false;
@@ -120,12 +125,14 @@ private:
 	std::vector<bool> held;
 	std::vector<double> glow; // 레인 빛줄기 밝기. 누르면 1, 떼면 서서히 0
 	std::vector<Key> keys;
+	std::vector<Color> cached_lane_colors;
 
 	size_t skip_done(int p_lane);
 	void press(int p_lane, double p_time);
 	void release(int p_lane, double p_time);
 	void judge(const char *p_name, float p_accuracy, int p_lane);
 	Color lane_color(int p_lane) const;
+	void rebuild_lane_colors();
 	double lane_width() const;
 };
 

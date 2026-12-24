@@ -52,6 +52,8 @@ func setup() -> void:
 	terminal(at("4"), Color(0.3, 0.9, 1.0), free_play_terminal)
 	terminal(at("5"), Color(0.4, 1.0, 0.5), calibration_terminal)
 	terminal(at("8"), Color(0.75, 0.45, 1.0), varchive_terminal)
+	terminal(Vector2i(26, 12), Color(1.0, 0.72, 0.25), dodge_terminal)
+	spawn("sign", Vector2i(6, 15), {"on_interact": town_fishing})
 	person("metronome", at("6"), talk_metronome, Vector2i.DOWN)
 	person("watcher", at("7"), talk_watcher, Vector2i.DOWN)
 	person("luna", Vector2i(13, 12), talk_luna, Vector2i.DOWN, not flag("luna_met"))
@@ -104,6 +106,15 @@ func varchive_terminal() -> void:
 	await open_screen("res://scenes/varchive/varchive.tscn")
 
 
+func dodge_terminal() -> void:
+	await narrate(["별똥별 코인 대시 오락기! 방향키로 움직이고 Shift/Z로 대시하며 별똥별을 피해 코인을 모아 보자."])
+	await open_screen("res://scenes/minigame/dodge_dash.tscn")
+
+
+func town_fishing() -> void:
+	await open_screen("res://scenes/minigame/fishing.tscn")
+
+
 func talk_trainee() -> void:
 	await say("trainee", ["어, 신입이세요? 저도 출근길에 손 좀 풀고 있었어요.", "저한테 이기면 광산으로 가는 길을 열어 드릴게요."])
 	if await ask("trainee", "가볍게 한 판 붙어 볼래요?", ["좋아, 하자!", "조금 이따가"]) != 0:
@@ -111,9 +122,9 @@ func talk_trainee() -> void:
 	if not flag("tutorial_heard"):
 		set_flag("tutorial_heard")
 		await say("lion", [
-			"리듬 전투는 %s 키로 해! 노트가 아래 판정선에 닿을 때 눌러." % GameState.key_text(GameState.active_4k_key_names()),
-			"정확하게 칠수록 상대 HP를 더 많이 깎아. 놓치면 네 HP가 줄어들고.",
-			"곡이 끝나기 전에 상대 HP를 0으로 만들면 이겨!",
+			"노트 치는 키는 %s야! 내려오는 노트가 판정선에 닿을 때 눌러." % GameState.key_text(GameState.active_4k_key_names()),
+			"정확하게 칠수록 상대 체력이 쭉쭉 깎이고, 놓치면 네 체력이 닳아.",
+			"곡 끝나기 전에 상대 체력을 0으로 만들면 승리야!",
 		])
 	if not await battle("b02"):
 		return
@@ -143,7 +154,7 @@ func talk_villager() -> void:
 
 
 func talk_metronome() -> void:
-	await say("metronome", ["메트로놈 챌린지! 소리 없이 화면의 BPM대로 17번 눌러 보게.", "오차 2% 안이면 대성공, 5% 안이면 성공일세."])
+	await say("metronome", ["박자 감각 테스트 한 판 어때? 소리 없이 화면 BPM대로 17번만 눌러 봐.", "오차 2% 안이면 대성공, 5% 안이면 성공이야."])
 	if await ask("metronome", "도전하겠나?", ["도전!", "다음에"]) != 0:
 		return
 	var r: Dictionary = await open_screen("res://scenes/minigame/metronome.tscn")
@@ -220,7 +231,7 @@ func talk_luna() -> void:
 		give_points(80)
 	else:
 		await say("luna", ["꼬리 털 다듬으면서 구경하고 있었어. 오늘 컨디션 어때?"])
-	var pick := await ask("luna", "나랑 뭐 해 볼래?", ["리듬 스파링 한 판!", "백스테이지 이야기 듣기", "다음에 할게"])
+	var pick := await ask("luna", "나랑 뭐 하고 놀래?", ["가볍게 한 판 붙기", "동네 소식 듣기", "다음에 할게"])
 	if pick == 1:
 		await play_dialogue("res://data/dialogues/luna_backstage.dialogue", "start")
 		return

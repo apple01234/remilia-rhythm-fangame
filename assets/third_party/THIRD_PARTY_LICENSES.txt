@@ -1,0 +1,26 @@
+Show to the Remilia — Third-Party Free Assets & Licenses
+========================================================
+
+1. Ninja Adventure Asset Pack
+   - Author: Pixel-boy & AAA
+   - Source (itch.io): https://pixel-boy.itch.io/ninja-adventure-asset-pack
+   - Source (GitHub): https://github.com/pixel-boy/NinjaAdventure
+   - License: CC0 1.0 Universal (Public Domain Dedication)
+     https://creativecommons.org/publicdomain/zero/1.0/
+   - Files included (assets/third_party/ninja_adventure/):
+     * heart.png (from content/ui/heart.png)
+     * heart_2.png (from content/ui/heart_2.png)
+     * heart_3.png (from content/ui/heart_3.png)
+     * particle_leaf_pink.png (from content/particle/particle_leaf_pink.png)
+
+2. pixel-asset-gen
+   - Author: MozeeB
+   - Source (GitHub): https://github.com/MozeeB/pixel-asset-gen
+   - License: MIT License (https://opensource.org/licenses/MIT)
+   - Generated with: python generate_assets.py --look vivid --godot
+   - Files included (assets/third_party/pixel_asset_gen/):
+     * coin.png (from assets/items/misc/coin.png)
+     * chest.png (from assets/items/misc/chest.png)
+     * energy_orb.png (from assets/effects/energy_orb.png)
+     * magic_sparkle.png (from assets/effects/magic_sparkle.png)
+     * hit_sparks.png (from assets/effects/hit_sparks.png)

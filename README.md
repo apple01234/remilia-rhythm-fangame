@@ -26,6 +26,7 @@
 |---|---|
 | [docs/CHZZK.md](docs/CHZZK.md) | 치지직 연결, 채팅 투표, 후원 알림, 리허설 |
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 스토리, 지역과 맵, 전투 12판, 옵션, 진행 흐름 |
+| [docs/PIXAI_PROMPTS.md](docs/PIXAI_PROMPTS.md) | 고화질 일러스트용 PixAI 프롬프트 및 무료 오픈소스 도트 도구 가이드 |
 | [docs/SUNO_PROMPTS.md](docs/SUNO_PROMPTS.md) | 초기 작곡 기획안 |
 | [docs/V_ARCHIVE_API.md](docs/V_ARCHIVE_API.md) | V-ARCHIVE Open API 정리와 게임 연동 설계 |
 
@@ -58,11 +59,11 @@ scons target=template_release        # 배포용
 
 | 키 | 필드 | 전투 |
 |---|---|---|
-| 방향키 | 한 칸씩 이동 (여러 개 누르면 나중에 누른 쪽) | - |
+| 방향키 | 한 칸씩 이동 (여러 개 누르면 나중에 누른 쪽, `Shift` 누른 채 대시) | - |
 | Z / 스페이스 / 엔터 | 조사, 대화 넘기기 | 결과 화면 넘기기 |
 | X / Esc | 메뉴 열기, 취소 | Esc: 일시정지, 계속하기 |
 | F5 | - | 처음부터 다시 |
-| 1 / 2 | - | 배속 낮추기 / 올리기 |
+| 1 / 2 | - | 배속 낮추기 / 올리기 (0.1 단위 1칸씩) |
 
 - 필드에서 나중에 누른 방향이 벽이면 함께 누르고 있는 방향으로 계속 갑니다. 걷는 중에 짧게 누른 방향키와 Z는 0.18초 동안 기억했다가 도착하자마자 실행합니다.
 - 일시정지하면 곡, 노트, 판정이 함께 멈추고, 계속하면 3초를 센 뒤 멈춘 자리에서 이어집니다. 다른 창으로 넘어가도 자동으로 멈춥니다. 롱노트 도중에 멈췄다면 세는 동안 그 키를 다시 누르고 있어야 합니다.
@@ -71,7 +72,7 @@ scons target=template_release        # 배포용
 
 | 레인 | 키 |
 |---|---|
-| 4 | D F J K (설정에서 A S ; ' 또는 Z X . / 로 바꿀 수 있음) |
+| 4 | D F J K (설정에서 A S ; ' · Z X . / 또는 **직접 설정**으로 원하는 4개 키 지정 가능) |
 | 5 | D F Space J K |
 | 6 | S D F J K L |
 | 7 | S D F Space J K L |
@@ -85,7 +86,10 @@ scons target=template_release        # 배포용
 ## 게임 흐름
 
 - 프롤로그에서 REMILIA에게 지고(강제 패배) 사돌이네 집에서 깨어납니다. 래더 티어를 올리며 9개 지역을 지나 스칼렛 성에서 REMILIA와 다시 겨룹니다.
-- 리듬 전투는 스토리 12판입니다 (프롤로그 강제 패배 1판 + 이겨야 하는 11판). 다시 도전, 자유곡, 미니게임은 이 12판에 들어가지 않습니다.
+- 리듬 전투는 스토리 12판입니다 (프롤로그 강제 패배 1판 + 이겨야 하는 11판). 난이도 표기는 `SCARLET ∞`, `STEP 1~3`, `GROOVE 1~3`, 레밀리아 단(`Rlpha`, `Reta`, `Ramma`, `Relta`, `Repsilon`)입니다.
+- **마을별 스킨 상점**: 사돌 마을·황금 시장·백금 설원·스칼렛 성에서 캐릭터 도트 스킨 6종과 노트/레인 스킨 5종을 포인트(P)로 구매·장착할 수 있습니다.
+- **탑다운 즐길거리**: 필드 `Shift` 대시, 사돌 마을·은빛 호수의 **물가 낚시**(`Liquid2D` 수면, 6종 어종 도감), 사돌 마을 광장 오락기의 **별똥별 코인 대시**(무적 대시 회피·수집 아케이드), 메뉴의 **수집 도감** 탭이 추가되었습니다.
+- 판정 기준은 **DJMAX Respect V 노말** 판정(MAX 100% ±41.67ms, 20.83ms마다 10% 하락, BREAK > 208.33ms)입니다. 오디오 버퍼 크기는 `32 / 64 / 128 / 256 / 512`를 지원합니다.
 - 지역 사이는 `래더 게이트`(진홍빛 포털)로 오갑니다. 전투를 이길 때마다 다음 지역이 열립니다 (`data/world.gd`의 `REGIONS`).
 - 전투 사이에는 바위 밀기, 레버, 얼음 미끄러지기, 수정 스위치, 룰렛 발판, 퀴즈, 물물교환, 징검다리 노래, 콤보 계단, 책장 뒤집기 같은 퍼즐과 이벤트가 있습니다. 지역마다 필수 퍼즐 맵이 하나씩 있습니다.
 - 곁가지: 숨은 아기 사자 9마리 찾기(사돌이네 집에서 보상), 마을 우체부의 편지 4통 배달.
@@ -277,6 +281,7 @@ godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 �
 - 오디오: [FMOD Core API](https://www.fmod.com) 2.04.00 (C API)
 - 필드, 대화: GDScript
 - 폰트: [갈무리](https://github.com/quiple/galmuri) (SIL OFL 1.1, `assets/fonts/Galmuri-OFL.txt`)
+- 무료 외부 에셋: [Ninja Adventure Asset Pack](https://pixel-boy.itch.io/ninja-adventure-asset-pack) (Pixel-boy & AAA, CC0 1.0), [pixel-asset-gen](https://github.com/MozeeB/pixel-asset-gen) (MozeeB, MIT License) — 상세 목록: `assets/third_party/THIRD_PARTY_LICENSES.txt`
 - 음악: Over Me (SSOMbo), Showtime (Ruby Tuesday), 공유된 Gemini 생성 음악
 - 외부 데이터: [V-ARCHIVE Open API](https://v-archive.net/info/manual/api) (읽기 전용)
 - 빌드 대상: Windows (Web은 보류)

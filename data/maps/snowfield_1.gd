@@ -39,6 +39,10 @@ func setup() -> void:
 		person("snow", at("2"), talk_guard, Vector2i.DOWN)
 	chest(at("!"), "snow1_chest", {"points": 100})
 	sign_post(at(";"), ["백금 설원", "\"차가운 머리, 뜨거운 손\"", "얼음 위에서는 막힐 때까지 미끄러진다."])
+	person("merchant", Vector2i(11, 7), func():
+		await say("merchant", ["설원 방한복이랑 아이스 노트 스킨 있어! 추운 곳에서 칠 땐 역시 시원한 배색이지."])
+		await open_skin_shop("snow")
+	, Vector2i.DOWN)
 
 
 func talk_cocoa() -> void:

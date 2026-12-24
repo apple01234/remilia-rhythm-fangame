@@ -83,6 +83,8 @@ var _enemy_trail := 1.0 # HP 막대에서 방금 깎인 부분을 뒤따라 지�
 var _player_trail := 1.0
 var _blow := 0.0 # 마지막 일격 뒤 흐른 시간. 0이면 아직
 var _blow_on_enemy := false
+var _enemy_draw_key := Vector4(-999.0, -1.0, -1.0, -1.0)
+var _enemy_draw_blow := -1.0
 @onready var _enemy := Node2D.new()
 @onready var _fx := Node2D.new()
 
@@ -185,6 +187,8 @@ func _ready() -> void:
 	_key_count = chart.get_key_count()
 	if _key_count == 4 and "custom_keys" in playfield:
 		playfield.set("custom_keys", GameState.active_4k_keys())
+	if "note_skin" in playfield:
+		playfield.set("note_skin", GameState.equipped_note_skin_index())
 	_lane_width = minf(playfield.field_width, 100.0 * _key_count)
 	_lane_x = playfield.field_center_x - _lane_width / 2
 	combo_label.position = Vector2(_lane_x, 170)
@@ -308,15 +312,15 @@ func _play_hit_sound(id: String, volume_db: float) -> void:
 
 
 func _display_speed() -> float:
-	return GameState.scroll_speed / 0.9 * 5.0
+	return GameState.display_speed()
 
 
 func _adjust_live_speed(delta_step: int) -> void:
-	GameState.scroll_speed = clampf(GameState.scroll_speed + delta_step * 0.09, 0.36, 2.7)
+	var shown := GameState.step_scroll_speed(delta_step)
 	var mult := 1.5 if "fast" in options else 1.0
 	playfield.scroll_speed = GameState.scroll_speed * mult
 	GameState.save_settings()
-	_speed_toast.text = "SPEED  %.1f%s" % [_display_speed(), " (x1.5)" if mult > 1.0 else ""]
+	_speed_toast.text = "SPEED  %.1f%s" % [shown, " (x1.5)" if mult > 1.0 else ""]
 	_speed_toast.show()
 	_speed_toast_timer = 1.15
 	Game.play_sfx("cursor", -6.0)
@@ -456,7 +460,12 @@ func _process(delta: float) -> void:
 		var rcol := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 		PluginBridge.set_prop(_rush_liquid, "color", Color(rcol, 0.46 if rush_level >= 2 else 0.34))
 	queue_redraw()
-	_enemy.queue_redraw()
+	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
+	var draw_key := Vector4(bob, _enemy_recoil, _enemy_flash, _enemy_lunge)
+	if draw_key != _enemy_draw_key or _blow != _enemy_draw_blow:
+		_enemy_draw_key = draw_key
+		_enemy_draw_blow = _blow
+		_enemy.queue_redraw()
 	_fx.queue_redraw()
 
 

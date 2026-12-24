@@ -40,7 +40,7 @@ FmodKeysounds::~FmodKeysounds() {
 }
 
 bool FmodKeysounds::init_system() {
-	const unsigned int req_buf = std::clamp(dsp_buffer_length, 64u, 1024u);
+	const unsigned int req_buf = std::clamp(dsp_buffer_length, 32u, 1024u);
 	auto try_init = [&](FMOD_OUTPUTTYPE p_out) -> FMOD_RESULT {
 		if (system != nullptr) {
 			FMOD_System_Release(system);

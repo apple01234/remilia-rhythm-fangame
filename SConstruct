@@ -23,9 +23,15 @@ else:
     print("FMOD 라이브러리는 linux, windows 용만 있습니다.")
     Exit(1)
 
+import os
+
+shlib_prefix = "" if env.get("SHLIBPREFIX", "") == "lib" else "lib"
 library = env.SharedLibrary(
-    "bin/rhythm_core{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
+    "bin/{}rhythm_core{}{}".format(shlib_prefix, env["suffix"], env["SHLIBSUFFIX"]),
     source=sources,
 )
-runtime = env.Install("bin", fmod_runtime)
-Default(library, runtime)
+if not os.path.exists(os.path.join("bin", os.path.basename(fmod_runtime))):
+    runtime = env.Install("bin", fmod_runtime)
+    Default(library, runtime)
+else:
+    Default(library)

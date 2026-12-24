@@ -32,6 +32,7 @@ func setup() -> void:
 	place_gate()
 	person("ranger", at("1"), talk_ranger, Vector2i.DOWN, not has_item("fishing_rod") and not GameState.won("b06"))
 	chest(at("2"), "lake_shore_chest", {"points": 80})
+	spawn("sign", Vector2i(6, 4), {"on_interact": lake_fishing})
 	sign_post(at(";"), ["은빛 호수", "동쪽 섬들을 지나면 낚시꾼의 선착장이 있다."])
 
 
@@ -49,3 +50,7 @@ func talk_ranger() -> void:
 	give_item("fishing_rod")
 	await say("ranger", ["요령은 하나. 살짝 흔들릴 땐 기다리고, 찌가 쑥 들어가면 그때 당겨!", "섬 사이 다리 철문은 섬마다 있는 레버로 열 수 있어."])
 	unmark("ranger")
+
+
+func lake_fishing() -> void:
+	await open_screen("res://scenes/minigame/fishing.tscn")

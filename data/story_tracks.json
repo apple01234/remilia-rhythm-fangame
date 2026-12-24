@@ -1,14 +1,160 @@
 {
-  "b01": {"song": "Over Me", "artist": "SSOMbo", "bpm": 160, "offset": 43, "tier": "OVER ∞", "color": "#ff5263", "bg": "castle", "style": "overjoy", "nps": 48, "peak": 86},
-  "b02": {"song": "출근길 피아노", "artist": "Original", "bpm": 120, "offset": 87, "tier": "BEAT 1", "color": "#c985ff", "bg": "industrial", "style": "stairs", "nps": 13, "peak": 17},
-  "b03": {"song": "First Match", "artist": "Original", "bpm": 140, "offset": 89, "tier": "BEAT 2", "color": "#db85ea", "bg": "industrial", "style": "jumpstream", "nps": 15, "peak": 19},
-  "b04": {"song": "Black Box", "artist": "Original", "bpm": 150, "offset": 145, "tier": "BEAT 3", "color": "#ee75ff", "bg": "industrial", "style": "denim", "nps": 17, "peak": 21},
-  "b05": {"song": "Showtime", "artist": "Ruby Tuesday", "bpm": 138, "offset": 245, "tier": "BEAT 4", "color": "#ff6499", "bg": "arena", "style": "swing", "nps": 18, "peak": 22},
-  "b06": {"song": "Silver Lake", "artist": "Original", "bpm": 145, "offset": 124, "tier": "BEAT 5", "color": "#ff69ad", "bg": "frost", "style": "ln_tech", "nps": 20, "peak": 24},
-  "b07": {"song": "Golden Market", "artist": "Original", "bpm": 165, "offset": 110, "tier": "PEAK 1", "color": "#ff9a34", "bg": "arena", "style": "chordjack", "nps": 22, "peak": 26},
-  "b08": {"song": "Sunday Arena", "artist": "Original", "bpm": 160, "offset": 15, "adjust_ms": [[120000, 190000, 34]], "tier": "PEAK 2", "color": "#42e5ff", "bg": "arena", "style": "handstream", "nps": 24, "peak": 28},
-  "b09": {"song": "Cold Brew", "artist": "Original", "bpm": 174, "offset": 94, "tier": "PEAK 3", "color": "#33ea98", "bg": "frost", "style": "inverse", "nps": 26, "peak": 30},
-  "b10": {"song": "Roulette Fever", "artist": "Original", "bpm": 180, "offset": 133, "tier": "PEAK 4", "color": "#ffee44", "bg": "industrial", "style": "roll", "nps": 28, "peak": 33},
-  "b11": {"song": "Crimson Rank", "artist": "Original", "bpm": 190, "offset": 133, "tier": "PEAK 5", "color": "#ff756b", "bg": "castle", "style": "delta", "nps": 30, "peak": 36},
-  "b12": {"song": "RE; OVER ME", "artist": "Original", "bpm": 200, "offset": 111, "adjust_ms": [[0, 17500, -32]], "tier": "ENCORE", "color": "#ffd74b", "bg": "castle", "style": "epsilon", "nps": 33, "peak": 41}
+	"b01": {
+		"song": "Over Me",
+		"artist": "SSOMbo",
+		"bpm": 160.0,
+		"offset": 43.0,
+		"tier": "SCARLET ∞",
+		"color": "#ff4260",
+		"bg": "castle",
+		"style": "overjoy",
+		"nps": 48.0,
+		"peak": 86.0
+	},
+	"b02": {
+		"song": "새벽 연습실",
+		"artist": "Original",
+		"bpm": 120.0,
+		"offset": 87.0,
+		"tier": "STEP 1",
+		"color": "#b89cff",
+		"bg": "industrial",
+		"style": "stairs",
+		"nps": 13.0,
+		"peak": 17.0
+	},
+	"b03": {
+		"song": "First Match",
+		"artist": "Original",
+		"bpm": 140.0,
+		"offset": 89.0,
+		"tier": "STEP 2",
+		"color": "#c985ff",
+		"bg": "industrial",
+		"style": "jumpstream",
+		"nps": 15.0,
+		"peak": 19.0
+	},
+	"b04": {
+		"song": "Black Box",
+		"artist": "Original",
+		"bpm": 150.0,
+		"offset": 145.0,
+		"tier": "STEP 3",
+		"color": "#df7aff",
+		"bg": "industrial",
+		"style": "denim",
+		"nps": 17.0,
+		"peak": 21.0
+	},
+	"b05": {
+		"song": "Showtime",
+		"artist": "Ruby Tuesday",
+		"bpm": 138.0,
+		"offset": 245.0,
+		"tier": "GROOVE 1",
+		"color": "#ff6499",
+		"bg": "arena",
+		"style": "swing",
+		"nps": 18.0,
+		"peak": 22.0
+	},
+	"b06": {
+		"song": "Silver Lake",
+		"artist": "Original",
+		"bpm": 145.0,
+		"offset": 124.0,
+		"tier": "GROOVE 2",
+		"color": "#ff6eb8",
+		"bg": "frost",
+		"style": "ln_tech",
+		"nps": 20.0,
+		"peak": 24.0
+	},
+	"b07": {
+		"song": "Golden Market",
+		"artist": "Original",
+		"bpm": 165.0,
+		"offset": 110.0,
+		"tier": "GROOVE 3",
+		"color": "#ff9a34",
+		"bg": "arena",
+		"style": "chordjack",
+		"nps": 22.0,
+		"peak": 26.0
+	},
+	"b08": {
+		"song": "Sunday Arena",
+		"artist": "Original",
+		"bpm": 160.0,
+		"offset": 15.0,
+		"adjust_ms": [
+			[
+				120000.0,
+				190000.0,
+				34.0
+			]
+		],
+		"tier": "Rlpha",
+		"color": "#42e5ff",
+		"bg": "arena",
+		"style": "handstream",
+		"nps": 24.0,
+		"peak": 28.0
+	},
+	"b09": {
+		"song": "Cold Brew",
+		"artist": "Original",
+		"bpm": 174.0,
+		"offset": 94.0,
+		"tier": "Reta",
+		"color": "#33ea98",
+		"bg": "frost",
+		"style": "inverse",
+		"nps": 26.0,
+		"peak": 30.0
+	},
+	"b10": {
+		"song": "Roulette Fever",
+		"artist": "Original",
+		"bpm": 180.0,
+		"offset": 133.0,
+		"tier": "Ramma",
+		"color": "#ffee44",
+		"bg": "industrial",
+		"style": "roll",
+		"nps": 28.0,
+		"peak": 33.0
+	},
+	"b11": {
+		"song": "Crimson Rank",
+		"artist": "Original",
+		"bpm": 190.0,
+		"offset": 133.0,
+		"tier": "Relta",
+		"color": "#ff756b",
+		"bg": "castle",
+		"style": "delta",
+		"nps": 30.0,
+		"peak": 36.0
+	},
+	"b12": {
+		"song": "RE; OVER ME",
+		"artist": "Original",
+		"bpm": 200.0,
+		"offset": 111.0,
+		"adjust_ms": [
+			[
+				0.0,
+				17500.0,
+				-32.0
+			]
+		],
+		"tier": "Repsilon",
+		"color": "#ffd74b",
+		"bg": "castle",
+		"style": "epsilon",
+		"nps": 33.0,
+		"peak": 41.0
+	}
 }

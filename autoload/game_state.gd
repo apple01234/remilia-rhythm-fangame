@@ -10,16 +10,19 @@ const SETTINGS_PATH := "user://settings.cfg"
 const TIERS := ["Beginner", "Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grand Master"]
 const MAX_EQUIPPED := 2
 const AUDIO_MODES := ["자동 (기본)", "WASAPI (저지연)", "ASIO (초저지연)"]
-const DSP_BUFFERS := [64, 128, 256, 512]
+const DSP_BUFFERS := [32, 64, 128, 256, 512]
 const POST_FX_MODES := ["표준", "아케이드 CRT", "끄기"]
 const POST_FX_CRT := 1
 const POST_FX_OFF := 2
-const KEY_PRESET_NAMES := ["D  F  J  K", "A  S  ;  '", "Z  X  .  /"]
+const KEY_PRESET_NAMES := ["D  F  J  K", "A  S  ;  '", "Z  X  .  /", "직접 설정"]
+const KEY_PRESET_CUSTOM := 3
 const KEY_PRESET_CODES := [
 	[KEY_D, KEY_F, KEY_J, KEY_K],
 	[KEY_A, KEY_S, KEY_SEMICOLON, KEY_APOSTROPHE],
 	[KEY_Z, KEY_X, KEY_PERIOD, KEY_SLASH],
 ]
+
+signal skin_changed
 
 ## 이벤트 진행 여부. 알만툴의 스위치에 해당한다.
 var flags: Dictionary = {}
@@ -29,6 +32,10 @@ var items: Dictionary = {} # 아이템 id -> 개수
 var points := 0
 var options_owned: Array = []
 var options_equipped: Array = []
+var skins_owned: Array = ["char_default", "note_classic"]
+var equipped_char_skin := "char_default"
+var equipped_note_skin := "note_classic"
+var fish_log: Dictionary = {} # 어종 id -> 잡은 마릿수
 var tier := 0
 var records: Dictionary = {} # 전투 id -> 최고 정확도
 var nickname := "" # V-Archive 닉네임 (비면 "신입")
@@ -48,7 +55,7 @@ var volume: float = 0.8
 var keysound_volume: float = 0.85
 ## 0 = 자동, 1 = WASAPI, 2 = ASIO
 var audio_output_mode: int = 0
-## FMOD DSP 버퍼 길이 (64 / 128 / 256 / 512)
+## 오디오 버퍼 길이 (32 / 64 / 128 / 256 / 512)
 var dsp_buffer_size: int = 256
 ## 배경 어둡기 (BGA Dim, 0.0 ~ 0.95)
 var bga_dim: float = 0.65
@@ -60,12 +67,14 @@ var judge_line_offset: float = 0.0
 var show_fast_slow: bool = true
 ## 판정 오차 바(Hit Error Bar) 표시
 var show_hit_error: bool = true
-## 4K 키 배치 프리셋 인덱스
+## 4K 키 배치 프리셋 인덱스 (0~2: 기본 프리셋, 3: 사용자 지정)
 var key_preset: int = 0:
 	set(value):
 		if key_preset != value:
 			key_preset = value
 			key_preset_changed.emit()
+## 사용자 지정 4K 물리 키 코드 4개
+var custom_4k_keys: PackedInt32Array = PackedInt32Array([KEY_D, KEY_F, KEY_J, KEY_K])
 ## 화면 효과 (0=표준, 1=아케이드 CRT, 2=끄기)
 var post_fx_mode: int = 0:
 	set(value):
@@ -115,6 +124,9 @@ func _ready() -> void:
 		show_fast_slow = bool(cfg.get_value("play", "show_fast_slow", true))
 		show_hit_error = bool(cfg.get_value("play", "show_hit_error", true))
 		key_preset = clampi(int(cfg.get_value("play", "key_preset", 0)), 0, KEY_PRESET_NAMES.size() - 1)
+		var saved_keys = cfg.get_value("play", "custom_4k_keys", [])
+		if typeof(saved_keys) == TYPE_ARRAY and saved_keys.size() == 4:
+			custom_4k_keys = PackedInt32Array([int(saved_keys[0]), int(saved_keys[1]), int(saved_keys[2]), int(saved_keys[3])])
 		post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", 0)), 0, POST_FX_MODES.size() - 1)
 	apply_volume()
 
@@ -135,19 +147,83 @@ func save_settings() -> void:
 	cfg.set_value("play", "show_fast_slow", show_fast_slow)
 	cfg.set_value("play", "show_hit_error", show_hit_error)
 	cfg.set_value("play", "key_preset", key_preset)
+	cfg.set_value("play", "custom_4k_keys", Array(custom_4k_keys))
 	cfg.set_value("play", "post_fx_mode", post_fx_mode)
 	cfg.save(SETTINGS_PATH)
 	apply_volume()
 
 
+static func key_short_name(code: int) -> String:
+	if code > 32 and code < 127:
+		return char(code).to_upper()
+	var s := OS.get_keycode_string(code as Key)
+	return s if not s.is_empty() else "?"
+
+
+func set_custom_4k_keys(codes: PackedInt32Array) -> void:
+	if codes.size() != 4:
+		return
+	custom_4k_keys = codes.duplicate()
+	var changed := key_preset != KEY_PRESET_CUSTOM
+	key_preset = KEY_PRESET_CUSTOM
+	if not changed:
+		key_preset_changed.emit()
+
+
+## 표시 배속(2.0 ~ 15.0)을 정확히 0.1(1칸) 단위로 조정한다
+func display_speed() -> float:
+	return snappedf(scroll_speed / 0.9 * 5.0, 0.1)
+
+
+func step_scroll_speed(delta_steps: int) -> float:
+	var tenths := clampi(roundi(display_speed() * 10.0) + delta_steps, 20, 150)
+	scroll_speed = (float(tenths) / 10.0) * 0.9 / 5.0
+	return float(tenths) / 10.0
+
+
 func active_4k_keys() -> PackedInt32Array:
+	if key_preset == KEY_PRESET_CUSTOM and custom_4k_keys.size() == 4:
+		return custom_4k_keys.duplicate()
 	var arr: Array = KEY_PRESET_CODES[clampi(key_preset, 0, KEY_PRESET_CODES.size() - 1)]
 	return PackedInt32Array(arr)
 
 
 ## 지금 고른 4K 배치의 키 이름. 왼쪽 레인부터 네 개
 func active_4k_key_names() -> PackedStringArray:
-	return KEY_PRESET_NAMES[clampi(key_preset, 0, KEY_PRESET_NAMES.size() - 1)].split("  ")
+	if key_preset == KEY_PRESET_CUSTOM and custom_4k_keys.size() == 4:
+		var out := PackedStringArray()
+		for c in custom_4k_keys:
+			out.append(key_short_name(c))
+		return out
+	return KEY_PRESET_NAMES[clampi(key_preset, 0, KEY_PRESET_CODES.size() - 1)].split("  ")
+
+
+func active_4k_display() -> String:
+	return "  ".join(active_4k_key_names())
+
+
+func add_skin(id: String) -> void:
+	if not id in skins_owned:
+		skins_owned.append(id)
+
+
+func equip_skin(id: String, is_note := false) -> void:
+	if not id in skins_owned:
+		return
+	if is_note:
+		equipped_note_skin = id
+	else:
+		equipped_char_skin = id
+	skin_changed.emit()
+
+
+func equipped_note_skin_index() -> int:
+	match equipped_note_skin:
+		"note_scarlet": return 1
+		"note_ice": return 2
+		"note_gold": return 3
+		"note_neon": return 4
+		_: return 0
 
 
 ## 대사에 넣을 키 이름: [D] [F] [J] [K]. 마침표나 따옴표 키가 문장부호로 읽히지 않게 괄호로 묶는다
@@ -167,6 +243,10 @@ func reset() -> void:
 	points = 0
 	options_owned = []
 	options_equipped = []
+	skins_owned = ["char_default", "note_classic"]
+	equipped_char_skin = "char_default"
+	equipped_note_skin = "note_classic"
+	fish_log = {}
 	tier = 0
 	records = {}
 	varchive = {}
@@ -218,6 +298,8 @@ func save_game() -> bool:
 		"version": 1,
 		"flags": flags, "vars": vars, "items": items, "points": points,
 		"options_owned": options_owned, "options_equipped": options_equipped,
+		"skins_owned": skins_owned, "equipped_char_skin": equipped_char_skin,
+		"equipped_note_skin": equipped_note_skin, "fish_log": fish_log,
 		"tier": tier, "records": records, "nickname": nickname, "varchive": varchive,
 		"map_id": map_id, "cell": [cell.x, cell.y], "facing": [facing.x, facing.y],
 		"playtime": playtime,
@@ -244,6 +326,14 @@ func load_game() -> bool:
 	points = int(data.get("points", 0))
 	options_owned = data.get("options_owned", [])
 	options_equipped = data.get("options_equipped", [])
+	skins_owned = data.get("skins_owned", ["char_default", "note_classic"])
+	if not "char_default" in skins_owned:
+		skins_owned.append("char_default")
+	if not "note_classic" in skins_owned:
+		skins_owned.append("note_classic")
+	equipped_char_skin = String(data.get("equipped_char_skin", "char_default"))
+	equipped_note_skin = String(data.get("equipped_note_skin", "note_classic"))
+	fish_log = _int_values(data.get("fish_log", {}))
 	tier = int(data.get("tier", 0))
 	records = data.get("records", {})
 	nickname = data.get("nickname", "")

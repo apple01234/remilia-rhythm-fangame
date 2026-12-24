@@ -473,6 +473,17 @@ func _redraw_all() -> void:
 		a.queue_redraw()
 
 
+## 스킨 상점을 연다 (shop_id: "town", "market", "snow", "castle", "all")
+func open_skin_shop(shop_id: String) -> void:
+	var s: Node = load("res://scenes/shop/skin_shop.tscn").instantiate()
+	s.call("setup", shop_id)
+	field.get_tree().root.add_child(s)
+	if s is CanvasLayer:
+		Ui.push_layer(s)
+	await s.closed
+	s.queue_free()
+
+
 ## Dialogue Manager .dialogue 리소스 재생 헬퍼
 func play_dialogue(res_path: String, title := "start", extra_states: Array = []) -> void:
 	await Dialogue.play_resource(res_path, title, extra_states)

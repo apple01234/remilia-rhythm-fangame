@@ -16,11 +16,13 @@ using namespace godot;
 
 namespace {
 
-// 판정 범위(ms)
-constexpr double PERFECT_MS = 40.0;
-constexpr double GREAT_MS = 80.0;
-constexpr double GOOD_MS = 120.0;
-constexpr double MISS_MS = 120.0;
+// 판정 범위(ms) — DJMAX Respect V 노말(NORMAL) 판정 기준
+// MAX 100%: ±41.67ms, 이후 20.83ms마다 10% 하락, BREAK(MISS): > 208.33ms
+constexpr double PERFECT_MS = 41.67;
+constexpr double GREAT_MS = 104.17;
+constexpr double GOOD_MS = 166.67;
+constexpr double MISS_MS = 208.33;
+constexpr double STEP_MS = 20.833333;
 // 모든 노트가 끝나고 이만큼 지나면 chart_finished
 constexpr double END_DELAY_MS = 1500.0;
 // 키를 뗀 뒤 레인 빛줄기가 사라지는 시간(초)
@@ -98,10 +100,13 @@ void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_visual_offset_ms"), &RhythmPlayfield::get_visual_offset_ms);
 	ClassDB::bind_method(D_METHOD("set_custom_keys", "value"), &RhythmPlayfield::set_custom_keys);
 	ClassDB::bind_method(D_METHOD("get_custom_keys"), &RhythmPlayfield::get_custom_keys);
+	ClassDB::bind_method(D_METHOD("set_note_skin", "value"), &RhythmPlayfield::set_note_skin);
+	ClassDB::bind_method(D_METHOD("get_note_skin"), &RhythmPlayfield::get_note_skin);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "audio_output_mode"), "set_audio_output_mode", "get_audio_output_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "dsp_buffer_size"), "set_dsp_buffer_size", "get_dsp_buffer_size");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "visual_offset_ms"), "set_visual_offset_ms", "get_visual_offset_ms");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "custom_keys"), "set_custom_keys", "get_custom_keys");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "note_skin"), "set_note_skin", "get_note_skin");
 
 	ADD_SIGNAL(MethodInfo("judged", PropertyInfo(Variant::STRING, "judge"), PropertyInfo(Variant::FLOAT, "accuracy"), PropertyInfo(Variant::INT, "lane")));
 	ADD_SIGNAL(MethodInfo("chart_finished"));
@@ -124,6 +129,10 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	}
 	held.assign(key_count, false);
 	glow.assign(key_count, 0.0);
+	rebuild_lane_colors();
+	if (cached_font.is_null()) {
+		cached_font = ThemeDB::get_singleton()->get_fallback_font();
+	}
 	lane_notes.assign(key_count, {});
 	lane_cursor.assign(key_count, 0);
 	notes.clear();
@@ -135,7 +144,7 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	}
 
 	audio.set_output_mode(audio_output_mode);
-	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 64, 1024));
+	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 32, 1024));
 	audio.set_volume((float)volume);
 	failed_sounds = audio.start(chart, lead_in_ms);
 	if (!audio.is_running()) {
@@ -151,8 +160,14 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 void RhythmPlayfield::set_volume(double p_v) {
 	volume = std::clamp(p_v, 0.0, 1.0);
 	audio.set_output_mode(audio_output_mode);
-	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 64, 1024));
+	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 32, 1024));
 	audio.set_volume((float)volume);
+}
+
+void RhythmPlayfield::set_note_skin(int p_v) {
+	note_skin = std::clamp(p_v, 0, 4);
+	rebuild_lane_colors();
+	queue_redraw();
 }
 
 void RhythmPlayfield::stop() {
@@ -274,9 +289,9 @@ void RhythmPlayfield::press(int p_lane, double p_time) {
 		return; // 너무 일찍 누름
 	}
 	last_hit_error_ms = signed_err;
-	// 정확도: 20ms 안이면 100%, 그 뒤로 11ms마다 10%씩 내려가고 최소 10%
+	// DJMAX Respect V 노말 기준 정확도: 41.67ms 안이면 100%, 이후 20.83ms마다 10% 하락
 	double d = diff / judge_scale;
-	float rate = d <= 20.0 ? 1.0f : std::max(0.1f, 1.0f - 0.1f * (float)std::ceil((d - 20.0) / 11.0));
+	float rate = d <= PERFECT_MS ? 1.0f : std::max(0.1f, 1.0f - 0.1f * (float)std::ceil((d - PERFECT_MS) / STEP_MS));
 	if (diff <= PERFECT_MS * judge_scale) {
 		judge("PERFECT", rate, p_lane);
 	} else if (diff <= GREAT_MS * judge_scale) {
@@ -317,13 +332,20 @@ void RhythmPlayfield::release(int p_lane, double p_time) {
 }
 
 void RhythmPlayfield::_process(double p_delta) {
-	queue_redraw();
+	bool any_glow = false;
 	for (int lane = 0; lane < key_count; lane++) {
 		glow[lane] = held[lane] && running ? 1.0 : std::max(0.0, glow[lane] - p_delta / GLOW_FADE_SEC);
+		if (glow[lane] > 0.0) {
+			any_glow = true;
+		}
 	}
 	if (!running || paused) {
+		if (any_glow) {
+			queue_redraw();
+		}
 		return;
 	}
+	queue_redraw();
 	audio.update();
 	double t = get_song_time_ms();
 	bool all_done = true;
@@ -370,12 +392,29 @@ Color RhythmPlayfield::lane_color(int p_lane) const {
 		return Color(1.0, 0.8, 0.3); // 가운데 레인
 	}
 	int from_edge = std::min(i, keys_without_scratch - 1 - i);
-	return from_edge % 2 == 0 ? Color(0.95, 0.95, 0.95) : Color(0.45, 0.7, 1.0);
+	const bool outer = (from_edge % 2 == 0);
+	switch (note_skin) {
+		case 1: return outer ? Color(0.98, 0.92, 0.90) : Color(0.95, 0.24, 0.38); // 스칼렛
+		case 2: return outer ? Color(0.84, 0.96, 1.0) : Color(0.32, 0.72, 1.0);   // 아이스 크리스탈
+		case 3: return outer ? Color(1.0, 0.95, 0.78) : Color(1.0, 0.72, 0.22);   // 골드 아케이드
+		case 4: return outer ? Color(0.42, 0.98, 0.82) : Color(0.96, 0.38, 0.88); // 네온 펄스
+		default: return outer ? Color(0.95, 0.95, 0.95) : Color(0.45, 0.7, 1.0);  // 클래식
+	}
+}
+
+void RhythmPlayfield::rebuild_lane_colors() {
+	cached_lane_colors.resize(key_count);
+	for (int lane = 0; lane < key_count; lane++) {
+		cached_lane_colors[lane] = lane_color(lane);
+	}
 }
 
 void RhythmPlayfield::_draw() {
 	if (key_count == 0) {
 		return;
+	}
+	if ((int)cached_lane_colors.size() != key_count) {
+		rebuild_lane_colors();
 	}
 	const double w = lane_width();
 	const double x0 = field_center_x - w * key_count / 2.0;
@@ -383,23 +422,29 @@ void RhythmPlayfield::_draw() {
 	const Color line_color(0.3, 0.2, 0.25);
 
 	for (int lane = 0; lane < key_count; lane++) {
-		double x = x0 + lane * w;
+		const double x = x0 + lane * w;
+		const Color &lc = cached_lane_colors[lane];
 		draw_rect(Rect2(x, 0, w, bottom), Color(0.12, 0.08, 0.1).lerp(Color(0.24, 0.1, 0.16), glow[lane]));
-		// 누른 레인의 빛줄기. 도트 화면에 맞춰 부드러운 그라데이션 대신 계단으로 옅어진다
-		for (int i = 0; i < 10 && glow[lane] > 0.0; i++) {
-			const double fade = 1.0 - i / 10.0;
-			draw_rect(Rect2(x, judge_y - (i + 1) * 24, w, 24), Color(lane_color(lane), 0.34 * fade * fade * glow[lane]));
+		// 누른 레인의 빛줄기 (6단계 경량화)
+		for (int i = 0; i < 6 && glow[lane] > 0.0; i++) {
+			const double fade = 1.0 - i / 6.0;
+			draw_rect(Rect2(x, judge_y - (i + 1) * 36, w, 36), Color(lc, 0.34 * fade * fade * glow[lane]));
 		}
 		draw_line(Vector2(x, 0), Vector2(x, bottom), line_color, 2.0);
 	}
 	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, 2.0);
-	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), Color(1.0, 0.8, 0.3));
+	const Color judge_col = note_skin == 2 ? Color(0.55, 0.92, 1.0) : (note_skin == 4 ? Color(0.95, 0.38, 0.88) : Color(1.0, 0.8, 0.3));
+	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), judge_col);
 
 	const double t = get_song_time_ms() - visual_offset_ms; // +면 노트가 늦게 보인다
 	const double hide_y = judge_y * fade_in; // 이 위로는 노트를 그리지 않는다
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
-		const Color c = lane_color(lane);
+		const Color &c = cached_lane_colors[lane];
+		const Color c_hi = c.lightened(0.6);
+		const Color c_lo = c.darkened(0.35);
+		const Color c_hold_act = Color(c.lightened(0.25), 0.85);
+		const Color c_hold_idle = Color(c, 0.5);
 		const std::vector<int> &ids = lane_notes[lane];
 		for (size_t k = lane_cursor[lane]; k < ids.size(); k++) {
 			const Note &n = notes[ids[k]];
@@ -415,27 +460,28 @@ void RhythmPlayfield::_draw() {
 				double body_bottom = n.state == HOLDING ? judge_y : head_y;
 				tail_y = std::max(tail_y, hide_y);
 				if (body_bottom > tail_y) {
-					const bool active = n.state == HOLDING;
-					draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), Color(active ? c.lightened(0.25) : c, active ? 0.85 : 0.5));
+					draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), n.state == HOLDING ? c_hold_act : c_hold_idle);
 				}
 			}
 			if (n.state != HOLDING && head_y >= hide_y) {
 				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
-				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 4), c.lightened(0.6));
-				draw_rect(Rect2(x + 4, head_y + 6, w - 8, 4), c.darkened(0.35));
+				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 4), c_hi);
+				draw_rect(Rect2(x + 4, head_y + 6, w - 8, 4), c_lo);
 			}
 		}
 	}
 
-	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
+	if (cached_font.is_null()) {
+		cached_font = ThemeDB::get_singleton()->get_fallback_font();
+	}
 	for (int lane = 0; lane < key_count; lane++) {
 		// 키 모양 버튼. 누르면 내려앉고 레인 색으로 켜진다
 		const double x = x0 + lane * w;
 		const double y = judge_y + 34.0 + 3.0 * glow[lane];
-		const Color cap = Color(0.2, 0.14, 0.2).lerp(lane_color(lane), glow[lane]);
+		const Color cap = Color(0.2, 0.14, 0.2).lerp(cached_lane_colors[lane], glow[lane]);
 		draw_rect(Rect2(x + 10, judge_y + 38, w - 20, 26), line_color);
 		draw_rect(Rect2(x + 10, y, w - 20, 24), cap);
-		draw_string(font, Vector2(x, y + 18), key_label(keys[lane]), HORIZONTAL_ALIGNMENT_CENTER, w, 16,
+		draw_string(cached_font, Vector2(x, y + 18), key_label(keys[lane]), HORIZONTAL_ALIGNMENT_CENTER, w, 16,
 				glow[lane] > 0.5 ? Color(0.08, 0.05, 0.1) : Color(1, 1, 1));
 	}
 }
