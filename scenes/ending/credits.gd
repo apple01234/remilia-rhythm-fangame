@@ -55,6 +55,20 @@ func _ready() -> void:
 	bg.color = Color(0.03, 0.0, 0.02)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var art_path := "res://assets/ui/credits_bg.png"
+	if ResourceLoader.exists(art_path):
+		var art := TextureRect.new()
+		art.texture = load(art_path) as Texture2D
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.modulate = Color(0.55, 0.45, 0.55, 0.65)
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(art)
+		var dim := ColorRect.new()
+		dim.color = Color(0.04, 0.01, 0.04, 0.55)
+		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(dim)
 	_box.position = Vector2(0, 720)
 	_box.size = Vector2(1280, 0)
 	_box.add_theme_constant_override("separation", 12)

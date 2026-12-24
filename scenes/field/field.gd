@@ -617,6 +617,8 @@ func _rebuild_lit_lighting() -> void:
 
 	# 액터별 동적 광원 (래더 게이트, 수정 스위치, 단말기, 차량 전조등, 반짝임)
 	for child in actors.get_children():
+		if _lit_dynamic_lights.size() >= 14:
+			break
 		if not (child is Actor) or child.is_queued_for_deletion():
 			continue
 		var a := child as Actor
@@ -803,40 +805,46 @@ func _setup_phantom_camera(lim_l: int, lim_t: int, lim_r: int, lim_b: int) -> vo
 
 
 func _post_fx_profile(id: String) -> Dictionary:
+	# 필드 스크롤 최적화: 지역당 최대 2패스(ColorGrade + Bloom)로 압축 (비네트는 _FieldAtmosphere 담당)
 	if id in ["prologue", "throne"]:
 		return {
-			"bloom": 0.34, "bloom_threshold": 0.74, "halation": 0.24, "vignette": 0.36,
-			"light_leaks": 0.14, "leak_color1": Color(1.0, 0.22, 0.35), "leak_color2": Color(0.85, 0.18, 0.45),
-			"grade": {"exposure": 1.02, "contrast": 1.06, "saturation": 1.08, "tint": Color(1.03, 0.95, 0.98)},
+			"bloom": 0.24, "bloom_threshold": 0.82,
+			"grade": {"exposure": 1.02, "contrast": 1.08, "saturation": 1.08, "tint": Color(1.05, 0.94, 0.97)},
 		}
 	if id.begins_with("castle_"):
 		return {
-			"bloom": 0.26, "bloom_threshold": 0.78, "halation": 0.16, "vignette": 0.28,
-			"grade": {"exposure": 1.02, "contrast": 1.04, "saturation": 1.04, "tint": Color(1.02, 0.96, 1.0)},
+			"bloom": 0.20, "bloom_threshold": 0.84,
+			"grade": {"exposure": 1.02, "contrast": 1.06, "saturation": 1.05, "tint": Color(1.04, 0.95, 0.99)},
 		}
 	if id.begins_with("mine"):
 		return {
-			"bloom": 0.22, "bloom_threshold": 0.80, "grain": 0.06, "vignette": 0.30,
-			"grade": {"exposure": 1.03, "contrast": 1.05, "saturation": 0.96, "tint": Color(1.02, 0.98, 0.93)},
+			"bloom": 0.16, "bloom_threshold": 0.83,
+			"grade": {"exposure": 1.03, "contrast": 1.07, "saturation": 0.98, "tint": Color(1.05, 0.99, 0.92)},
 		}
-	if id.begins_with("cave"):
+	if id.begins_with("cave") or id.begins_with("lake"):
 		return {
-			"bloom": 0.30, "bloom_threshold": 0.74, "grain": 0.05, "vignette": 0.28,
-			"grade": {"exposure": 1.04, "contrast": 1.05, "saturation": 1.08, "tint": Color(0.94, 0.98, 1.06)},
+			"bloom": 0.18, "bloom_threshold": 0.86,
+			"grade": {"exposure": 1.03, "contrast": 1.05, "saturation": 1.07, "tint": Color(0.93, 1.00, 1.07)},
 		}
 	if id.begins_with("highway"):
 		return {
-			"bloom": 0.24, "aberration": 0.6, "vignette": 0.16,
-			"grade": {"exposure": 1.02, "contrast": 1.04, "saturation": 1.05, "tint": Color(1.04, 0.98, 0.92)},
+			"bloom": 0.18, "bloom_threshold": 0.84,
+			"grade": {"exposure": 1.02, "contrast": 1.06, "saturation": 1.05, "tint": Color(1.05, 0.98, 0.92)},
 		}
 	if id.begins_with("snowfield"):
-		return {"bloom": 0.10, "bloom_threshold": 0.86, "vignette": 0.14}
+		return {
+			"bloom": 0.10, "bloom_threshold": 0.90,
+			"grade": {"exposure": 1.01, "contrast": 1.04, "saturation": 1.04, "tint": Color(0.95, 0.99, 1.05)},
+		}
 	if id in ["arena", "ice_stage", "tower_top"]:
 		return {
-			"bloom": 0.30, "bloom_threshold": 0.76, "halation": 0.14, "vignette": 0.24,
-			"light_leaks": 0.10, "leak_color1": Color(1.0, 0.75, 0.35), "leak_color2": Color(1.0, 0.35, 0.55),
+			"bloom": 0.22, "bloom_threshold": 0.84,
+			"grade": {"exposure": 1.02, "contrast": 1.07, "saturation": 1.05, "tint": Color(1.04, 0.98, 0.95)},
 		}
-	return {"bloom": 0.16, "bloom_threshold": 0.86, "vignette": 0.12}
+	return {
+		"bloom": 0.14, "bloom_threshold": 0.88,
+		"grade": {"exposure": 1.02, "contrast": 1.04, "saturation": 1.03, "tint": Color(1.01, 0.99, 1.02)},
+	}
 
 
 func _play_entry_camera() -> void:

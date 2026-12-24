@@ -87,8 +87,8 @@ func _apply_post_fx() -> void:
 		if old_fx.get_parent() == self:
 			remove_child(old_fx)
 	_post_fx = PluginBridge.setup_post_process(self, {
-		"bloom": 0.24, "bloom_threshold": 0.80, "halation": 0.14, "vignette": 0.20,
-		"light_leaks": 0.08, "leak_color1": Color(1.0, 0.22, 0.38), "leak_color2": Color(1.0, 0.78, 0.32),
+		"bloom": 0.20, "bloom_threshold": 0.86, "vignette": 0.18,
+		"grade": {"exposure": 1.03, "contrast": 1.07, "saturation": 1.06, "tint": Color(1.03, 0.96, 1.00)},
 	}, GameState.post_fx_mode)
 
 

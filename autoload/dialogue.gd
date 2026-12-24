@@ -66,6 +66,23 @@ func _ready() -> void:
 	add_child(_toast_box)
 
 
+func _expressive_portrait(speaker_id: String, text: String) -> Texture2D:
+	if speaker_id.is_empty():
+		return null
+	if speaker_id == "remilia":
+		for soft_kw in ["고마워", "즐거웠", "또 와", "기다릴게"]:
+			if text.contains(soft_kw):
+				var chibi := ArcadeTheme.sprite("portraits", "remilia_chibi")
+				if chibi != null:
+					return chibi
+	for kw in ["!", "?", "쇼타임", "덤벼", "월척", "승급", "최고"]:
+		if text.contains(kw):
+			var alt := ArcadeTheme.sprite("portraits", speaker_id + "_alt")
+			if alt != null:
+				return alt
+	return ArcadeTheme.sprite("portraits", speaker_id)
+
+
 func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> void:
 	is_open = true
 	layer = maxi(35, Ui.top_layer() + 4)
@@ -73,9 +90,9 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 	_set_speaker(speaker, face_color, speaker_id)
 	_box.show()
 	for line in lines:
-		if speaker_id == "lion":
-			var alt := String(line).contains("!") or String(line).contains("?") or String(line).contains("쇼타임")
-			_portrait = ArcadeTheme.sprite("portraits", "lion_alt" if alt else "lion")
+		var expr := _expressive_portrait(speaker_id, String(line))
+		if expr != null:
+			_portrait = expr
 			_face.queue_redraw()
 		_arrow.hide()
 		if _arrow_icon:
@@ -102,8 +119,9 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	layer = maxi(35, Ui.top_layer() + 4)
 	_focus_active_field()
 	_set_speaker(speaker, face_color, speaker_id)
-	if speaker_id == "lion":
-		_portrait = ArcadeTheme.sprite("portraits", "lion_alt")
+	var expr := _expressive_portrait(speaker_id, question)
+	if expr != null:
+		_portrait = expr
 		_face.queue_redraw()
 	_box.show()
 	_text.text = question

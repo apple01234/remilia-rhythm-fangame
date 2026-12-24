@@ -25,6 +25,8 @@ var _lane_x := 140.0
 var _lane_width := 400.0
 var _stage: Texture2D
 var _sprite: Texture2D
+var _sprite_alt: Texture2D
+var _vfx_textures: Dictionary = {}
 var _accuracy: Label
 var _rank_badge: Label
 var _miss: Label
@@ -85,6 +87,10 @@ var _blow := 0.0 # 마지막 일격 뒤 흐른 시간. 0이면 아직
 var _blow_on_enemy := false
 var _enemy_draw_key := Vector4(-999.0, -1.0, -1.0, -1.0)
 var _enemy_draw_blow := -1.0
+var _enemy_draw_alt := false
+var _bg_redraw_acc := 0.0
+var _fx_dirty := true
+var _last_hud_sig := Vector4(-1.0, -1.0, -1.0, -1.0)
 @onready var _enemy := Node2D.new()
 @onready var _fx := Node2D.new()
 
@@ -141,8 +147,16 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
 	enemy_label.text = enemy_name
-	_stage = load("res://assets/battle_bg/%s.png" % def.get("bg", "arena"))
-	_sprite = A.sprite("battle_sprites", def.get("enemy", "challenger"))
+	var bg_name := String(def.get("bg", "arena"))
+	var enemy_id := String(def.get("enemy", "challenger"))
+	_stage = load("res://assets/battle_bg/%s.png" % bg_name)
+	if def.get("id", "") == "b01":
+		_sprite = A.sprite("battle_sprites", "remilia_prologue")
+	if _sprite == null:
+		_sprite = A.sprite("battle_sprites", enemy_id)
+	_sprite_alt = A.sprite("battle_sprites", enemy_id + "_alt")
+	for vk in ["hit_perfect", "hit_great", "hit_miss"]:
+		_vfx_textures[vk] = A.sprite("vfx", vk)
 	result_label.hide()
 	result_label.add_theme_stylebox_override("normal", A.make_pixel_box(A.SURFACE, A.CRIMSON, 3))
 	_enemy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -207,15 +221,35 @@ func _ready() -> void:
 	player_hp = player_max_hp
 	Audience.begin_battle(not def.get("forced_loss", false))
 	Audience.stopped.connect(_stop_support)
-	var battle_fx := {
-		"bloom": 0.16, "bloom_threshold": 0.84, "vignette": 0.14,
-		"reactive_aberration": true, "reactive_glitch": true,
-	}
-	if def.get("id", "") in ["b01", "b05", "b08", "b12"] or def.get("bg", "") == "castle":
-		battle_fx["halation"] = 0.14
-	_post_fx = PluginBridge.setup_post_process(self, battle_fx, GameState.post_fx_mode)
+	_post_fx = PluginBridge.setup_post_process(self, _battle_post_fx_profile(bg_name), GameState.post_fx_mode)
 	_setup_rush_liquid()
 	_update_stats()
+
+
+func _battle_post_fx_profile(bg_name: String) -> Dictionary:
+	var profile := {"reactive_aberration": true, "reactive_glitch": true}
+	match bg_name:
+		"castle", "castle_prologue", "castle_gate":
+			profile["bloom"] = 0.20
+			profile["bloom_threshold"] = 0.85
+			profile["grade"] = {"exposure": 1.02, "contrast": 1.09, "saturation": 1.06, "tint": Color(1.05, 0.94, 0.97)}
+		"arena", "arena_final":
+			profile["bloom"] = 0.18
+			profile["bloom_threshold"] = 0.86
+			profile["grade"] = {"exposure": 1.02, "contrast": 1.06, "saturation": 1.04, "tint": Color(1.04, 0.99, 0.95)}
+		"industrial", "industrial_deep":
+			profile["bloom"] = 0.16
+			profile["bloom_threshold"] = 0.83
+			profile["grade"] = {"exposure": 1.03, "contrast": 1.08, "saturation": 1.00, "tint": Color(1.06, 0.99, 0.91)}
+		"lake", "frost":
+			profile["bloom"] = 0.14
+			profile["bloom_threshold"] = 0.88
+			profile["grade"] = {"exposure": 1.02, "contrast": 1.05, "saturation": 1.05, "tint": Color(0.93, 1.00, 1.07)}
+		_:
+			profile["bloom"] = 0.16
+			profile["bloom_threshold"] = 0.86
+			profile["grade"] = {"exposure": 1.02, "contrast": 1.05, "saturation": 1.02, "tint": Color.WHITE}
+	return profile
 
 
 func _apply_options(key_count: int) -> void:
@@ -244,7 +278,9 @@ func _build_hud(chart: RhythmChart) -> void:
 	var track: Dictionary = def
 	if not def.has("id") and def["chart_path"].begins_with("res://songs/story/"):
 		track = Battles.TRACKS.data.get(def["chart_path"].get_file().get_basename(), {})
-	var stamp := A.text($UI, track.get("tier", "FREE"), Rect2(676, 46, 154, 72), 27, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
+	var stamp_txt := String(track.get("tier", "FREE"))
+	var stamp_fs := 21 if stamp_txt.length() >= 8 else 25
+	var stamp := A.text($UI, stamp_txt, Rect2(676, 46, 162, 72), stamp_fs, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
 	stamp.add_theme_stylebox_override("normal", A.make_stamp(Color(track.get("color", "#b8adc8"))))
 	var info := "%dK    %d BPM    SPD %.1f" % [_key_count, roundi(chart.get_bpm()), _display_speed()]
 	if "random" in def.get("forced_options", []):
@@ -459,14 +495,24 @@ func _process(delta: float) -> void:
 		_rush_liquid.position.y = 504.0 - _rush_fill_display * 494.0
 		var rcol := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 		PluginBridge.set_prop(_rush_liquid, "color", Color(rcol, 0.46 if rush_level >= 2 else 0.34))
-	queue_redraw()
+	_bg_redraw_acc += delta
+	var hud_sig := Vector4(enemy_hp + _enemy_trail, player_hp + _player_trail, float(rush_level) + rush_gauge * 0.001, _player_hurt + _guard_flash)
+	if hud_sig != _last_hud_sig or _bg_redraw_acc >= 0.066:
+		_last_hud_sig = hud_sig
+		_bg_redraw_acc = 0.0
+		queue_redraw()
+	var use_alt := _should_use_alt_sprite()
 	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
 	var draw_key := Vector4(bob, _enemy_recoil, _enemy_flash, _enemy_lunge)
-	if draw_key != _enemy_draw_key or _blow != _enemy_draw_blow:
+	if draw_key != _enemy_draw_key or _blow != _enemy_draw_blow or use_alt != _enemy_draw_alt:
 		_enemy_draw_key = draw_key
 		_enemy_draw_blow = _blow
+		_enemy_draw_alt = use_alt
 		_enemy.queue_redraw()
-	_fx.queue_redraw()
+	var fx_active := not _flash.is_empty() or not _sparks.is_empty() or not _enemy_hits.is_empty() or not _hit_errors.is_empty() or rush_level >= 2 or GameState.lane_cover > 0.01 or GameState.show_hit_error
+	if fx_active or _fx_dirty:
+		_fx_dirty = fx_active
+		_fx.queue_redraw()
 
 
 ## 맞고 때리는 반응을 원래 자리로 되돌린다
@@ -885,6 +931,10 @@ func _motion_fx() -> bool:
 	return GameState.post_fx_mode != GameState.POST_FX_OFF
 
 
+func _should_use_alt_sprite() -> bool:
+	return _sprite_alt != null and (_enemy_lunge > 0.05 or enemy_hp < enemy_max_hp * 0.5 or rush_level >= 3)
+
+
 func _draw_enemy() -> void:
 	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
 	var offset := Vector2(0, -bob)
@@ -901,8 +951,9 @@ func _draw_enemy() -> void:
 	offset = offset.round()
 	_enemy.modulate = tint
 	_enemy.material.set_shader_parameter("flash", flash if _motion_fx() else 0.0)
-	if _sprite:
-		_enemy.draw_texture_rect(_sprite, Rect2(Vector2(816, 165) + offset, Vector2(256, 256)), false)
+	var tex := _sprite_alt if _should_use_alt_sprite() else _sprite
+	if tex:
+		_enemy.draw_texture_rect(tex, Rect2(Vector2(816, 165) + offset, Vector2(256, 256)), false)
 	else:
 		Cast.draw_person(_enemy, enemy_look, Vector2i.DOWN, 3.4, -offset.y, Vector2(944 + offset.x, 318))
 
@@ -922,21 +973,21 @@ func _draw_fx() -> void:
 		var vfx_key: String = _flash[lane][2]
 		var cx := _lane_x + (float(lane) + 0.5) * w
 		_fx.draw_rect(Rect2(_lane_x + lane * w, playfield.judge_y - 38, w, 76), Color(c, 0.36 * t))
-		var vtex := A.sprite("vfx", vfx_key)
+		var vtex: Texture2D = _vfx_textures.get(vfx_key, null)
 		if vtex != null:
 			# 치는 순간 확 퍼지고, 크기를 유지한 채 끝에서 사라진다
 			var sz := (120.0 if vfx_key == "hit_perfect" else 96.0) * (1.0 - 0.5 * t * t * t)
 			_fx.draw_texture_rect(vtex, Rect2(cx - sz * 0.5, playfield.judge_y - sz * 0.5, sz, sz), false, Color(1, 1, 1, minf(1.0, t * 1.8)))
 	for lane in _key_count:
 		if not _ended and playfield.is_lane_holding(lane):
-			var glow := A.sprite("vfx", "hit_great")
+			var glow: Texture2D = _vfx_textures.get("hit_great", null)
 			var sz := 88.0 if Time.get_ticks_msec() / 60 % 2 == 0 else 72.0
 			if glow != null:
 				_fx.draw_texture_rect(glow, Rect2(_lane_x + (lane + 0.5) * w - sz * 0.5, playfield.judge_y - sz * 0.5, sz, sz), false, Color(1, 1, 1, 0.8))
 	for s in _sparks:
 		_fx.draw_rect(Rect2((s[0] / 2.0).round() * 2.0, Vector2(4, 4)), Color(s[3], clampf(s[2] / 0.12, 0.0, 1.0)))
 	for h in _enemy_hits:
-		var tex := A.sprite("vfx", h[2])
+		var tex: Texture2D = _vfx_textures.get(h[2], null)
 		if tex != null:
 			var sz: float = 96.0 * (1.0 - 0.4 * h[1] / 0.18)
 			_fx.draw_texture_rect(tex, Rect2(Vector2(944, 293) + h[0] - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, h[1] / 0.18))

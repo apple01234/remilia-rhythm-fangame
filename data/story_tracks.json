@@ -6,7 +6,7 @@
 		"offset": 43.0,
 		"tier": "SCARLET ∞",
 		"color": "#ff4260",
-		"bg": "castle",
+		"bg": "castle_prologue",
 		"style": "overjoy",
 		"nps": 48.0,
 		"peak": 86.0
@@ -30,7 +30,7 @@
 		"offset": 89.0,
 		"tier": "STEP 2",
 		"color": "#c985ff",
-		"bg": "industrial",
+		"bg": "industrial_deep",
 		"style": "jumpstream",
 		"nps": 15.0,
 		"peak": 19.0
@@ -66,7 +66,7 @@
 		"offset": 124.0,
 		"tier": "GROOVE 2",
 		"color": "#ff6eb8",
-		"bg": "frost",
+		"bg": "lake",
 		"style": "ln_tech",
 		"nps": 20.0,
 		"peak": 24.0
@@ -97,7 +97,7 @@
 		],
 		"tier": "Rlpha",
 		"color": "#42e5ff",
-		"bg": "arena",
+		"bg": "arena_final",
 		"style": "handstream",
 		"nps": 24.0,
 		"peak": 28.0
@@ -121,7 +121,7 @@
 		"offset": 133.0,
 		"tier": "Ramma",
 		"color": "#ffee44",
-		"bg": "industrial",
+		"bg": "arena_final",
 		"style": "roll",
 		"nps": 28.0,
 		"peak": 33.0
@@ -133,7 +133,7 @@
 		"offset": 133.0,
 		"tier": "Relta",
 		"color": "#ff756b",
-		"bg": "castle",
+		"bg": "castle_gate",
 		"style": "delta",
 		"nps": 30.0,
 		"peak": 36.0

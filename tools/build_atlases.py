@@ -12,7 +12,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "assets" / "atlases"
-HD_PORTRAITS = {"luna", "lion", "lion_alt", "remilia", "cub"}
+HD_PORTRAITS = {"luna", "luna_alt", "lion", "lion_alt", "remilia", "remilia_alt", "remilia_chibi", "cub"}
 
 ATLAS_SPECS = [
     ("battle_sprites", ROOT / "assets" / "battle_sprites", 128, 4, None),
@@ -39,7 +39,7 @@ def build_atlas(name: str, src_dir: Path, cell: int, cols: int, pred) -> dict:
         cid = path.stem
         im = Image.open(path).convert("RGBA")
         if im.size != (cell, cell):
-            im = im.resize((cell, cell), Image.Resampling.LANCZOS if cell >= 128 else Image.Resampling.NEAREST)
+            im = im.resize((cell, cell), Image.Resampling.NEAREST)
         x = (idx % cols) * cell
         y = (idx // cols) * cell
         sheet.paste(im, (x, y), im)

@@ -193,12 +193,14 @@ func setup_post_process(parent: Node, profile: Dictionary, mode: int = 0) -> Dic
 	return {"root": fx}
 
 
-## 효과 하나의 세기를 바꾼다. 화면 효과가 꺼져 있으면 아무 일도 하지 않는다
+## 효과 하나의 세기를 바꾼다. Lit 반응형 패스는 0이면 visible=false로 내려 GPU 비용을 0으로 유지한다.
 func set_fx(handles: Dictionary, effect: String, amount: float) -> void:
 	if handles.get("root") is PostFx:
 		handles["root"].set_amount(effect, amount)
 	elif handles.has(effect):
 		var target: Object = handles[effect]
+		if target is CanvasItem:
+			target.visible = amount > 0.001
 		if "intensity" in target:
 			target.set("intensity", amount)
 		elif "amount" in target:
@@ -267,7 +269,7 @@ func _setup_lit_post_process(parent: Node, profile: Dictionary) -> Dictionary:
 			post.add_child(vig)
 			handles["vignette"] = vig
 
-	# 5. Chromatic Aberration (고속도로 속도감 / 배틀 미스 피격 펄스)
+	# 3. Chromatic Aberration (반응형: 0이면 visible=false로 CanvasLayer 미생성 → 유휴 GPU 비용 0)
 	var ab_amt := float(profile.get("aberration", 0.0))
 	if (ab_amt > 0.0 or bool(profile.get("reactive_aberration", false))) and has_plugin_class("LitPostAberration"):
 		var ab: Node = instantiate_class("LitPostAberration") as Node
@@ -275,10 +277,12 @@ func _setup_lit_post_process(parent: Node, profile: Dictionary) -> Dictionary:
 			ab.name = "Aberration"
 			set_prop(ab, "amount", ab_amt)
 			set_prop(ab, "edge_falloff", 1.8)
+			if ab is CanvasItem:
+				ab.visible = ab_amt > 0.001
 			post.add_child(ab)
 			handles["aberration"] = ab
 
-	# 6. Glitch (배틀 저체력 미스 임팩트용, 기본 0)
+	# 4. Glitch (배틀 저체력 미스 임팩트용, 평상시 visible=false → GPU 비용 0)
 	if bool(profile.get("reactive_glitch", false)) and has_plugin_class("LitPostGlitch"):
 		var gl: Node = instantiate_class("LitPostGlitch") as Node
 		if gl:
@@ -286,6 +290,8 @@ func _setup_lit_post_process(parent: Node, profile: Dictionary) -> Dictionary:
 			set_prop(gl, "intensity", 0.0)
 			set_prop(gl, "block_size", 16.0)
 			set_prop(gl, "rgb_shift", 3.0)
+			if gl is CanvasItem:
+				gl.visible = false
 			post.add_child(gl)
 			handles["glitch"] = gl
 
