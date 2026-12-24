@@ -20,7 +20,13 @@ class RhythmPlayfield : public Node2D {
 public:
 	bool start(const Ref<RhythmChart> &p_chart);
 	void stop();
+	// 곡, 노트, 판정을 함께 멈춘다. 풀 때는 실제로 누르고 있는 키에 맞춘다
+	void set_paused(bool p_paused);
+	bool is_paused() const { return paused; }
 	double get_song_time_ms() const;
+	bool is_lane_holding(int p_lane) const; // 롱노트를 누르고 있는 중인지
+	int add_hit_sound(const PackedByteArray &p_pcm16, int p_rate, int p_channels) { return audio.add_hit_sound(p_pcm16, p_rate, p_channels); }
+	bool play_hit_sound(int p_index, double p_volume) { return audio.play_hit_sound(p_index, (float)p_volume); }
 	int get_key_count() const { return key_count; }
 	int get_max_judgments() const; // 일반 노트 1 + 롱노트 2
 	int get_failed_sound_count() const { return failed_sounds; }
@@ -102,6 +108,7 @@ private:
 	int key_count = 0;
 	bool has_scratch = false;
 	bool running = false;
+	bool paused = false;
 	bool finished_emitted = false;
 	double last_note_ms = 0.0;
 	int failed_sounds = 0;
@@ -111,6 +118,7 @@ private:
 	std::vector<std::vector<int>> lane_notes; // 레인별 노트 인덱스 (시간순)
 	std::vector<size_t> lane_cursor; // 레인별 아직 끝나지 않은 첫 노트
 	std::vector<bool> held;
+	std::vector<double> glow; // 레인 빛줄기 밝기. 누르면 1, 떼면 서서히 0
 	std::vector<Key> keys;
 
 	size_t skip_done(int p_lane);

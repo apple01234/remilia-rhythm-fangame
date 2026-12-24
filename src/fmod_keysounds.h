@@ -26,6 +26,11 @@ public:
 	int start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms);
 	void stop();
 	void play_now(int p_sound);
+	// 곡과 키음을 함께 멈추고 잇는다. 멈춘 동안에는 get_time_sec()도 그대로다.
+	void set_paused(bool p_paused);
+	// 타격음. 곡과 같은 출력 장치로 바로 낸다. 16비트 PCM, start() 전에 등록한다. 반환값: 번호
+	int add_hit_sound(const PackedByteArray &p_pcm16, int p_rate, int p_channels);
+	bool play_hit_sound(int p_index, float p_volume);
 	// 매 프레임: 다가오는 BGM을 예약하고 FMOD를 업데이트한다.
 	void update();
 	// 재생 시작부터 지금 들리는 위치까지의 시간(초)
@@ -45,10 +50,18 @@ private:
 		unsigned long long clock;
 		int sound;
 	};
+	struct HitSound {
+		PackedByteArray pcm;
+		int rate;
+		int channels;
+		FMOD_SOUND *sound;
+	};
 
 	FMOD_SYSTEM *system = nullptr;
 	FMOD_CHANNELGROUP *master = nullptr;
+	FMOD_CHANNELGROUP *song = nullptr; // 곡과 키음. 멈추면 이 그룹의 클럭과 예약도 같이 멈춘다
 	std::vector<FMOD_SOUND *> sounds;
+	std::vector<HitSound> hit_sounds;
 	std::vector<Scheduled> schedule; // clock 순
 	size_t next_scheduled = 0;
 	unsigned long long start_clock = 0;
@@ -66,6 +79,7 @@ private:
 	mutable uint64_t last_clock_usec = 0;
 
 	bool init_system();
+	void create_hit_sounds();
 	unsigned long long read_clock() const;
 };
 

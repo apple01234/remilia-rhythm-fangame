@@ -58,9 +58,14 @@ scons target=template_release        # 배포용
 
 | 키 | 필드 | 전투 |
 |---|---|---|
-| 방향키 | 한 칸씩 이동 | - |
+| 방향키 | 한 칸씩 이동 (여러 개 누르면 나중에 누른 쪽) | - |
 | Z / 스페이스 / 엔터 | 조사, 대화 넘기기 | 결과 화면 넘기기 |
-| X / Esc | 메뉴 열기, 취소 | - |
+| X / Esc | 메뉴 열기, 취소 | Esc: 일시정지, 계속하기 |
+| F5 | - | 처음부터 다시 |
+| 1 / 2 | - | 배속 낮추기 / 올리기 |
+
+- 필드에서 나중에 누른 방향이 벽이면 함께 누르고 있는 방향으로 계속 갑니다. 걷는 중에 짧게 누른 방향키와 Z는 0.18초 동안 기억했다가 도착하자마자 실행합니다.
+- 일시정지하면 곡, 노트, 판정이 함께 멈추고, 계속하면 3초를 센 뒤 멈춘 자리에서 이어집니다. 다른 창으로 넘어가도 자동으로 멈춥니다. 롱노트 도중에 멈췄다면 세는 동안 그 키를 다시 누르고 있어야 합니다.
 
 전투 키는 채보의 레인 수에 따라 바뀝니다. 키 위치는 물리 키 기준이라 한/영 상태와 상관없습니다.
 
@@ -256,6 +261,8 @@ godot --headless --path . res://tests/audience.tscn        # 모의 채팅·후�
 godot --headless --path . res://tests/arcade.tscn          # 실제 12곡과 사돌이 테마
 godot --headless --path . res://tests/smoke_maps.tscn      # 모든 씬 로드, 모든 맵 열기
 godot --headless --path . res://tests/battle_options.tscn  # 전투 옵션과 포인트 계산
+godot --headless --path . res://tests/field_input.tscn     # 방향키 우선순위, 입력 기억, 걷는 속도
+godot --headless --path . res://tests/battle_feel.tscn     # 타격 연출, 타격음, 일시정지와 이어 하기
 godot --headless --path . res://tests/settings_apply.tscn  # 설정 변경이 필드·퍼즐·미니게임에 바로 반영되는지
 godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 엔딩, 이어하기까지 자동 진행 (몇 분 걸림)
 ```

@@ -1,4 +1,4 @@
-"""Show to the Remilia 고품질 아케이드 효과음(SFX) 13종 생성기.
+"""Show to the Remilia 고품질 아케이드 효과음(SFX) 16종 생성기.
 
 numpy와 표준 라이브러리(wave)만으로 레이어드 FM·하모닉 합성, 피치 엔벨로프,
 서브베이스 펀치, 소프트 리미팅을 적용한 44.1kHz 16-bit 모노 WAV를 생성한다.
@@ -187,6 +187,28 @@ def build_all() -> dict[str, np.ndarray]:
         _place(battle_lose, _arcade_lead(f, dur, decay=6.0 if i == 3 else 11.0, detune=0.008), i * 0.13, 0.55)
         _place(battle_lose, _fm_bell(f * 0.5, dur, mod_ratio=1.5, mod_index=0.8, decay=7.0), i * 0.13, 0.35)
 
+    # 14. damage: 차에 부딪히거나 적에게 맞았을 때의 묵직한 충돌음
+    damage = np.zeros(int(SR * 0.26))
+    t_dm = _t(0.18)
+    crunch = _lowpass(rng.uniform(-1.0, 1.0, len(t_dm)), 9) * np.exp(-26.0 * t_dm)
+    _place(damage, _sweep(260.0, 48.0, 0.24, decay=13.0), 0.0, 0.95)
+    _place(damage, crunch, 0.0, 0.70)
+
+    # 15. push: 바위가 바닥을 끄는 짧은 마찰음
+    push = np.zeros(int(SR * 0.17))
+    t_ps = _t(0.16)
+    scrape = _lowpass(rng.uniform(-1.0, 1.0, len(t_ps)), 26) * (0.6 + 0.4 * np.sin(2.0 * np.pi * 34.0 * t_ps))
+    _place(push, scrape * _env(len(t_ps), 0.012, 0.07), 0.0, 0.85)
+    _place(push, _sweep(120.0, 58.0, 0.12, decay=16.0), 0.0, 0.45)
+
+    # 16. finish_blow: 마지막 일격. 짧은 타격 뒤에 저역이 길게 떨어진다
+    finish_blow = np.zeros(int(SR * 0.62))
+    t_fb = _t(0.30)
+    blast = rng.uniform(-1.0, 1.0, len(t_fb)) * np.exp(-15.0 * t_fb)
+    _place(finish_blow, _sweep(1900.0, 320.0, 0.05, decay=40.0), 0.0, 0.60)
+    _place(finish_blow, _sweep(320.0, 36.0, 0.58, decay=5.5), 0.0, 1.0)
+    _place(finish_blow, _lowpass(blast, 6), 0.004, 0.65)
+
     return {
         "cursor": cursor,
         "confirm": confirm,
@@ -201,6 +223,9 @@ def build_all() -> dict[str, np.ndarray]:
         "rush_up": rush_up,
         "battle_win": battle_win,
         "battle_lose": battle_lose,
+        "damage": damage,
+        "push": push,
+        "finish_blow": finish_blow,
     }
 
 

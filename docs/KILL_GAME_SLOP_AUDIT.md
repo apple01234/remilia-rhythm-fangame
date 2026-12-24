@@ -61,7 +61,17 @@
 - **수정**: 표시 칸은 주변 바닥을 따르고, 길과 카펫은 문·출구까지 이어짐. 넓은 흙길의 풀 모서리 구멍을 메움.
 - **보존**: `rows` 충돌 데이터, 이동·미끄럼 판정, `$Ground`/`$Objects` 구조.
 
+### F09 / `scenes/field/player.gd` / Confirmed defect (Combined Actions)
+- **근거**: 방향키를 항상 위, 아래, 왼쪽, 오른쪽 순서로 검사해, 위를 누른 채 오른쪽을 눌러도 계속 위로만 감. 걷는 0.16초 동안 누른 키는 사라지고, 이어 걸을 때 발이 번갈아 나오지 않음.
+- **수정**: 나중에 누른 방향을 따르고, 막히면 함께 누른 옆 방향으로 감. 걷는 중에 누른 방향키와 조사 키를 0.18초 기억함. 한 칸 안에서 발을 내딛고 모음.
+- **보존**: 한 칸 0.16초, 얼음 0.09초, 바위·발판·차 규칙.
+
+### F10 / `scenes/battle/battle.gd`, `assets/vfx/`, `src/` / Confirmed defect (Hit Feedback / Interruption)
+- **근거**: `hit_perfect`, `hit_great`, `hit_miss`, `portal_warp` 그림이 모두 투명해 판정, 교통사고, 워프 때 아무것도 보이지 않음. `damage`, `push` 효과음 파일이 없음. 적은 맞아도 반응이 없음. 일시정지해도 곡은 계속 흘러 이어 하면 노트가 한꺼번에 MISS가 됨. 메뉴에 적힌 F5도 듣지 않음.
+- **수정**: 빈 그림 4장과 효과음 3개를 만듦. 적 반동, 불꽃, HP 잔상, 마지막 일격을 추가. 타격음을 곡과 같은 출력으로 냄. 일시정지는 곡의 시계까지 멈추고 3초를 센 뒤 이어짐.
+- **보존**: 판정 범위, 피해량, RUSH 규칙, 원본 이펙트 4장. 레인은 흔들지 않음.
+
 ## 검증 및 미확인 한계
-- **통과한 자동 검증**: `verify_assets.py`, `check_maps.py`, Godot 4.7.2 테스트 6종(`audience`, `arcade`, `smoke_maps`, `battle_options`, `settings_apply`, `walkthrough`).
+- **통과한 자동 검증**: `verify_assets.py`, `check_maps.py`, Godot 4.7.2 테스트 8종(`audience`, `arcade`, `smoke_maps`, `battle_options`, `battle_feel`, `field_input`, `settings_apply`, `walkthrough`).
 - **화면 확인**: 맵 40개, 메뉴·설정·메트로놈·싱크 보정, 전투 2곡의 표준·CRT·끄기 화면을 렌더링해 확인.
 - **미확인**: 그래픽카드가 있는 PC에서의 프레임 속도. 그래픽카드 없이 CPU로 그리면 효과를 켰을 때 약 8fps, 껐을 때 약 37fps. 실제 소리와 손으로 플레이한 체감도 확인하지 못함.

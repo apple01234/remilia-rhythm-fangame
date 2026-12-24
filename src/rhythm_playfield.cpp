@@ -1,6 +1,7 @@
 #include "rhythm_playfield.h"
 
 #include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
@@ -22,6 +23,8 @@ constexpr double GOOD_MS = 120.0;
 constexpr double MISS_MS = 120.0;
 // 모든 노트가 끝나고 이만큼 지나면 chart_finished
 constexpr double END_DELAY_MS = 1500.0;
+// 키를 뗀 뒤 레인 빛줄기가 사라지는 시간(초)
+constexpr double GLOW_FADE_SEC = 0.14;
 
 // 레인 수별 기본 키 배치 (물리 키 기준)
 std::vector<Key> default_keys(int p_count) {
@@ -44,6 +47,11 @@ std::vector<Key> default_keys(int p_count) {
 void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("start", "chart"), &RhythmPlayfield::start);
 	ClassDB::bind_method(D_METHOD("stop"), &RhythmPlayfield::stop);
+	ClassDB::bind_method(D_METHOD("set_paused", "paused"), &RhythmPlayfield::set_paused);
+	ClassDB::bind_method(D_METHOD("is_paused"), &RhythmPlayfield::is_paused);
+	ClassDB::bind_method(D_METHOD("is_lane_holding", "lane"), &RhythmPlayfield::is_lane_holding);
+	ClassDB::bind_method(D_METHOD("add_hit_sound", "pcm16", "rate", "channels"), &RhythmPlayfield::add_hit_sound);
+	ClassDB::bind_method(D_METHOD("play_hit_sound", "index", "volume"), &RhythmPlayfield::play_hit_sound);
 	ClassDB::bind_method(D_METHOD("get_song_time_ms"), &RhythmPlayfield::get_song_time_ms);
 	ClassDB::bind_method(D_METHOD("get_key_count"), &RhythmPlayfield::get_key_count);
 	ClassDB::bind_method(D_METHOD("get_max_judgments"), &RhythmPlayfield::get_max_judgments);
@@ -115,6 +123,7 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 		}
 	}
 	held.assign(key_count, false);
+	glow.assign(key_count, 0.0);
 	lane_notes.assign(key_count, {});
 	lane_cursor.assign(key_count, 0);
 	notes.clear();
@@ -148,7 +157,38 @@ void RhythmPlayfield::set_volume(double p_v) {
 
 void RhythmPlayfield::stop() {
 	running = false;
+	paused = false;
 	audio.stop();
+}
+
+void RhythmPlayfield::set_paused(bool p_paused) {
+	if (!running || paused == p_paused) {
+		return;
+	}
+	paused = p_paused;
+	audio.set_paused(p_paused);
+	if (paused) {
+		return;
+	}
+	// 멈춘 동안 누르거나 뗀 키는 _input을 거치지 않았다
+	const double t = get_song_time_ms();
+	for (int lane = 0; lane < key_count && running; lane++) {
+		const bool down = Input::get_singleton()->is_physical_key_pressed(keys[lane]);
+		const bool was_down = held[lane];
+		held[lane] = down;
+		if (was_down && !down) {
+			release(lane, t);
+		}
+	}
+}
+
+bool RhythmPlayfield::is_lane_holding(int p_lane) const {
+	if (p_lane < 0 || p_lane >= key_count) {
+		return false;
+	}
+	const std::vector<int> &ids = lane_notes[p_lane];
+	const size_t cursor = lane_cursor[p_lane];
+	return cursor < ids.size() && notes[ids[cursor]].state == HOLDING;
 }
 
 double RhythmPlayfield::get_song_time_ms() const {
@@ -191,7 +231,7 @@ void RhythmPlayfield::judge(const char *p_name, float p_accuracy, int p_lane) {
 }
 
 void RhythmPlayfield::_input(const Ref<InputEvent> &p_event) {
-	if (!running) {
+	if (!running || paused) {
 		return;
 	}
 	Ref<InputEventKey> key = p_event;
@@ -278,7 +318,10 @@ void RhythmPlayfield::release(int p_lane, double p_time) {
 
 void RhythmPlayfield::_process(double p_delta) {
 	queue_redraw();
-	if (!running) {
+	for (int lane = 0; lane < key_count; lane++) {
+		glow[lane] = held[lane] && running ? 1.0 : std::max(0.0, glow[lane] - p_delta / GLOW_FADE_SEC);
+	}
+	if (!running || paused) {
 		return;
 	}
 	audio.update();
@@ -341,7 +384,12 @@ void RhythmPlayfield::_draw() {
 
 	for (int lane = 0; lane < key_count; lane++) {
 		double x = x0 + lane * w;
-		draw_rect(Rect2(x, 0, w, bottom), held[lane] ? Color(0.3, 0.12, 0.18) : Color(0.12, 0.08, 0.1));
+		draw_rect(Rect2(x, 0, w, bottom), Color(0.12, 0.08, 0.1).lerp(Color(0.24, 0.1, 0.16), glow[lane]));
+		// 누른 레인의 빛줄기. 도트 화면에 맞춰 부드러운 그라데이션 대신 계단으로 옅어진다
+		for (int i = 0; i < 10 && glow[lane] > 0.0; i++) {
+			const double fade = 1.0 - i / 10.0;
+			draw_rect(Rect2(x, judge_y - (i + 1) * 24, w, 24), Color(lane_color(lane), 0.34 * fade * fade * glow[lane]));
+		}
 		draw_line(Vector2(x, 0), Vector2(x, bottom), line_color, 2.0);
 	}
 	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, 2.0);
@@ -367,18 +415,27 @@ void RhythmPlayfield::_draw() {
 				double body_bottom = n.state == HOLDING ? judge_y : head_y;
 				tail_y = std::max(tail_y, hide_y);
 				if (body_bottom > tail_y) {
-					draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), Color(c, 0.5));
+					const bool active = n.state == HOLDING;
+					draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), Color(active ? c.lightened(0.25) : c, active ? 0.85 : 0.5));
 				}
 			}
 			if (n.state != HOLDING && head_y >= hide_y) {
 				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
+				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 4), c.lightened(0.6));
+				draw_rect(Rect2(x + 4, head_y + 6, w - 8, 4), c.darkened(0.35));
 			}
 		}
 	}
 
 	Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 	for (int lane = 0; lane < key_count; lane++) {
-		String name = key_label(keys[lane]);
-		draw_string(font, Vector2(x0 + lane * w, judge_y + 50), name, HORIZONTAL_ALIGNMENT_CENTER, w, 16);
+		// 키 모양 버튼. 누르면 내려앉고 레인 색으로 켜진다
+		const double x = x0 + lane * w;
+		const double y = judge_y + 34.0 + 3.0 * glow[lane];
+		const Color cap = Color(0.2, 0.14, 0.2).lerp(lane_color(lane), glow[lane]);
+		draw_rect(Rect2(x + 10, judge_y + 38, w - 20, 26), line_color);
+		draw_rect(Rect2(x + 10, y, w - 20, 24), cap);
+		draw_string(font, Vector2(x, y + 18), key_label(keys[lane]), HORIZONTAL_ALIGNMENT_CENTER, w, 16,
+				glow[lane] > 0.5 ? Color(0.08, 0.05, 0.1) : Color(1, 1, 1));
 	}
 }

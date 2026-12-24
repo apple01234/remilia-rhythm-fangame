@@ -108,14 +108,35 @@ bool FmodKeysounds::init_system() {
 	latency_sec = (double)block * count / rate;
 	FMOD_System_GetMasterChannelGroup(system, &master);
 	FMOD_ChannelGroup_SetVolume(master, volume);
+	r = FMOD_System_CreateChannelGroup(system, "song", &song);
+	if (r != FMOD_OK) {
+		error = fmod_error("CreateChannelGroup", r);
+		stop();
+		return false;
+	}
 	return true;
+}
+
+void FmodKeysounds::create_hit_sounds() {
+	for (HitSound &h : hit_sounds) {
+		FMOD_CREATESOUNDEXINFO info = {};
+		info.cbsize = sizeof(info);
+		info.length = (unsigned int)h.pcm.size();
+		info.numchannels = h.channels;
+		info.defaultfrequency = h.rate;
+		info.format = FMOD_SOUND_FORMAT_PCM16;
+		FMOD_MODE mode = FMOD_OPENMEMORY | FMOD_OPENRAW | FMOD_CREATESAMPLE | FMOD_LOOP_OFF | FMOD_2D;
+		if (FMOD_System_CreateSound(system, (const char *)h.pcm.ptr(), mode, &info, &h.sound) != FMOD_OK) {
+			h.sound = nullptr;
+		}
+	}
 }
 
 unsigned long long FmodKeysounds::read_clock() const {
 	unsigned long long dsp = 0;
 	unsigned long long parent = 0;
-	FMOD_ChannelGroup_GetDSPClock(master, &dsp, &parent);
-	return parent;
+	FMOD_ChannelGroup_GetDSPClock(song, &dsp, &parent);
+	return dsp;
 }
 
 int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms) {
@@ -144,6 +165,7 @@ int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms) {
 		}
 		sounds.push_back(sound);
 	}
+	create_hit_sounds();
 
 	// 소리를 모두 읽은 뒤의 클럭을 0초로 잡는다
 	start_clock = read_clock();
@@ -165,6 +187,10 @@ void FmodKeysounds::stop() {
 	}
 	system = nullptr;
 	master = nullptr;
+	song = nullptr;
+	for (HitSound &h : hit_sounds) {
+		h.sound = nullptr;
+	}
 	sounds.clear();
 	schedule.clear();
 	next_scheduled = 0;
@@ -181,7 +207,31 @@ void FmodKeysounds::play_now(int p_sound) {
 	if (system == nullptr || p_sound < 0 || p_sound >= (int)sounds.size() || sounds[p_sound] == nullptr) {
 		return;
 	}
-	FMOD_System_PlaySound(system, sounds[p_sound], nullptr, false, nullptr);
+	FMOD_System_PlaySound(system, sounds[p_sound], song, false, nullptr);
+}
+
+void FmodKeysounds::set_paused(bool p_paused) {
+	if (song != nullptr) {
+		FMOD_ChannelGroup_SetPaused(song, p_paused);
+		FMOD_System_Update(system);
+	}
+}
+
+int FmodKeysounds::add_hit_sound(const PackedByteArray &p_pcm16, int p_rate, int p_channels) {
+	hit_sounds.push_back({ p_pcm16, p_rate, p_channels, nullptr });
+	return (int)hit_sounds.size() - 1;
+}
+
+bool FmodKeysounds::play_hit_sound(int p_index, float p_volume) {
+	if (system == nullptr || p_index < 0 || p_index >= (int)hit_sounds.size() || hit_sounds[p_index].sound == nullptr) {
+		return false;
+	}
+	FMOD_CHANNEL *channel = nullptr;
+	if (FMOD_System_PlaySound(system, hit_sounds[p_index].sound, nullptr, true, &channel) != FMOD_OK) {
+		return false;
+	}
+	FMOD_Channel_SetVolume(channel, p_volume);
+	return FMOD_Channel_SetPaused(channel, false) == FMOD_OK;
 }
 
 void FmodKeysounds::update() {
@@ -196,7 +246,7 @@ void FmodKeysounds::update() {
 		}
 		// 멈춘 상태로 만들고 시작 클럭을 정한 뒤 풀어야 정확한 위치에서 시작한다
 		FMOD_CHANNEL *channel = nullptr;
-		if (FMOD_System_PlaySound(system, sounds[e.sound], nullptr, true, &channel) == FMOD_OK) {
+		if (FMOD_System_PlaySound(system, sounds[e.sound], song, true, &channel) == FMOD_OK) {
 			FMOD_Channel_SetDelay(channel, e.clock, 0, false);
 			FMOD_Channel_SetPaused(channel, false);
 		}

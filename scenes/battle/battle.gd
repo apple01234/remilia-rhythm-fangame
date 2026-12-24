@@ -12,6 +12,14 @@ const PLAYER_MAX_HP := 100.0
 const RUSH_GAIN := 4.0
 const RUSH_MAX := 5
 const RUSH_BONUS := 0.15
+## 판정선 히트 이펙트가 보이는 시간(초)
+const HIT_FX_TIME := 0.24
+const MAX_SPARKS := 72
+const COMBO_MILESTONE := 50
+## 승패를 가른 일격 뒤, 결과창이 뜨기까지 보여 주는 시간(초)
+const BLOW_TIME := 0.7
+const RESUME_COUNT := 3.0
+const HIT_FLASH := preload("res://scenes/fx/hit_flash.gdshader")
 
 var _lane_x := 140.0
 var _lane_width := 400.0
@@ -58,6 +66,21 @@ var _speed_toast_timer := 0.0
 var _miss_fx_timer := 0.0
 var _post_fx: Dictionary = {}
 var _judge_tween: Tween
+var _combo_tween: Tween
+var _hit_sounds := {} # 효과음 이름 -> 리듬 엔진에 등록한 번호
+var _sparks: Array = [] # 판정선에서 튀는 불꽃: [위치, 속도, 남은 시간, 색]
+var _hold_spark_timer := 0.0
+var _enemy_hits: Array = [] # 적 몸에 터지는 타격: [위치, 남은 시간, vfx_key]
+var _enemy_recoil := 0.0 # 적이 맞고 밀려난 정도 1 -> 0
+var _enemy_flash := 0.0
+var _enemy_lunge := 0.0 # 적이 때리려고 다가온 정도 1 -> 0
+var _player_hurt := 0.0
+var _guard_flash := 0.0
+var _enemy_trail := 1.0 # HP 막대에서 방금 깎인 부분을 뒤따라 지우는 위치
+var _player_trail := 1.0
+var _blow := 0.0 # 마지막 일격 뒤 흐른 시간. 0이면 아직
+var _blow_on_enemy := false
+@onready var _enemy := Node2D.new()
 @onready var _fx := Node2D.new()
 
 var _support: Panel
@@ -74,6 +97,8 @@ var _displayed_votes := [-1, -1, -1]
 var _paused := false
 var _pause_layer: CanvasLayer
 var _pause_list: ItemList
+var _resume_time := 0.0 # 다시 시작하기까지 남은 시간. 0이면 세는 중이 아니다
+var _resume_label: Label
 
 var _ended := false
 var _result := ""
@@ -115,6 +140,11 @@ func _ready() -> void:
 	_sprite = A.sprite("battle_sprites", def.get("enemy", "challenger"))
 	result_label.hide()
 	result_label.add_theme_stylebox_override("normal", A.make_pixel_box(A.SURFACE, A.CRIMSON, 3))
+	_enemy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_enemy.material = ShaderMaterial.new()
+	_enemy.material.shader = HIT_FLASH
+	_enemy.draw.connect(_draw_enemy)
+	add_child(_enemy)
 	# 레인 위에 그리는 효과 (판정선 빛, VFX 히트 버스트, SUDDEN+ 커버, Hit Error Bar, RUSH 테두리)
 	_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx.draw.connect(_draw_fx)
@@ -156,8 +186,10 @@ func _ready() -> void:
 	_lane_x = playfield.field_center_x - _lane_width / 2
 	combo_label.position = Vector2(_lane_x, 170)
 	combo_label.size = Vector2(_lane_width, 80)
+	combo_label.pivot_offset = combo_label.size / 2.0
 	_apply_options(_key_count)
 	_build_hud(chart)
+	_load_hit_sounds()
 	if not playfield.start(chart):
 		_show_error("오디오(FMOD)를 시작하지 못했어요. 출력 창의 오류를 확인해 주세요.")
 		return
@@ -223,7 +255,25 @@ func _build_hud(chart: RhythmChart) -> void:
 	_speed_toast = A.text($UI, "", Rect2(_lane_x, 112, _lane_width, 36), 22, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_speed_toast.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.08, 0.06, 0.14, 0.88), A.GOLD, 2))
 	_speed_toast.hide()
+	_rush.pivot_offset = _rush.size / 2.0
+	_resume_label = A.text($UI, "", Rect2(_lane_x, 250, _lane_width, 120), 88, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_resume_label.add_theme_constant_override("outline_size", 12)
+	_resume_label.add_theme_color_override("font_outline_color", A.BG_SHADOW)
+	_resume_label.hide()
 	A.text($UI, "[1/2] 배속   [F5] 재시작   [ESC] 일시정지", Rect2(656, 676, 576, 20), 14, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## 타격음은 곡과 같은 출력으로 내야 늦지 않으므로 리듬 엔진에 넘겨 둔다
+func _load_hit_sounds() -> void:
+	for id in ["hit_perfect", "hit_great", "hit_miss"]:
+		var wav := load("res://assets/sfx/%s.wav" % id) as AudioStreamWAV
+		if wav and wav.format == AudioStreamWAV.FORMAT_16_BITS:
+			_hit_sounds[id] = playfield.add_hit_sound(wav.data, wav.mix_rate, 2 if wav.stereo else 1)
+
+
+func _play_hit_sound(id: String, volume_db: float) -> void:
+	if not _hit_sounds.has(id) or not playfield.play_hit_sound(_hit_sounds[id], db_to_linear(volume_db)):
+		Game.play_sfx(id, volume_db)
 
 
 func _display_speed() -> float:
@@ -334,6 +384,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _resume_time > 0.0:
+		_tick_resume(delta)
 	if _paused:
 		return
 	if not _ended:
@@ -358,19 +410,67 @@ func _process(delta: float) -> void:
 			kept_errors.append(e)
 	_hit_errors = kept_errors
 	_rush_flash = maxf(0.0, _rush_flash - delta)
+	_tick_impact(delta)
 	if _miss_fx_timer > 0.0:
 		_miss_fx_timer = maxf(0.0, _miss_fx_timer - delta)
 		PluginBridge.set_fx(_post_fx, "aberration", 0.45 * _miss_fx_timer / 0.18)
 	queue_redraw()
+	_enemy.queue_redraw()
 	_fx.queue_redraw()
 
 
+## 맞고 때리는 반응을 원래 자리로 되돌린다
+func _tick_impact(delta: float) -> void:
+	_enemy_recoil = move_toward(_enemy_recoil, 0.0, delta / 0.16)
+	_enemy_flash = move_toward(_enemy_flash, 0.0, delta / 0.14)
+	_enemy_lunge = move_toward(_enemy_lunge, 0.0, delta / 0.22)
+	_player_hurt = move_toward(_player_hurt, 0.0, delta / 0.3)
+	_guard_flash = move_toward(_guard_flash, 0.0, delta / 0.45)
+	var follow := 1.0 - exp(-5.0 * delta)
+	_enemy_trail = maxf(enemy_hp / maxf(enemy_max_hp, 1.0), lerpf(_enemy_trail, enemy_hp / maxf(enemy_max_hp, 1.0), follow))
+	_player_trail = maxf(player_hp / player_max_hp, lerpf(_player_trail, player_hp / player_max_hp, follow))
+	if _blow > 0.0:
+		_blow += delta
+	_enemy_hits = _enemy_hits.filter(func(h: Array) -> bool:
+		h[1] -= delta
+		return h[1] > 0.0)
+	_sparks = _sparks.filter(func(s: Array) -> bool:
+		s[1].y += 900.0 * delta
+		s[0] += s[1] * delta
+		s[2] -= delta
+		return s[2] > 0.0)
+	_hold_spark_timer -= delta
+	if _hold_spark_timer <= 0.0:
+		_hold_spark_timer = 0.06
+		for lane in _key_count:
+			if not _ended and playfield.is_lane_holding(lane):
+				_spawn_sparks(lane, Color(1.0, 0.85, 0.4), 1)
+
+
+func _spawn_sparks(lane: int, color: Color, count: int) -> void:
+	var w := _lane_width / maxi(_key_count, 1)
+	for i in count:
+		if _sparks.size() >= MAX_SPARKS:
+			_sparks.pop_front()
+		_sparks.append([
+			Vector2(_lane_x + (lane + randf_range(0.25, 0.75)) * w, playfield.judge_y - 4.0),
+			Vector2(randf_range(-110.0, 110.0), randf_range(-330.0, -160.0)), randf_range(0.2, 0.36), color])
+
+
+## 다른 창으로 넘어가면 키 입력이 들어오지 않으므로 바로 멈춘다
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		_open_pause()
+
+
+## 곡, 노트, 판정을 함께 멈추고 메뉴를 연다. 다시 시작하려고 세는 중이면 메뉴로 돌아간다
 func _open_pause() -> void:
-	if _paused or _ended:
+	if _ended or (_paused and _resume_time <= 0.0):
 		return
 	_paused = true
-	playfield.set_process(false)
-	playfield.set_process_input(false)
+	_resume_time = 0.0
+	_resume_label.hide()
+	playfield.set_paused(true)
 	_pause_layer = CanvasLayer.new()
 	add_child(_pause_layer)
 	Ui.push_layer(_pause_layer, 30)
@@ -386,40 +486,73 @@ func _open_pause() -> void:
 	Game.play_sfx("cursor", -4.0)
 
 
-func _close_pause() -> void:
-	if not _paused:
-		return
-	_paused = false
+func _close_pause_menu() -> void:
 	if is_instance_valid(_pause_layer):
 		_pause_layer.queue_free()
 	_pause_layer = null
 	_pause_list = null
-	if is_instance_valid(playfield):
-		playfield.set_process(true)
-		playfield.set_process_input(true)
+
+
+func _close_pause() -> void:
+	_paused = false
+	_resume_time = 0.0
+	if _resume_label:
+		_resume_label.hide()
+	_close_pause_menu()
+
+
+## 메뉴를 닫고 숫자를 센 뒤 이어 한다. 손을 키에 올릴 시간을 준다
+func _start_resume() -> void:
+	_close_pause_menu()
+	_resume_time = RESUME_COUNT
+	_resume_label.text = "%d" % ceili(_resume_time)
+	_resume_label.show()
+
+
+func _tick_resume(delta: float) -> void:
+	var before := ceili(_resume_time)
+	_resume_time = maxf(0.0, _resume_time - delta)
+	if _resume_time <= 0.0:
+		_close_pause()
+		playfield.set_paused(false)
+	elif ceili(_resume_time) != before:
+		_resume_label.text = "%d" % ceili(_resume_time)
+		Game.play_sfx("cursor", -4.0)
+
+
+func _leave(result: String) -> void:
+	_ended = true
+	_close_pause()
+	playfield.stop()
+	finished.emit(result)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 	if _paused:
-		if event.is_action_pressed("cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
+		var key: Key = event.keycode if event is InputEventKey and event.pressed else KEY_NONE
+		if key == KEY_F5:
+			get_viewport().set_input_as_handled()
+			Game.play_sfx("confirm", -3.0)
+			_leave("retry")
+		elif _resume_time > 0.0:
+			# 세는 동안에는 레인 키(X 등)를 미리 눌러 두므로 ESC만 받는다
+			if key == KEY_ESCAPE:
+				get_viewport().set_input_as_handled()
+				_open_pause()
+		elif key == KEY_ESCAPE or event.is_action_pressed("cancel"):
 			get_viewport().set_input_as_handled()
 			Game.play_sfx("cancel", -3.0)
-			_close_pause()
+			_start_resume()
 		elif event.is_action_pressed("interact"):
 			get_viewport().set_input_as_handled()
-			var idx: int = _pause_list.get_selected_items()[0] if _pause_list and not _pause_list.get_selected_items().is_empty() else 0
+			var idx: int = _pause_list.get_selected_items()[0] if not _pause_list.get_selected_items().is_empty() else 0
 			Game.play_sfx("confirm", -3.0)
-			_close_pause()
-			if idx == 1:
-				_ended = true
-				playfield.stop()
-				finished.emit("retry")
-			elif idx == 2:
-				_ended = true
-				playfield.stop()
-				finished.emit("lose")
+			match idx:
+				0: _start_resume()
+				1: _leave("retry")
+				2: _leave("lose")
 		return
 
 	if _result != "" and event.is_action_pressed("interact"):
@@ -438,9 +571,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F5, KEY_BACKSPACE:
 				get_viewport().set_input_as_handled()
 				Game.play_sfx("confirm", -3.0)
-				_ended = true
-				playfield.stop()
-				finished.emit("retry")
+				_leave("retry")
 			KEY_ESCAPE:
 				get_viewport().set_input_as_handled()
 				_open_pause()
@@ -491,7 +622,7 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 	if accuracy > 0.0:
 		vfx_key = "hit_perfect" if judge == "PERFECT" else "hit_great"
 		if GameState.keysound_volume > 0.01:
-			Game.play_sfx("hit_perfect" if judge == "PERFECT" else "hit_great", ks_db)
+			_play_hit_sound(vfx_key, ks_db)
 		combo += 1
 		max_combo = maxi(max_combo, combo)
 		enemy_hp -= _hit_damage(accuracy, combo, rush_level) * (1.15 if _boost > 0.0 else 1.0)
@@ -506,31 +637,67 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 				rush_level += 1
 				_best_rush = maxi(_best_rush, rush_level)
 				_rush_flash = 0.6
+				_enemy_flash = 0.75
+				_pop(_rush, 1.7, 0.22)
 				Game.play_sfx("rush_up", -3.0)
+		_hit_enemy(vfx_key, accuracy)
+		_spawn_sparks(lane, _rate_color(accuracy), 6 if judge == "PERFECT" else 3)
 	else:
-		Game.play_sfx("hit_miss", -4.0)
+		_play_hit_sound("hit_miss", -4.0)
 		combo = 0
 		rush_level = 1
 		rush_gauge = 0.0
 		_displayed_time = -1
 		if _shield:
 			_shield = false
+			_guard_flash = 1.0
 			Game.play_sfx("puzzle_ok", -4.0)
 		else:
 			player_hp -= enemy_attack
 			if "onelife" in options:
 				player_hp = 0.0
 			_miss_fx_timer = 0.18
+			if enemy_attack > 0.0:
+				_enemy_lunge = 1.0
+				_player_hurt = 1.0
 	_update_stats()
 	_show_judge(accuracy, err_ms, has_err)
-	_flash[lane] = [0.18, _rate_color(accuracy), vfx_key]
-	combo_label.text = "%d" % combo if combo >= 2 else ""
+	_flash[lane] = [HIT_FX_TIME, _rate_color(accuracy), vfx_key]
+	_show_combo()
 	PluginBridge.set_fx(_post_fx, "bloom", clampf(0.16 + float(rush_level - 1) * 0.08 + minf(0.10, float(combo) * 0.0008), 0.14, 0.42))
 
 	if enemy_hp <= 0.0:
 		_finish("win")
 	elif player_hp <= 0.0:
 		_finish("lose")
+
+
+func _hit_enemy(vfx_key: String, accuracy: float) -> void:
+	_enemy_recoil = maxf(_enemy_recoil, 0.45 + 0.4 * accuracy)
+	_enemy_flash = maxf(_enemy_flash, 0.28 * accuracy)
+	if _enemy_hits.size() >= 6:
+		_enemy_hits.pop_front()
+	_enemy_hits.append([Vector2(randf_range(-52.0, 52.0), randf_range(-60.0, 56.0)), 0.18, vfx_key])
+
+
+func _show_combo() -> void:
+	combo_label.text = "%d" % combo if combo >= 2 else ""
+	if combo < 2:
+		return
+	var milestone := combo % COMBO_MILESTONE == 0
+	combo_label.add_theme_color_override("font_color", A.GOLD if milestone else Color(1, 1, 1, 0.55))
+	if milestone:
+		_rush_flash = maxf(_rush_flash, 0.6)
+	if _combo_tween:
+		_combo_tween.kill()
+	_combo_tween = _pop(combo_label, 1.6 if milestone else 1.14, 0.3 if milestone else 0.09)
+
+
+func _pop(label: Label, from: float, time: float) -> Tween:
+	label.scale = Vector2.ONE * from
+	var tween := create_tween()
+	tween.tween_property(label, "scale", Vector2.ONE, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	return tween
 
 
 func _show_judge(rate: float, err_ms := 0.0, has_err := false) -> void:
@@ -589,7 +756,6 @@ func _finish(result: String) -> void:
 	enemy_hp = maxf(enemy_hp, 0.0)
 	player_hp = maxf(player_hp, 0.0)
 	playfield.stop()
-	Game.play_sfx("battle_win" if result == "win" else "battle_lose", -2.0)
 	judge_label.hide()
 	_fast_slow_label.hide()
 	combo_label.hide()
@@ -606,6 +772,13 @@ func _finish(result: String) -> void:
 	result_label.text = "%s\n\n%s   정확도 %.2f%%%s\n최대 콤보 %d   최고 RUSH x%d\nPERFECT %d  GREAT %d  GOOD %d  MISS %d%s%s\n\n[Z] 계속" % [
 		"클리어!" if result == "win" else "폭사...", rank_of(get_accuracy()), get_accuracy(), badge, max_combo, _best_rush,
 		counts["PERFECT"], counts["GREAT"], counts["GOOD"], counts["MISS"], fs_line, reward]
+	# 곡이 끝나서 진 경우가 아니면, 음악이 끊긴 자리에 마지막 일격을 보여 준 뒤 결과를 띄운다
+	if enemy_hp <= 0.0 or player_hp <= 0.0:
+		_blow_on_enemy = result == "win"
+		_blow = 0.001
+		Game.play_sfx("finish_blow" if _blow_on_enemy else "damage", -1.0)
+		await get_tree().create_timer(BLOW_TIME).timeout
+	Game.play_sfx("battle_win" if result == "win" else "battle_lose", -2.0)
 	result_label.show()
 	# 마지막으로 누른 키가 바로 결과창을 넘기지 않도록 잠깐 기다린다.
 	await get_tree().create_timer(0.5).timeout
@@ -636,18 +809,45 @@ func _draw() -> void:
 		# BGA Dim 오버레이로 노트·캐릭터 시인성 확보
 		if GameState.bga_dim > 0.01:
 			draw_rect(Rect2(658, 158, 572, 272), Color(0.04, 0.02, 0.08, GameState.bga_dim * 0.72))
-	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
-	if _sprite:
-		draw_texture_rect(_sprite, Rect2(816, 165 - bob, 256, 256), false)
-	else:
-		Cast.draw_person(self, enemy_look, Vector2i.DOWN, 3.4, bob, Vector2(944, 318))
-	_draw_bar(Vector2(676, 480), 536, enemy_hp / maxf(enemy_max_hp, 1.0), A.RED)
-	_draw_bar(Vector2(676, 574), 536, player_hp / player_max_hp, A.MINT)
+	_draw_bar(Vector2(676, 480), 536, enemy_hp / maxf(enemy_max_hp, 1.0), _enemy_trail, A.RED)
+	var hurt_x := roundf(sin(_player_hurt * 28.0) * 6.0 * _player_hurt) if _motion_fx() else 0.0
+	_draw_bar(Vector2(676 + hurt_x, 574), 536, player_hp / player_max_hp, _player_trail, A.MINT)
+	if _guard_flash > 0.0:
+		draw_rect(Rect2(656, 524, 576, 150), Color(A.MINT, _guard_flash), false, 4)
+	elif _player_hurt > 0.0:
+		draw_rect(Rect2(656, 524, 576, 150), Color(A.RED, _player_hurt), false, 4)
 	draw_rect(Rect2(676, 608, 536, 2), A.BORDER)
 	var rush_color := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 	for i in 50:
 		var filled := rush_level == RUSH_MAX or i * 2 < rush_gauge
 		draw_rect(Rect2(588, 592 - i * 10, 20, 8), rush_color if filled else A.BORDER)
+
+
+## 화면 효과를 끄면 번쩍임과 흔들림도 뺀다
+func _motion_fx() -> bool:
+	return GameState.post_fx_mode != GameState.POST_FX_OFF
+
+
+func _draw_enemy() -> void:
+	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
+	var offset := Vector2(0, -bob)
+	var flash := _enemy_flash
+	var tint := Color.WHITE
+	if _blow > 0.0 and _blow_on_enemy:
+		# 하얗게 굳었다가 떨면서 밀려나고 어두워진다
+		var t := clampf((_blow - 0.12) / 0.4, 0.0, 1.0)
+		flash = 1.0 - t
+		offset = Vector2(sin(_blow * 90.0) * 7.0 * (1.0 - t) + 26.0 * t, 14.0 * t)
+		tint = Color.WHITE.lerp(Color(0.42, 0.36, 0.5), t)
+	elif _motion_fx():
+		offset += Vector2(12.0 * _enemy_recoil * _enemy_recoil - 34.0 * sin(_enemy_lunge * PI), 10.0 * sin(_enemy_lunge * PI))
+	offset = offset.round()
+	_enemy.modulate = tint
+	_enemy.material.set_shader_parameter("flash", flash if _motion_fx() else 0.0)
+	if _sprite:
+		_enemy.draw_texture_rect(_sprite, Rect2(Vector2(816, 165) + offset, Vector2(256, 256)), false)
+	else:
+		Cast.draw_person(_enemy, enemy_look, Vector2i.DOWN, 3.4, -offset.y, Vector2(944 + offset.x, 318))
 
 
 func _draw_fx() -> void:
@@ -660,15 +860,29 @@ func _draw_fx() -> void:
 
 	# 판정선 히트 플래시 + 픽셀아트 VFX 히트 버스트
 	for lane in _flash:
-		var t: float = clampf(float(_flash[lane][0]) / 0.18, 0.0, 1.0)
+		var t: float = clampf(float(_flash[lane][0]) / HIT_FX_TIME, 0.0, 1.0)
 		var c: Color = _flash[lane][1]
 		var vfx_key: String = _flash[lane][2]
 		var cx := _lane_x + (float(lane) + 0.5) * w
 		_fx.draw_rect(Rect2(_lane_x + lane * w, playfield.judge_y - 38, w, 76), Color(c, 0.36 * t))
 		var vtex := A.sprite("vfx", vfx_key)
 		if vtex != null:
-			var sz := lerpf(84.0, 56.0, t)
-			_fx.draw_texture_rect(vtex, Rect2(cx - sz * 0.5, playfield.judge_y - sz * 0.5, sz, sz), false, Color(1, 1, 1, t))
+			# 치는 순간 확 퍼지고, 크기를 유지한 채 끝에서 사라진다
+			var sz := (120.0 if vfx_key == "hit_perfect" else 96.0) * (1.0 - 0.5 * t * t * t)
+			_fx.draw_texture_rect(vtex, Rect2(cx - sz * 0.5, playfield.judge_y - sz * 0.5, sz, sz), false, Color(1, 1, 1, minf(1.0, t * 1.8)))
+	for lane in _key_count:
+		if not _ended and playfield.is_lane_holding(lane):
+			var glow := A.sprite("vfx", "hit_great")
+			var sz := 88.0 if Time.get_ticks_msec() / 60 % 2 == 0 else 72.0
+			if glow != null:
+				_fx.draw_texture_rect(glow, Rect2(_lane_x + (lane + 0.5) * w - sz * 0.5, playfield.judge_y - sz * 0.5, sz, sz), false, Color(1, 1, 1, 0.8))
+	for s in _sparks:
+		_fx.draw_rect(Rect2((s[0] / 2.0).round() * 2.0, Vector2(4, 4)), Color(s[3], clampf(s[2] / 0.12, 0.0, 1.0)))
+	for h in _enemy_hits:
+		var tex := A.sprite("vfx", h[2])
+		if tex != null:
+			var sz: float = 96.0 * (1.0 - 0.4 * h[1] / 0.18)
+			_fx.draw_texture_rect(tex, Rect2(Vector2(944, 293) + h[0] - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, h[1] / 0.18))
 
 	# 실시간 판정 오차 바 (Hit Error Bar: 좌=FAST 청록, 중앙=PERFECT 금색, 우=SLOW 진홍)
 	if GameState.show_hit_error and not _ended:
@@ -690,8 +904,9 @@ func _draw_fx() -> void:
 			_fx.draw_rect(Rect2(x, 0, 6, 720), color.lightened(_rush_flash))
 
 
-func _draw_bar(pos: Vector2, width: float, ratio: float, color: Color) -> void:
+func _draw_bar(pos: Vector2, width: float, ratio: float, trail: float, color: Color) -> void:
 	draw_rect(Rect2(pos, Vector2(width, 18)), A.BG_SHADOW)
+	draw_rect(Rect2(pos, Vector2(roundf(width * clampf(trail, 0, 1)), 18)), A.INK)
 	draw_rect(Rect2(pos, Vector2(roundf(width * clampf(ratio, 0, 1)), 18)), color)
 	for i in range(1, 20):
 		draw_rect(Rect2(pos + Vector2(roundf(width * i / 20), 0), Vector2(2, 18)), A.SURFACE)
