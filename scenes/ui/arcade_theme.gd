@@ -105,11 +105,18 @@ static func sprite(folder: String, id: String) -> Texture2D:
 	return tex
 
 
+static func draw_pixel_shadow(ci: CanvasItem, center := Vector2(0, 18)) -> void:
+	var col := Color(0, 0, 0, 0.28)
+	ci.draw_rect(Rect2(center + Vector2(-12, -1), Vector2(24, 2)), col)
+	ci.draw_rect(Rect2(center + Vector2(-10, -3), Vector2(20, 6)), col)
+	ci.draw_rect(Rect2(center + Vector2(-6, -4), Vector2(12, 8)), col)
+
+
 static func draw_field_sprite(ci: CanvasItem, id: String, facing: Vector2i, bob := 0.0) -> bool:
 	var tex := sprite("sprites", id)
 	if tex == null:
 		return false
-	ci.draw_circle(Vector2(0, 18), 12, Color(0, 0, 0, 0.28))
+	draw_pixel_shadow(ci)
 	var flip := facing == Vector2i.LEFT
 	var rect := Rect2(-24, -28 - bob, 48, 48)
 	if flip:

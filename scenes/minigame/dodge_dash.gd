@@ -283,9 +283,10 @@ func _draw_arena() -> void:
 		_canvas.draw_line(Vector2(0, y), Vector2(ARENA.size.x, y), Color(1, 1, 1, 0.04))
 	_canvas.draw_rect(ARENA, ArcadeTheme.BORDER, false, 2)
 
-	# 대시 잔상
+	# 대시 잔상 (픽셀 블록)
 	for a in _afterimages:
-		_canvas.draw_circle(a[0], 14.0, Color(ArcadeTheme.MINT, float(a[1]) * 1.4))
+		var ap: Vector2 = Vector2(a[0]).snapped(Vector2(2, 2))
+		_canvas.draw_rect(Rect2(ap - Vector2(10, 14), Vector2(20, 28)), Color(ArcadeTheme.MINT, float(a[1]) * 1.4))
 
 	# 코인
 	for c in _coins_list:
@@ -293,8 +294,10 @@ func _draw_arena() -> void:
 		if _coin_tex != null:
 			_canvas.draw_texture_rect(_coin_tex, Rect2(p - Vector2(12, 12), Vector2(24, 24)), false)
 		else:
-			_canvas.draw_circle(p, 10.0, ArcadeTheme.GOLD)
-			_canvas.draw_circle(p, 6.0, Color("#fff3b0"))
+			var cp := p.snapped(Vector2(2, 2))
+			_canvas.draw_rect(Rect2(cp - Vector2(8, 10), Vector2(16, 20)), ArcadeTheme.GOLD)
+			_canvas.draw_rect(Rect2(cp - Vector2(10, 8), Vector2(20, 16)), ArcadeTheme.GOLD)
+			_canvas.draw_rect(Rect2(cp - Vector2(4, 6), Vector2(8, 12)), Color("#fff3b0"))
 
 	# 별똥별
 	for m in _meteors:
@@ -311,8 +314,11 @@ func _draw_arena() -> void:
 			else:
 				_canvas.draw_texture_rect(_star_tex, Rect2(p - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), false)
 		else:
-			_canvas.draw_circle(p, r, Color("#ff476f"))
-			_canvas.draw_circle(p, r * 0.55, Color("#ffd166"))
+			var mp := p.snapped(Vector2(2, 2))
+			var rs := roundf(r)
+			_canvas.draw_rect(Rect2(mp - Vector2(rs - 2, rs), Vector2((rs - 2) * 2.0, rs * 2.0)), Color("#ff476f"))
+			_canvas.draw_rect(Rect2(mp - Vector2(rs, rs - 2), Vector2(rs * 2.0, (rs - 2) * 2.0)), Color("#ff476f"))
+			_canvas.draw_rect(Rect2(mp - Vector2(rs * 0.5, rs * 0.5), Vector2(rs, rs)), Color("#ffd166"))
 
 	# 플레이어 (현재 장착 스킨 반영)
 	var blink := _invuln > 0.0 and int(_invuln * 16.0) % 2 == 0
@@ -320,7 +326,8 @@ func _draw_arena() -> void:
 		var frame_key := "up_0" if _facing == Vector2i.UP else ("left_0" if _facing.x != 0 else "down_0")
 		var tex := Skins.get_player_frame(frame_key, GameState.equipped_char_skin)
 		if _dash_timer > 0.0:
-			_canvas.draw_arc(_player_pos, 22.0, 0.0, TAU, 24, ArcadeTheme.MINT, 2.5)
+			var pp := _player_pos.snapped(Vector2(2, 2))
+			_canvas.draw_rect(Rect2(pp - Vector2(20, 20), Vector2(40, 40)), ArcadeTheme.MINT, false, 2.0)
 		if tex != null:
 			var rect := Rect2(_player_pos - Vector2(20, 22), Vector2(40, 40))
 			if _facing == Vector2i.RIGHT:
@@ -330,7 +337,7 @@ func _draw_arena() -> void:
 			else:
 				_canvas.draw_texture_rect(tex, rect, false)
 		else:
-			_canvas.draw_circle(_player_pos, 14.0, ArcadeTheme.CRIMSON)
+			_canvas.draw_rect(Rect2(_player_pos.snapped(Vector2(2, 2)) - Vector2(12, 12), Vector2(24, 24)), ArcadeTheme.CRIMSON)
 	# 대시 쿨다운 미니 바
 	var ready_ratio := 1.0 - clampf(_dash_cd / DASH_CD, 0.0, 1.0)
 	_canvas.draw_rect(Rect2(_player_pos.x - 16, _player_pos.y + 20, 32, 4), Color(0, 0, 0, 0.6))

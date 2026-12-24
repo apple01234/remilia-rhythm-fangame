@@ -349,7 +349,7 @@ func _draw() -> void:
 	var bob := 2.0 if _is_striding() else 0.0
 	var tex := Skins.get_player_frame(String(info[0]), GameState.equipped_char_skin)
 	if tex != null:
-		draw_circle(Vector2(0, 18), 12, Color(0, 0, 0, 0.28))
+		ArcadeTheme.draw_pixel_shadow(self)
 		var rect := Rect2(-24, -28 - bob, 48, 48)
 		if bool(info[1]):
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))

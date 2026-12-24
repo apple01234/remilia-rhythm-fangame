@@ -127,8 +127,8 @@ func _draw() -> void:
 			draw_rect(Rect2(-12, -18, 24, 16), look.get("body", Color.CYAN))
 			draw_rect(Rect2(-12, 4, 24, 4), Color(0.4, 0.4, 0.45))
 		"boulder":
-			draw_circle(Vector2(0, 2), 20, Color(0.45, 0.42, 0.4))
-			draw_circle(Vector2(-6, -4), 8, Color(0.6, 0.57, 0.55))
+			_pixel_disc(Vector2(0, 2), 18, Color(0.45, 0.42, 0.4))
+			_pixel_disc(Vector2(-6, -4), 8, Color(0.6, 0.57, 0.55))
 		"plate":
 			var pressed := _plate_pressed()
 			draw_rect(Rect2(-18, -18, 36, 36), Color(0.3, 0.28, 0.26))
@@ -137,7 +137,7 @@ func _draw() -> void:
 			var on: bool = GameState.flag(data["flag"])
 			draw_rect(Rect2(-14, 6, 28, 10), Color(0.3, 0.3, 0.32))
 			draw_line(Vector2(0, 10), Vector2(14 if on else -14, -16), Color(0.6, 0.6, 0.65), 4)
-			draw_circle(Vector2(14 if on else -14, -16), 6, Color(0.9, 0.2, 0.2) if on else Color(0.5, 0.5, 0.5))
+			_pixel_disc(Vector2(14 if on else -14, -16), 6, Color(0.9, 0.2, 0.2) if on else Color(0.5, 0.5, 0.5))
 		"gate":
 			if is_blocking():
 				for x in range(-20, 24, 8):
@@ -165,15 +165,15 @@ func _draw() -> void:
 		"pad":
 			var targets: Array = data["targets"]
 			var i := int(_time / data["period"]) % targets.size()
-			draw_circle(Vector2.ZERO, 20, Color(0.15, 0.1, 0.2))
+			_pixel_disc(Vector2.ZERO, 20, Color(0.15, 0.1, 0.2))
 			for k in targets.size():
 				var a := TAU * k / targets.size() - PI / 2
 				var on := k == i
-				draw_circle(Vector2(cos(a), sin(a)) * 13, 5 if on else 3, Color.from_hsv(float(k) / targets.size(), 0.7, 1.0) if on else Color(0.5, 0.5, 0.5))
+				_pixel_disc(Vector2(cos(a), sin(a)) * 13, 4 if on else 2, Color.from_hsv(float(k) / targets.size(), 0.7, 1.0) if on else Color(0.5, 0.5, 0.5))
 			draw_string(ThemeDB.fallback_font, Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 		"portal":
 			for k in 3:
-				draw_arc(Vector2.ZERO, 8 + k * 6 + sin(_time * 3 + k) * 2, 0, TAU, 24, Color(0.9, 0.2, 0.35, 0.8 - k * 0.2), 3)
+				_pixel_ring(Vector2.ZERO, 8 + k * 6 + sin(_time * 3 + k) * 2, Color(0.9, 0.2, 0.35, 0.8 - k * 0.2))
 		"note":
 			var lit: bool = data.get("lit", false)
 			draw_rect(Rect2(-20, -20, 40, 40), Color(0.12, 0.08, 0.12))
@@ -188,6 +188,22 @@ func _draw() -> void:
 			var tip := Vector2(d) * 14
 			var side := Vector2(-d.y, d.x) * 8
 			draw_colored_polygon(PackedVector2Array([tip, -Vector2(d) * 2 + side, -Vector2(d) * 2 - side]), Color(1, 1, 1, 0.5))
+
+
+func _pixel_disc(center: Vector2, radius: float, color: Color) -> void:
+	var c := center.snapped(Vector2(2, 2))
+	var r := maxf(2.0, snappedf(radius, 2.0))
+	draw_rect(Rect2(c - Vector2(r - 2.0, r), Vector2((r - 2.0) * 2.0, r * 2.0)), color)
+	draw_rect(Rect2(c - Vector2(r, r - 2.0), Vector2(r * 2.0, (r - 2.0) * 2.0)), color)
+
+
+func _pixel_ring(center: Vector2, radius: float, color: Color) -> void:
+	var c := center.snapped(Vector2(2, 2))
+	var r := maxf(4.0, snappedf(radius, 2.0))
+	draw_rect(Rect2(c + Vector2(-r + 2.0, -r), Vector2((r - 2.0) * 2.0, 2.0)), color)
+	draw_rect(Rect2(c + Vector2(-r + 2.0, r - 2.0), Vector2((r - 2.0) * 2.0, 2.0)), color)
+	draw_rect(Rect2(c + Vector2(-r, -r + 2.0), Vector2(2.0, (r - 2.0) * 2.0)), color)
+	draw_rect(Rect2(c + Vector2(r - 2.0, -r + 2.0), Vector2(2.0, (r - 2.0) * 2.0)), color)
 
 
 func _plate_pressed() -> bool:

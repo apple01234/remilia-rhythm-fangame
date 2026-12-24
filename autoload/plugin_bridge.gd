@@ -372,7 +372,7 @@ func spawn_vector_ellipse(parent: Node, pos: Vector2, size: Vector2, fill: Color
 		line.default_color = stroke
 		line.width = stroke_width
 		line.closed = true
-		line.antialiased = true
+		line.antialiased = false
 		svs.add_child(line)
 		set_prop(svs, "line", line)
 		set_prop(svs, "stroke_color", stroke)
@@ -410,7 +410,7 @@ func spawn_vector_curve(parent: Node, points: PackedVector2Array, stroke: Color,
 		line.default_color = stroke
 		line.width = stroke_width
 		line.closed = closed
-		line.antialiased = true
+		line.antialiased = false
 		svs.add_child(line)
 		set_prop(svs, "line", line)
 		set_prop(svs, "stroke_color", stroke)

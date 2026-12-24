@@ -278,8 +278,11 @@ func _draw_game() -> void:
 	var bobber := Vector2(POND_RECT.position.x + 265, POND_RECT.position.y + 166 + _bobber_y)
 	_canvas.draw_line(Vector2(POND_RECT.position.x + 12, POND_RECT.position.y + 110), rod_tip, Color("#8b5a2b"), 5.0)
 	_canvas.draw_line(rod_tip, bobber, Color(0.92, 0.96, 1.0, 0.82), 1.5)
-	_canvas.draw_circle(bobber + Vector2(0, 4), 8.0, Color(0.95, 0.28, 0.35))
-	_canvas.draw_circle(bobber + Vector2(0, -1), 7.0, Color.WHITE)
+	_canvas.draw_rect(Rect2(bobber.x - 6, bobber.y - 6, 12, 6), Color.WHITE)
+	_canvas.draw_rect(Rect2(bobber.x - 8, bobber.y - 4, 16, 4), Color.WHITE)
+	_canvas.draw_rect(Rect2(bobber.x - 8, bobber.y, 16, 4), Color(0.95, 0.28, 0.35))
+	_canvas.draw_rect(Rect2(bobber.x - 6, bobber.y + 4, 12, 4), Color(0.95, 0.28, 0.35))
+	_canvas.draw_rect(Rect2(bobber.x - 4, bobber.y - 4, 2, 2), Color(1.0, 0.96, 0.96))
 	if _state == "bite":
 		_canvas.draw_rect(Rect2(bobber.x - 12, bobber.y - 54, 24, 34), ArcadeTheme.GOLD)
 		_canvas.draw_string(ThemeDB.fallback_font, Vector2(bobber.x - 7, bobber.y - 28), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ArcadeTheme.BG_SHADOW)
