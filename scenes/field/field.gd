@@ -10,6 +10,8 @@ const MARKS := "0123456789@$%&!?+<>{}()[]/;_"
 ## 바닥 타일 위에 별도 투명 스프라이트 레이어로 올리는 오브젝트 문자 -> objects 아틀라스 키
 const OBJECT_TILES := {
 	"T": "T",
+	"D": "D",
+	"-": "dash",
 	"^": "pine",
 	"*": "crystal",
 	"K": "K",
@@ -20,7 +22,7 @@ const OBJECT_TILES := {
 }
 ## 출구, 도착 칸, 문 표시. 사람이나 물건이 서지 않는 칸이라 길을 이어 그린다
 const EXIT_MARKS := "<>{}()[]?"
-const FLOOR_CANDIDATES := [".", ",", "S", "c", "G", "t", "F", "A", "I", "=", "C", "B", "r", "-"]
+const FLOOR_CANDIDATES := [".", ",", "S", "c", "G", "t", "F", "A", "I", "=", "C", "B", "r"]
 
 var map_id := ""
 ## 들어올 칸. Vector2i 또는 표시 문자(String)
@@ -340,8 +342,19 @@ func _fill_path_corners(visual_rows: Array) -> void:
 
 
 func _floor_under(tile_rows: Array, cell: Vector2i) -> String:
+	var tile := _read_tile(tile_rows, cell)
+	if tile == "-":
+		return "A"
+	if tile == "T":
+		return "."
+	if tile == "D":
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var adj := _read_tile(tile_rows, cell + d)
+			if adj in ["W", "w", "X", "#"]:
+				return adj
+		return "W"
 	# 가드레일은 도로 끝에 줄지어 서므로, 한 칸이라도 아스팔트와 닿으면 모두 아스팔트 위에 세운다
-	if _read_tile(tile_rows, cell) == "|":
+	if tile == "|":
 		for d in [Vector2i.UP, Vector2i.DOWN]:
 			if _read_tile(tile_rows, cell + d) == "A":
 				return "A"
@@ -352,7 +365,7 @@ func _floor_under(tile_rows: Array, cell: Vector2i) -> String:
 		if n == ",":
 			n = "."
 		# 길, 카펫, 선로는 물건 양옆으로 이어질 때만 깐다. 한쪽만 닿으면 물건 밑에 끊긴 조각이 보인다
-		if n in ["=", "C", "B", "r", "-"] and _read_tile(tile_rows, cell - d) != n:
+		if n in ["=", "C", "B", "r"] and _read_tile(tile_rows, cell - d) != n:
 			continue
 		if n in FLOOR_CANDIDATES:
 			counts[n] = int(counts.get(n, 0)) + (2 if d.x == 0 or d.y == 0 else 1)
@@ -362,6 +375,8 @@ func _floor_under(tile_rows: Array, cell: Vector2i) -> String:
 		if int(counts[k]) > best_score:
 			best_score = int(counts[k])
 			best = k
+	if best_score < 0 and tile == "^":
+		return "S"
 	return best
 
 

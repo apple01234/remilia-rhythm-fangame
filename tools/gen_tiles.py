@@ -14,6 +14,18 @@ SIZE = 48
 COLUMNS = 8
 CHARS = ".,=T~WRDF#:rA-|SI^BsGKc*tXCPOnLw"
 CONNECTED = "=C~Br"
+OBJECT_SPRITES = {
+    "T": "T",
+    "D": "D",
+    "-": "dash",
+    "|": "guard",
+    "^": "pine",
+    "K": "K",
+    "*": "crystal",
+    "P": "P",
+    "n": "n",
+    "L": "L",
+}
 NORTH, EAST, SOUTH, WEST = 1, 2, 4, 8
 DIRECTIONS = (
     (NORTH, (24, -1)),
@@ -164,14 +176,6 @@ def main() -> None:
     tiles = {symbol: scale(image) for symbol, image in original.items()}
     # Crop the interior of the source asphalt, whose shoulders are vertical.
     tiles["A"] = smooth_edges(scale(original["A"].crop((9, 1, 56, 71))))
-    tiles["-"] = tiles["A"].copy()
-    dash = ImageDraw.Draw(tiles["-"])
-    dash.rectangle((7, 22, 35, 26), fill="#a78842")
-    dash.rectangle((8, 22, 34, 24), fill="#e3c175")
-    # Keep the horizontal guardrail over the same asphalt.
-    guard = tiles["A"].copy()
-    guard.paste(tiles["|"].crop((0, 17, 48, 34)), (0, 17))
-    tiles["|"] = guard
     for symbol in ".,~SscFt":
         tiles[symbol] = smooth_edges(tiles[symbol])
     # The source has a light frame around the ice. Keep its interior texture.
@@ -190,11 +194,19 @@ def main() -> None:
         "B": lambda mask: trim(deck, railing, mask),
         "r": lambda mask: rail(tiles[":"], mask),
     }
+    # Replace object/overlay cells with their transparent sprites so no baked backgrounds remain.
+    objects_dir = ROOT / "assets" / "objects"
+    for symbol, obj_key in OBJECT_SPRITES.items():
+        obj_img = Image.open(objects_dir / f"{obj_key}.png").convert("RGBA")
+        if obj_img.size != (SIZE, SIZE):
+            obj_img = obj_img.resize((SIZE, SIZE), Image.Resampling.NEAREST)
+        tiles[symbol] = obj_img
     entries = [tiles[c] for c in CHARS]
     entries.extend(build_variant[c](mask) for c in CONNECTED for mask in range(16))
-    atlas = Image.new("RGB", (SIZE * COLUMNS, SIZE * ((len(entries) + COLUMNS - 1) // COLUMNS)))
+    atlas = Image.new("RGBA", (SIZE * COLUMNS, SIZE * ((len(entries) + COLUMNS - 1) // COLUMNS)), (0, 0, 0, 0))
     for index, tile in enumerate(entries):
-        atlas.paste(tile, (index % COLUMNS * SIZE, index // COLUMNS * SIZE))
+        tile_rgba = tile.convert("RGBA")
+        atlas.paste(tile_rgba, (index % COLUMNS * SIZE, index // COLUMNS * SIZE))
     atlas.save(folder / "tiles.png", optimize=True)
     print(f"{len(CHARS)} base tiles, {len(entries) - len(CHARS)} connected variants")
 
