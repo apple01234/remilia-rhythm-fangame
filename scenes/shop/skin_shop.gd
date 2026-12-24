@@ -141,20 +141,29 @@ func _draw_preview() -> void:
 		var lcol: Color = info.get("light", Color.WHITE)
 		_preview.draw_rect(Rect2(12, sz.y - 16, sz.x - 24, 6), lcol)
 	else:
-		# 4K 노트 미니 미리보기
+		# 4K 노트 미니 미리보기 (써클/바형 자동 구분)
 		var outer: Color = info["outer"]
 		var inner: Color = info["inner"]
+		var is_circle := int(info.get("shape", 0)) == 1
 		var cols := [outer, inner, inner, outer]
 		var lw := 36.0
 		var x0 := (sz.x - lw * 4.0) * 0.5
 		for lane in 4:
 			var lx := x0 + lane * lw
 			_preview.draw_rect(Rect2(lx, 18, lw - 2, sz.y - 36), Color(0.12, 0.08, 0.14))
-			var ny := 42.0 + lane * 20.0
+			var ny := 46.0 + lane * 22.0
 			var c: Color = cols[lane]
-			_preview.draw_rect(Rect2(lx + 3, ny, lw - 8, 14), c)
-			_preview.draw_rect(Rect2(lx + 3, ny, lw - 8, 3), c.lightened(0.55))
-		_preview.draw_rect(Rect2(x0, sz.y - 34, lw * 4.0 - 2, 5), ArcadeTheme.GOLD)
+			if is_circle:
+				var cx := lx + (lw - 2) * 0.5
+				_preview.draw_circle(Vector2(cx, ny), 12.5, Color(0.06, 0.04, 0.09))
+				_preview.draw_circle(Vector2(cx, ny), 11.0, c)
+				_preview.draw_circle(Vector2(cx, ny), 6.5, c.lightened(0.45))
+				_preview.draw_arc(Vector2(cx, sz.y - 32.0), 11.0, 0.0, TAU, 24, c, 2.0)
+			else:
+				_preview.draw_rect(Rect2(lx + 3, ny, lw - 8, 14), c)
+				_preview.draw_rect(Rect2(lx + 3, ny, lw - 8, 3), c.lightened(0.55))
+		if not is_circle:
+			_preview.draw_rect(Rect2(x0, sz.y - 34, lw * 4.0 - 2, 5), ArcadeTheme.GOLD)
 
 
 func _input(event: InputEvent) -> void:

@@ -1,5 +1,5 @@
 extends MapScript
-## 사돌 마을: 거점. 단말기(자유곡, 싱크 보정, V-ARCHIVE), 미니게임, 룰렛 상점, 트기장, 래더 게이트.
+## 사돌 마을: 거점. 단말기(싱크 보정, V-ARCHIVE), 미니게임, 룰렛 상점, 트기장, 래더 게이트.
 ## 전투: b02 광산 수습생(튜토리얼), b05 사돌이
 
 
@@ -17,7 +17,7 @@ func layout() -> Array:
 		"T...=......=..........=...TTTT",
 		"T===========================9>",
 		"T........=.............=...TTT",
-		"T.4..5...=......%......=.....T",
+		"T....5...=......%......=.....T",
 		"T........=......+......=.....T",
 		"T..6.....=....,....7...=..8..T",
 		"T.~~~~...=.............=.....T",
@@ -49,7 +49,6 @@ func setup() -> void:
 		"나도 크면 REMILIA처럼 4버튼 고수가 될 거야!",
 	])
 	person("villager", at("3"), talk_villager)
-	terminal(at("4"), Color(0.3, 0.9, 1.0), free_play_terminal)
 	terminal(at("5"), Color(0.4, 1.0, 0.5), calibration_terminal)
 	terminal(at("8"), Color(0.75, 0.45, 1.0), varchive_terminal)
 	terminal(Vector2i(26, 12), Color(1.0, 0.72, 0.25), dodge_terminal)
@@ -90,11 +89,6 @@ func talk_postman() -> void:
 	unmark("postman")
 	take_item("letters")
 	give_points(200)
-
-
-func free_play_terminal() -> void:
-	await narrate(["자유곡 단말기. 원하는 곡으로 연습할 수 있다. (기록과 포인트는 없다)", "osz 파일이나 BMS 폴더를 user://songs에 넣으면 여기에 나온다."])
-	await free_play()
 
 
 func calibration_terminal() -> void:

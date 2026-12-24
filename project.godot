@@ -379,6 +379,7 @@ ss2d/version="3.3.2"
 config/name="Show to the Remilia"
 run/main_scene="res://scenes/title/title.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+run/max_fps=240
 
 [audio]
 
@@ -403,6 +404,7 @@ LitManager="*res://addons/lit/runtime/lit_manager.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/vsync/vsync_mode=0
 
 [editor_plugins]
 

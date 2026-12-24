@@ -35,7 +35,7 @@ var marks: Dictionary = {} # 표시 문자 -> [Vector2i, ...]
 
 var _cam_profile: Dictionary = {}
 var _cam_base_zoom := 1.7
-var _look_ahead_px := 18.0
+var _look_ahead_px := 10.0
 var _look_offset := Vector2.ZERO
 var _shake_amp := 0.0
 var _shake_time := 0.0
@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 	var target_look := Vector2(player.facing) * _look_ahead_px
 	if Dialogue.is_open:
 		target_look *= 0.25
-	_look_offset = _look_offset.lerp(target_look, minf(1.0, delta * 5.5))
+	_look_offset = _look_offset.lerp(target_look, 1.0 - exp(-7.5 * delta))
 
 	# 카메라 흔들림(사고, 광산 진동 등)
 	var shake_vec := Vector2.ZERO

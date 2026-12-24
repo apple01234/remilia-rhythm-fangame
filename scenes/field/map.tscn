@@ -22,4 +22,4 @@ script = ExtResource("2")
 
 [node name="Camera2D" type="Camera2D" parent="Actors/Player" unique_id=935885678]
 position_smoothing_enabled = true
-position_smoothing_speed = 7.5
+position_smoothing_speed = 11.5

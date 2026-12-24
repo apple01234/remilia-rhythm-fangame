@@ -110,6 +110,16 @@ const NOTE_SKINS := {
 		"outer": Color(0.42, 0.98, 0.82),
 		"inner": Color(0.96, 0.38, 0.88),
 	},
+	"note_circle_prism": {
+		"name": "스칼렛 써클 노트",
+		"shop": "town",
+		"price": 120,
+		"index": 1,
+		"shape": 1,
+		"desc": "둥근 아케이드/리듬 원형 노트! 어떤 배속에서도 겹침 없이 선명하게 읽혀요.",
+		"outer": Color(0.98, 0.92, 0.90),
+		"inner": Color(0.95, 0.24, 0.38),
+	},
 }
 
 const SHOP_TITLES := {

@@ -9,19 +9,24 @@ const CALIBRATION := preload("res://scenes/calibration/calibration.tscn")
 const DESCRIPTIONS := [
 	"소리 출력 방식이에요. ASIO 장치가 없으면 자동으로 WASAPI나 기본 출력으로 넘어갑니다.",
 	"오디오 버퍼 크기예요. 낮출수록 입력 지연이 줄어듭니다. (32~128 추천, 소리가 끊기면 256)",
+	"최대 주사율(FPS)을 설정합니다. (기본 240 FPS, 60은 수직 동기화 사용)",
 	"메트로놈 박자에 맞춰 눌러 오디오 싱크(ms)를 맞춥니다. [Z]로 측정 화면을 열어요.",
 	"노트가 보이는 위치만 미세하게 맞춥니다. (+면 노트가 늦게 보이고, -면 빨리 보여요)",
-	"노트 내려오는 속도예요. ←→나 플레이 중 [1]/[2] 키로 한 번에 0.1(1칸)씩 조절합니다.",
+	"DJMAX 기준 보정 배속이에요. ←→나 플레이 중 [1]/[2] 키로 0.1(1칸)씩 조절합니다. (1.0~12.0)",
 	"4K 키 배치예요. ←→로 프리셋을 고르거나, [Z]를 눌러 원하는 키 4개를 직접 지정하세요!",
+	"노트 모양을 바형(BAR) 또는 써클(CIRCLE)로 바꿉니다. 어떤 색상 스킨에도 바로 적용돼요.",
+	"키를 누를 때 레인 위로 올라오는 키빔 빛줄기를 켜거나 끕니다.",
 	"플레이 배경(BGA)을 어둡게 눌러 노트가 더 잘 보이게 합니다. (0% ~ 95%)",
 	"레인 위쪽을 가리는 SUDDEN+ 커버예요. 시선 고정할 때 유용합니다. (0% ~ 50%)",
 	"판정선 세로 위치를 위아래로 맞춥니다. (-60px ~ +40px)",
-	"100%가 아닐 때 빠른지(FAST) 느린지(SLOW) 함께 보여 줍니다.",
-	"판정선 아래에 실시간 타이밍 오차 바를 띄웁니다.",
+	"콤보 숫자가 표시되는 세로 위치를 조정합니다. (-120px ~ +200px)",
+	"정확도(%) 판정 글씨가 표시되는 세로 위치를 조정합니다. (-200px ~ +140px)",
+	"바형 FAST/SLOW 타이밍 인디케이터의 세로 위치를 조정합니다. (-260px ~ +60px)",
+	"텍스트 패슬 가이드를 대체하는 바형 FAST/SLOW 판정 인디케이터를 켜거나 끕니다.",
 	"전체 음량을 조절합니다.",
 	"노트 칠 때 나는 타격음 볼륨을 조절합니다.",
 	"표준은 조명·빛 번짐이 켜지고, 아케이드 CRT는 옛 오락실 화면처럼 보입니다. 버벅이면 끄세요.",
-	"치지직 등 시청자 응원 투표 설정을 엽니다.",
+	"치지직 후원 연동 및 패널티 리허설 설정을 엽니다.",
 	"설정을 저장하고 이전 화면으로 돌아갑니다.",
 ]
 
@@ -39,7 +44,7 @@ func _ready() -> void:
 	dim.color = Color(0.04, 0.03, 0.07, 0.76)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var v := Ui.make_panel(self, Rect2(200, 56, 880, 608), "게임 설정")
+	var v := Ui.make_panel(self, Rect2(180, 40, 920, 640), "게임 설정")
 	_list = Ui.item_list([])
 	v.add_child(_list)
 	_desc = Ui.label("", 17, ArcadeTheme.GOLD)
@@ -89,25 +94,34 @@ func _key_preset_label() -> String:
 	return GameState.KEY_PRESET_NAMES[GameState.key_preset]
 
 
+func _fps_label() -> String:
+	return "무제한" if GameState.max_fps == 0 else "%d FPS" % GameState.max_fps
+
+
 func _refresh() -> void:
 	var sel := _list.get_selected_items()
 	var idx := sel[0] if not sel.is_empty() else 0
 	_list.clear()
 	_list.add_item("오디오 출력 방식   ◀ %s ▶" % GameState.AUDIO_MODES[GameState.audio_output_mode])
 	_list.add_item("오디오 버퍼 크기   ◀ %d samples ▶" % GameState.dsp_buffer_size)
+	_list.add_item("최대 주사율 (FPS)   ◀ %s ▶" % _fps_label())
 	_list.add_item("오디오 싱크 보정   (현재 %+d ms)  [Z 측정]" % roundi(GameState.audio_offset_ms))
 	_list.add_item("시각 판정 오프셋   ◀ %+d ms ▶" % roundi(GameState.visual_offset_ms))
 	_list.add_item("노트 배속 (SPEED)   ◀ %.1f ▶" % GameState.display_speed())
 	_list.add_item("4K 키 배치   ◀ %s ▶  [Z 직접 지정]" % _key_preset_label())
+	_list.add_item("노트 모양   ◀ %s ▶" % GameState.NOTE_SHAPES[GameState.note_shape])
+	_list.add_item("키빔 표시   ◀ %s ▶" % ("ON" if GameState.key_beam else "OFF"))
 	_list.add_item("배경 어둡기 (BGA DIM)   ◀ %d%% ▶" % roundi(GameState.bga_dim * 100.0))
 	_list.add_item("레인 커버 (SUDDEN+)   ◀ %d%% ▶" % roundi(GameState.lane_cover * 100.0))
 	_list.add_item("판정선 높이   ◀ %+d px ▶" % roundi(GameState.judge_line_offset))
-	_list.add_item("FAST / SLOW 표시   ◀ %s ▶" % ("ON" if GameState.show_fast_slow else "OFF"))
-	_list.add_item("판정 오차 바 (Hit Error)   ◀ %s ▶" % ("ON" if GameState.show_hit_error else "OFF"))
+	_list.add_item("콤보 표시 위치   ◀ %+d px ▶" % roundi(GameState.combo_y_offset))
+	_list.add_item("판정 표시 위치   ◀ %+d px ▶" % roundi(GameState.judge_y_offset))
+	_list.add_item("인디케이터 위치   ◀ %+d px ▶" % roundi(GameState.indicator_y_offset))
+	_list.add_item("바형 판정 인디케이터   ◀ %s ▶" % ("ON" if GameState.show_hit_error else "OFF"))
 	_list.add_item("전체 음량   ◀ %d%% ▶" % roundi(GameState.volume * 100.0))
 	_list.add_item("타격음 볼륨   ◀ %d%% ▶" % roundi(GameState.keysound_volume * 100.0))
 	_list.add_item("화면 효과   ◀ %s ▶" % GameState.POST_FX_MODES[GameState.post_fx_mode])
-	_list.add_item("시청자 참여 설정   [Z 열기]")
+	_list.add_item("시청자 후원 설정   [Z 열기]")
 	_list.add_item("닫기")
 	idx = clampi(idx, 0, _list.item_count - 1)
 	_list.select(idx)
@@ -143,7 +157,7 @@ func _handle_rebind_input(event: InputEvent) -> void:
 		_refresh()
 		_desc.text = "4K 키 배치가 [%s]로 저장됐어요!" % GameState.active_4k_display()
 	else:
-		_update_desc(5)
+		_update_desc(6)
 
 
 func _input(event: InputEvent) -> void:
@@ -156,8 +170,8 @@ func _input(event: InputEvent) -> void:
 	if sel.is_empty():
 		return
 	var i: int = sel[0]
-	# 배속(4번)은 키를 꾹 눌러도 한 번에 1칸씩만 깔끔하게 움직이도록 echo 차단
-	if event.is_echo() and (i == 4 or not (event.is_action("move_left") or event.is_action("move_right"))):
+	# 배속(5번)은 키를 꾹 눌러도 한 번에 1칸씩만 깔끔하게 움직이도록 echo 차단
+	if event.is_echo() and (i == 5 or not (event.is_action("move_left") or event.is_action("move_right"))):
 		return
 	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
 		var dir := 1 if event.is_action_pressed("move_right") else -1
@@ -170,28 +184,40 @@ func _input(event: InputEvent) -> void:
 				bi = clampi((bi if bi >= 0 else 3) + dir, 0, GameState.DSP_BUFFERS.size() - 1)
 				GameState.dsp_buffer_size = GameState.DSP_BUFFERS[bi]
 			2:
-				GameState.audio_offset_ms = clampf(GameState.audio_offset_ms + dir * 5.0, -250.0, 250.0)
+				var fi := GameState.FPS_LIMITS.find(GameState.max_fps)
+				fi = posmod((fi if fi >= 0 else 4) + dir, GameState.FPS_LIMITS.size())
+				GameState.max_fps = GameState.FPS_LIMITS[fi]
 			3:
-				GameState.visual_offset_ms = clampf(GameState.visual_offset_ms + dir * 5.0, -100.0, 100.0)
+				GameState.audio_offset_ms = clampf(GameState.audio_offset_ms + dir * 5.0, -250.0, 250.0)
 			4:
-				GameState.step_scroll_speed(dir)
+				GameState.visual_offset_ms = clampf(GameState.visual_offset_ms + dir * 5.0, -100.0, 100.0)
 			5:
-				GameState.key_preset = posmod(GameState.key_preset + dir, GameState.KEY_PRESET_NAMES.size())
+				GameState.step_scroll_speed(dir)
 			6:
-				GameState.bga_dim = clampf(GameState.bga_dim + dir * 0.05, 0.0, 0.95)
+				GameState.key_preset = posmod(GameState.key_preset + dir, GameState.KEY_PRESET_NAMES.size())
 			7:
-				GameState.lane_cover = clampf(GameState.lane_cover + dir * 0.05, 0.0, 0.50)
+				GameState.note_shape = posmod(GameState.note_shape + dir, GameState.NOTE_SHAPES.size())
 			8:
-				GameState.judge_line_offset = clampf(GameState.judge_line_offset + dir * 10.0, -60.0, 40.0)
+				GameState.key_beam = not GameState.key_beam
 			9:
-				GameState.show_fast_slow = not GameState.show_fast_slow
+				GameState.bga_dim = clampf(GameState.bga_dim + dir * 0.05, 0.0, 0.95)
 			10:
-				GameState.show_hit_error = not GameState.show_hit_error
+				GameState.lane_cover = clampf(GameState.lane_cover + dir * 0.05, 0.0, 0.50)
 			11:
-				GameState.volume = clampf(GameState.volume + dir * 0.05, 0.0, 1.0)
+				GameState.judge_line_offset = clampf(GameState.judge_line_offset + dir * 10.0, -60.0, 40.0)
 			12:
-				GameState.keysound_volume = clampf(GameState.keysound_volume + dir * 0.05, 0.0, 1.0)
+				GameState.combo_y_offset = clampf(GameState.combo_y_offset + dir * 10.0, -120.0, 200.0)
 			13:
+				GameState.judge_y_offset = clampf(GameState.judge_y_offset + dir * 10.0, -200.0, 140.0)
+			14:
+				GameState.indicator_y_offset = clampf(GameState.indicator_y_offset + dir * 10.0, -260.0, 60.0)
+			15:
+				GameState.show_hit_error = not GameState.show_hit_error
+			16:
+				GameState.volume = clampf(GameState.volume + dir * 0.05, 0.0, 1.0)
+			17:
+				GameState.keysound_volume = clampf(GameState.keysound_volume + dir * 0.05, 0.0, 1.0)
+			18:
 				GameState.post_fx_mode = posmod(GameState.post_fx_mode + dir, GameState.POST_FX_MODES.size())
 			_:
 				changed = false
@@ -202,16 +228,16 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
-		if i == 5:
+		if i == 6:
 			Game.play_sfx("confirm", -3.0)
 			_rebinding = true
 			_rebind_keys = PackedInt32Array()
-			_update_desc(5)
+			_update_desc(6)
 			return
-		if i == 2 or i == 14:
+		if i == 3 or i == 19:
 			Game.play_sfx("confirm", -3.0)
 			_busy = true
-			var screen := CALIBRATION if i == 2 else preload("res://scenes/audience/audience.tscn")
+			var screen := CALIBRATION if i == 3 else preload("res://scenes/audience/audience.tscn")
 			var c := screen.instantiate()
 			add_child(c)
 			if c is CanvasLayer:
@@ -221,20 +247,16 @@ func _input(event: InputEvent) -> void:
 			_busy = false
 			_refresh()
 			_list.grab_focus()
-		elif i == 9 or i == 10:
+		elif i == 7 or i == 8 or i == 15 or i == 18:
 			Game.play_sfx("cursor", -4.0)
-			if i == 9:
-				GameState.show_fast_slow = not GameState.show_fast_slow
-			else:
-				GameState.show_hit_error = not GameState.show_hit_error
+			match i:
+				7: GameState.note_shape = posmod(GameState.note_shape + 1, GameState.NOTE_SHAPES.size())
+				8: GameState.key_beam = not GameState.key_beam
+				15: GameState.show_hit_error = not GameState.show_hit_error
+				18: GameState.post_fx_mode = posmod(GameState.post_fx_mode + 1, GameState.POST_FX_MODES.size())
 			GameState.save_settings()
 			_refresh()
-		elif i == 13:
-			Game.play_sfx("cursor", -4.0)
-			GameState.post_fx_mode = posmod(GameState.post_fx_mode + 1, GameState.POST_FX_MODES.size())
-			GameState.save_settings()
-			_refresh()
-		elif i == 15:
+		elif i == 20:
 			Game.play_sfx("cancel", -3.0)
 			closed.emit()
 	elif event.is_action_pressed("cancel"):

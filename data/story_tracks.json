@@ -8,8 +8,8 @@
 		"color": "#ff4260",
 		"bg": "castle_prologue",
 		"style": "overjoy",
-		"nps": 48.0,
-		"peak": 86.0
+		"nps": 38.0,
+		"peak": 64.0
 	},
 	"b02": {
 		"song": "새벽 연습실",
@@ -20,8 +20,12 @@
 		"color": "#b89cff",
 		"bg": "industrial",
 		"style": "stairs",
-		"nps": 13.0,
-		"peak": 17.0
+		"nps": 3.5,
+		"peak": 6.0,
+		"gimmick_times_ms": [
+			66087,
+			138087
+		]
 	},
 	"b03": {
 		"song": "First Match",
@@ -32,8 +36,12 @@
 		"color": "#c985ff",
 		"bg": "industrial_deep",
 		"style": "jumpstream",
-		"nps": 15.0,
-		"peak": 19.0
+		"nps": 5.0,
+		"peak": 8.5,
+		"gimmick_times_ms": [
+			70375,
+			138946
+		]
 	},
 	"b04": {
 		"song": "Black Box",
@@ -44,8 +52,12 @@
 		"color": "#df7aff",
 		"bg": "industrial",
 		"style": "denim",
-		"nps": 17.0,
-		"peak": 21.0
+		"nps": 6.5,
+		"peak": 10.5,
+		"gimmick_times_ms": [
+			52945,
+			116945
+		]
 	},
 	"b05": {
 		"song": "Showtime",
@@ -56,8 +68,12 @@
 		"color": "#ff6499",
 		"bg": "arena",
 		"style": "swing",
-		"nps": 18.0,
-		"peak": 22.0
+		"nps": 8.0,
+		"peak": 13.0,
+		"gimmick_times_ms": [
+			57636,
+			99375
+		]
 	},
 	"b06": {
 		"song": "Silver Lake",
@@ -68,8 +84,12 @@
 		"color": "#ff6eb8",
 		"bg": "lake",
 		"style": "ln_tech",
-		"nps": 20.0,
-		"peak": 24.0
+		"nps": 9.5,
+		"peak": 15.5,
+		"gimmick_times_ms": [
+			67986,
+			134193
+		]
 	},
 	"b07": {
 		"song": "Golden Market",
@@ -80,8 +100,12 @@
 		"color": "#ff9a34",
 		"bg": "arena",
 		"style": "chordjack",
-		"nps": 22.0,
-		"peak": 26.0
+		"nps": 11.5,
+		"peak": 18.5,
+		"gimmick_times_ms": [
+			59746,
+			129565
+		]
 	},
 	"b08": {
 		"song": "Sunday Arena",
@@ -99,8 +123,12 @@
 		"color": "#42e5ff",
 		"bg": "arena_final",
 		"style": "handstream",
-		"nps": 24.0,
-		"peak": 28.0
+		"nps": 13.5,
+		"peak": 21.0,
+		"gimmick_times_ms": [
+			49515,
+			133515
+		]
 	},
 	"b09": {
 		"song": "Cold Brew",
@@ -111,8 +139,12 @@
 		"color": "#33ea98",
 		"bg": "frost",
 		"style": "inverse",
-		"nps": 26.0,
-		"peak": 30.0
+		"nps": 15.5,
+		"peak": 24.0,
+		"gimmick_times_ms": [
+			78715,
+			133887
+		]
 	},
 	"b10": {
 		"song": "Roulette Fever",
@@ -123,8 +155,12 @@
 		"color": "#ffee44",
 		"bg": "arena_final",
 		"style": "roll",
-		"nps": 28.0,
-		"peak": 33.0
+		"nps": 17.5,
+		"peak": 27.0,
+		"gimmick_times_ms": [
+			38800,
+			70800
+		]
 	},
 	"b11": {
 		"song": "Crimson Rank",
@@ -135,8 +171,12 @@
 		"color": "#ff756b",
 		"bg": "castle_gate",
 		"style": "delta",
-		"nps": 30.0,
-		"peak": 36.0
+		"nps": 20.0,
+		"peak": 31.0,
+		"gimmick_times_ms": [
+			31712,
+			62028
+		]
 	},
 	"b12": {
 		"song": "RE; OVER ME",
@@ -154,7 +194,11 @@
 		"color": "#ffd74b",
 		"bg": "castle",
 		"style": "epsilon",
-		"nps": 33.0,
-		"peak": 41.0
+		"nps": 23.5,
+		"peak": 36.0,
+		"gimmick_times_ms": [
+			49311,
+			106911
+		]
 	}
 }

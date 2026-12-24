@@ -102,11 +102,17 @@ void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_custom_keys"), &RhythmPlayfield::get_custom_keys);
 	ClassDB::bind_method(D_METHOD("set_note_skin", "value"), &RhythmPlayfield::set_note_skin);
 	ClassDB::bind_method(D_METHOD("get_note_skin"), &RhythmPlayfield::get_note_skin);
+	ClassDB::bind_method(D_METHOD("set_key_beam", "value"), &RhythmPlayfield::set_key_beam);
+	ClassDB::bind_method(D_METHOD("get_key_beam"), &RhythmPlayfield::get_key_beam);
+	ClassDB::bind_method(D_METHOD("set_note_shape", "value"), &RhythmPlayfield::set_note_shape);
+	ClassDB::bind_method(D_METHOD("get_note_shape"), &RhythmPlayfield::get_note_shape);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "audio_output_mode"), "set_audio_output_mode", "get_audio_output_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "dsp_buffer_size"), "set_dsp_buffer_size", "get_dsp_buffer_size");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "visual_offset_ms"), "set_visual_offset_ms", "get_visual_offset_ms");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "custom_keys"), "set_custom_keys", "get_custom_keys");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "note_skin"), "set_note_skin", "get_note_skin");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "key_beam"), "set_key_beam", "get_key_beam");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "note_shape"), "set_note_shape", "get_note_shape");
 
 	ADD_SIGNAL(MethodInfo("judged", PropertyInfo(Variant::STRING, "judge"), PropertyInfo(Variant::FLOAT, "accuracy"), PropertyInfo(Variant::INT, "lane")));
 	ADD_SIGNAL(MethodInfo("chart_finished"));
@@ -420,36 +426,57 @@ void RhythmPlayfield::_draw() {
 	const double x0 = field_center_x - w * key_count / 2.0;
 	const double bottom = judge_y + 120.0;
 	const Color line_color(0.3, 0.2, 0.25);
+	const bool is_circle = (note_shape == 1);
+	const double circ_r = std::min(w * 0.36, 32.0);
 
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
 		const Color &lc = cached_lane_colors[lane];
-		draw_rect(Rect2(x, 0, w, bottom), Color(0.12, 0.08, 0.1).lerp(Color(0.24, 0.1, 0.16), glow[lane]));
-		// 누른 레인의 빛줄기 (6단계 경량화)
-		for (int i = 0; i < 6 && glow[lane] > 0.0; i++) {
-			const double fade = 1.0 - i / 6.0;
-			draw_rect(Rect2(x, judge_y - (i + 1) * 36, w, 36), Color(lc, 0.34 * fade * fade * glow[lane]));
+		const Color lane_bg = key_beam
+				? Color(0.12, 0.08, 0.1).lerp(Color(0.24, 0.1, 0.16), glow[lane])
+				: Color(0.12, 0.08, 0.1);
+		draw_rect(Rect2(x, 0, w, bottom), lane_bg);
+		// 누른 레인의 빛줄기 (키빔 설정 ON일 때만 6단계 경량화 표시)
+		if (key_beam) {
+			for (int i = 0; i < 6 && glow[lane] > 0.0; i++) {
+				const double fade = 1.0 - i / 6.0;
+				draw_rect(Rect2(x, judge_y - (i + 1) * 36, w, 36), Color(lc, 0.34 * fade * fade * glow[lane]));
+			}
 		}
 		draw_line(Vector2(x, 0), Vector2(x, bottom), line_color, 2.0);
 	}
 	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, 2.0);
 	const Color judge_col = note_skin == 2 ? Color(0.55, 0.92, 1.0) : (note_skin == 4 ? Color(0.95, 0.38, 0.88) : Color(1.0, 0.8, 0.3));
-	draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), judge_col);
+	if (is_circle) {
+		draw_rect(Rect2(x0, judge_y - 1.5, w * key_count, 3.0), Color(judge_col, 0.35));
+		for (int lane = 0; lane < key_count; lane++) {
+			const Vector2 rc(x0 + (lane + 0.5) * w, judge_y);
+			const Color &lc = cached_lane_colors[lane];
+			const double g = key_beam ? glow[lane] : (held[lane] ? 0.55 : 0.0);
+			draw_circle(rc, circ_r + 1.5, Color(0.06, 0.04, 0.09, 0.90));
+			draw_circle(rc, circ_r - 2.0, Color(0.14, 0.10, 0.18, 0.92).lerp(lc, g * 0.45));
+			draw_arc(rc, circ_r, 0.0, Math_TAU, 32, lc.lerp(Color(1, 1, 1), g * 0.45), 3.0, true);
+		}
+	} else {
+		draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), judge_col);
+	}
 
 	const double t = get_song_time_ms() - visual_offset_ms; // +면 노트가 늦게 보인다
 	const double hide_y = judge_y * fade_in; // 이 위로는 노트를 그리지 않는다
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
+		const double cx = x + w * 0.5;
 		const Color &c = cached_lane_colors[lane];
 		const Color c_hi = c.lightened(0.6);
 		const Color c_lo = c.darkened(0.35);
+		const Color c_outline(0.07, 0.04, 0.11, 0.95);
 		const Color c_hold_act = Color(c.lightened(0.25), 0.85);
-		const Color c_hold_idle = Color(c, 0.5);
+		const Color c_hold_idle = Color(c, 0.52);
 		const std::vector<int> &ids = lane_notes[lane];
 		for (size_t k = lane_cursor[lane]; k < ids.size(); k++) {
 			const Note &n = notes[ids[k]];
 			double head_y = judge_y - (n.time_ms - t) * scroll_speed;
-			if (head_y < -40.0) {
+			if (head_y < -48.0) {
 				break; // 이 뒤 노트는 화면 위쪽 밖
 			}
 			if (n.state == DONE) {
@@ -460,13 +487,31 @@ void RhythmPlayfield::_draw() {
 				double body_bottom = n.state == HOLDING ? judge_y : head_y;
 				tail_y = std::max(tail_y, hide_y);
 				if (body_bottom > tail_y) {
-					draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), n.state == HOLDING ? c_hold_act : c_hold_idle);
+					if (is_circle) {
+						const double bw = circ_r * 1.15;
+						const double cap_r = bw * 0.5;
+						draw_rect(Rect2(cx - cap_r, tail_y, bw, body_bottom - tail_y), n.state == HOLDING ? c_hold_act : c_hold_idle);
+						draw_circle(Vector2(cx, tail_y), cap_r, n.state == HOLDING ? c_hold_act : c_hold_idle);
+						draw_arc(Vector2(cx, tail_y), cap_r, 0.0, Math_TAU, 24, c_hi, 2.0, true);
+					} else {
+						draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), n.state == HOLDING ? c_hold_act : c_hold_idle);
+					}
 				}
 			}
 			if (n.state != HOLDING && head_y >= hide_y) {
-				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
-				draw_rect(Rect2(x + 4, head_y - 10, w - 8, 4), c_hi);
-				draw_rect(Rect2(x + 4, head_y + 6, w - 8, 4), c_lo);
+				if (is_circle) {
+					const Vector2 nc(cx, head_y);
+					draw_circle(nc, circ_r + 2.0, c_outline);
+					draw_circle(nc, circ_r, c);
+					draw_circle(nc, circ_r * 0.72, c_lo);
+					draw_circle(nc, circ_r * 0.56, c_hi);
+					draw_circle(nc + Vector2(-circ_r * 0.22, -circ_r * 0.22), circ_r * 0.16, Color(1, 1, 1, 0.85));
+					draw_arc(nc, circ_r * 0.90, 0.0, Math_TAU, 28, c_hi, 1.8, true);
+				} else {
+					draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
+					draw_rect(Rect2(x + 4, head_y - 10, w - 8, 4), c_hi);
+					draw_rect(Rect2(x + 4, head_y + 6, w - 8, 4), c_lo);
+				}
 			}
 		}
 	}

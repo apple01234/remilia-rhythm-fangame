@@ -139,6 +139,46 @@ func _ready() -> void:
 	b.queue_free()
 	GameState.equip_skin("note_classic", true)
 
+	# 키빔 OFF, 써클 노트 모양/스킨, 텍스트 패슬가이드 제거, 보스 기믹 발동·복구
+	var saved_extra := [GameState.key_beam, GameState.note_shape, GameState.combo_y_offset, GameState.judge_y_offset, GameState.indicator_y_offset]
+	GameState.key_beam = false
+	GameState.note_shape = 1
+	GameState.combo_y_offset = 40.0
+	GameState.judge_y_offset = -30.0
+	GameState.indicator_y_offset = -50.0
+	b = make("b02", [])
+	check(b.playfield.get("key_beam") == false, "키빔 OFF 전달")
+	check(b.playfield.get("note_shape") == 1, "써클 노트 모양(note_shape=1) 전달")
+	check(is_equal_approx(b.combo_label.position.y, 210.0) and is_equal_approx(b.judge_label.position.y, 350.0), "콤보/판정 Y 위치 보정 반영")
+	check(not ("_fast_slow_label" in b), "텍스트 패슬가이드 제거됨")
+	b.queue_free()
+
+	GameState.note_shape = 0
+	GameState.add_skin("note_circle_prism")
+	GameState.equip_skin("note_circle_prism", true)
+	b = make("b02", [])
+	check(b.playfield.get("note_shape") == 1, "써클 프리즘 스킨 장착 시 CIRCLE 모양 적용")
+	b.queue_free()
+	GameState.equip_skin("note_classic", true)
+
+	for gid in ["b02", "b08", "b09", "b12"]:
+		b = make(gid, [])
+		var base_spd: float = b.playfield.scroll_speed
+		var base_fade: float = b.playfield.fade_in
+		var base_js: float = b.playfield.judge_scale
+		b._trigger_boss_gimmick()
+		var changed: bool = not is_equal_approx(b.playfield.scroll_speed, base_spd) or not is_equal_approx(b.playfield.fade_in, base_fade) or not is_equal_approx(b.playfield.judge_scale, base_js)
+		check(changed and b._gimmick_banner.visible, "%s 보스 기믹 발동 및 배너 표시" % gid)
+		b._end_boss_gimmick()
+		check(is_equal_approx(b.playfield.scroll_speed, base_spd) and is_equal_approx(b.playfield.fade_in, base_fade) and is_equal_approx(b.playfield.judge_scale, base_js) and not b._gimmick_banner.visible, "%s 보스 기믹 종료 후 원복" % gid)
+		b.queue_free()
+
+	GameState.key_beam = saved_extra[0]
+	GameState.note_shape = saved_extra[1]
+	GameState.combo_y_offset = saved_extra[2]
+	GameState.judge_y_offset = saved_extra[3]
+	GameState.indicator_y_offset = saved_extra[4]
+
 	GameState.audio_output_mode = saved[0]
 	GameState.dsp_buffer_size = saved[1]
 	GameState.visual_offset_ms = saved[2]

@@ -5,8 +5,8 @@ extends Node
 const SETTINGS := preload("res://scenes/settings/settings.tscn")
 const METRONOME := preload("res://scenes/minigame/metronome.tscn")
 const CALIBRATION := preload("res://scenes/calibration/calibration.tscn")
-const KEY_ROW := 5
-const FX_ROW := 13
+const KEY_ROW := 6
+const FX_ROW := 18
 
 var fails := 0
 
@@ -155,11 +155,27 @@ func _ready() -> void:
 	check(field.ground.get_cell_atlas_coords(field.marks["}"][0]) == Tiles.terrain_atlas("C", 5), "성문 카펫이 문까지 이어진다")
 	check(field.tile_at(field.marks["}"][0]) == field.script_obj.base_tile(), "이동 판정에 쓰는 바닥은 바뀌지 않는다")
 
-	# 배속 1칸(0.1) 증감, 스킨 장착, 신규 미니게임·상점 씬 로드 확인
+	# 배속 1칸(0.1) 증감, DJMAX 기본 보정, 주사율 기본 240 FPS, 키빔·노트모양·HUD 위치, 스킨 장착, 신규 미니게임·상점 씬 로드 확인
+	check(GameState.max_fps == 240, "기본 최대 주사율 240 FPS")
+	check(is_equal_approx(GameState.SPEED_PX_PER_UNIT, 0.28) and is_equal_approx(GameState.display_speed(), 5.0), "DJMAX 배속 기준 보정 (기본 5.0 = 1.40 px/ms)")
+	GameState.scroll_speed = 7.1 * GameState.SPEED_PX_PER_UNIT
+	check(is_equal_approx(GameState.display_speed(), 7.1), "DJMAX 배속 7.1 = %.3f px/ms" % GameState.scroll_speed)
+	check(GameState.key_beam and GameState.note_shape == 0 and GameState.show_hit_error and not GameState.show_fast_slow, "키빔·바형 인디케이터 기본값 확인")
 	GameState.scroll_speed = 0.9
 	var spd_before := GameState.display_speed()
 	var spd_after := GameState.step_scroll_speed(1)
 	check(is_equal_approx(spd_after - spd_before, 0.1), "배속 1칸(0.1) 증감: %.1f -> %.1f" % [spd_before, spd_after])
+	GameState.combo_y_offset = 30.0
+	GameState.judge_y_offset = -20.0
+	GameState.indicator_y_offset = -40.0
+	GameState.key_beam = false
+	GameState.note_shape = 1
+	check(GameState.combo_y_offset == 30.0 and GameState.judge_y_offset == -20.0 and GameState.indicator_y_offset == -40.0 and not GameState.key_beam and GameState.note_shape == 1, "HUD 위치·키빔·써클 노트 모양 상태 반영")
+	GameState.combo_y_offset = 0.0
+	GameState.judge_y_offset = 0.0
+	GameState.indicator_y_offset = 0.0
+	GameState.key_beam = true
+	GameState.note_shape = 0
 	GameState.add_skin("char_lion")
 	GameState.equip_skin("char_lion", false)
 	check(GameState.equipped_char_skin == "char_lion" and Skins.get_player_frame("down_0", "char_lion") != null, "캐릭터 스킨 재채색 캐시 생성")

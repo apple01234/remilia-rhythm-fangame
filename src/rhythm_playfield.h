@@ -68,6 +68,10 @@ public:
 	PackedInt32Array get_custom_keys() const { return custom_keys; }
 	void set_note_skin(int p_v);
 	int get_note_skin() const { return note_skin; }
+	void set_key_beam(bool p_v) { key_beam = p_v; queue_redraw(); }
+	bool get_key_beam() const { return key_beam; }
+	void set_note_shape(int p_v) { note_shape = p_v; queue_redraw(); }
+	int get_note_shape() const { return note_shape; }
 
 	void _process(double p_delta) override;
 	void _draw() override;
@@ -90,7 +94,7 @@ private:
 		State state;
 	};
 
-	double scroll_speed = 0.9; // 1ms당 픽셀
+	double scroll_speed = 1.4; // 1ms당 픽셀 (기본 표시 5.0 = 1.40 px/ms)
 	double judge_y = 600.0;
 	double field_center_x = 340.0;
 	double field_width = 440.0;
@@ -105,6 +109,8 @@ private:
 	double visual_offset_ms = 0.0;
 	PackedInt32Array custom_keys;
 	int note_skin = 0;
+	bool key_beam = true;
+	int note_shape = 0; // 0 = BAR, 1 = CIRCLE
 	double last_hit_error_ms = NAN; // 마지막 판정에 타이밍 오차가 없으면 NAN
 
 	Ref<RhythmChart> chart;

@@ -11,6 +11,9 @@ const TIERS := ["Beginner", "Iron", "Bronze", "Silver", "Gold", "Platinum", "Dia
 const MAX_EQUIPPED := 2
 const AUDIO_MODES := ["자동 (기본)", "WASAPI (저지연)", "ASIO (초저지연)"]
 const DSP_BUFFERS := [32, 64, 128, 256, 512]
+const FPS_LIMITS := [60, 120, 144, 165, 240, 360, 0]
+const NOTE_SHAPES := ["바형 (BAR)", "써클 (CIRCLE)"]
+const SPEED_PX_PER_UNIT := 0.28 # DJMAX Respect V 감각: 5.0 = 1.40 px/ms, 7.1 = 1.99 px/ms
 const POST_FX_MODES := ["표준", "아케이드 CRT", "끄기"]
 const POST_FX_CRT := 1
 const POST_FX_OFF := 2
@@ -50,22 +53,32 @@ var playtime := 0.0 # 초
 var audio_offset_ms: float = 0.0
 ## 시각 판정 보정값(ms). 노트 표시 위치만 미세 조정한다.
 var visual_offset_ms: float = 0.0
-var scroll_speed: float = 0.9
+var scroll_speed: float = 1.40 # 표시 배속 5.0 (DJMAX 기준 보정)
 var volume: float = 0.8
 var keysound_volume: float = 0.85
 ## 0 = 자동, 1 = WASAPI, 2 = ASIO
 var audio_output_mode: int = 0
 ## 오디오 버퍼 길이 (32 / 64 / 128 / 256 / 512)
 var dsp_buffer_size: int = 256
+## 최대 주사율 (60 / 120 / 144 / 165 / 240 / 360 / 0=무제한)
+var max_fps: int = 240
 ## 배경 어둡기 (BGA Dim, 0.0 ~ 0.95)
 var bga_dim: float = 0.65
 ## 레인 커버 (SUDDEN+, 0.0 ~ 0.50)
 var lane_cover: float = 0.0
 ## 판정선 높이 보정 (-60 ~ +40 px)
 var judge_line_offset: float = 0.0
-## FAST / SLOW 판정 표시
-var show_fast_slow: bool = true
-## 판정 오차 바(Hit Error Bar) 표시
+## 콤보/판정/인디케이터 세로 위치 보정 (px)
+var combo_y_offset: float = 0.0
+var judge_y_offset: float = 0.0
+var indicator_y_offset: float = 0.0
+## 키빔(레인 히트 빛줄기) 표시
+var key_beam: bool = true
+## 노트 모양 (0 = 바형, 1 = 써클)
+var note_shape: int = 0
+## 구버전 호환 프로퍼티 (텍스트 FAST/SLOW 가이드는 바형 인디케이터로 통합 제거됨)
+var show_fast_slow: bool = false
+## 바형 판정 인디케이터(FAST/SLOW + Hit Error Bar) 표시
 var show_hit_error: bool = true
 ## 4K 키 배치 프리셋 인덱스 (0~2: 기본 프리셋, 3: 사용자 지정)
 var key_preset: int = 0:
@@ -117,11 +130,18 @@ func _ready() -> void:
 		audio_output_mode = clampi(int(cfg.get_value("audio", "output_mode", 0)), 0, AUDIO_MODES.size() - 1)
 		var saved_buf := int(cfg.get_value("audio", "dsp_buffer_size", 256))
 		dsp_buffer_size = saved_buf if saved_buf in DSP_BUFFERS else 256
-		scroll_speed = clampf(float(cfg.get_value("play", "scroll_speed", 0.9)), 0.36, 2.7)
+		var saved_fps := int(cfg.get_value("display", "max_fps", 240))
+		max_fps = saved_fps if saved_fps in FPS_LIMITS else 240
+		scroll_speed = clampf(float(cfg.get_value("play", "scroll_speed", 1.40)), 0.28, 3.36)
 		bga_dim = clampf(float(cfg.get_value("play", "bga_dim", 0.65)), 0.0, 0.95)
 		lane_cover = clampf(float(cfg.get_value("play", "lane_cover", 0.0)), 0.0, 0.50)
 		judge_line_offset = clampf(float(cfg.get_value("play", "judge_line_offset", 0.0)), -60.0, 40.0)
-		show_fast_slow = bool(cfg.get_value("play", "show_fast_slow", true))
+		combo_y_offset = clampf(float(cfg.get_value("play", "combo_y_offset", 0.0)), -120.0, 200.0)
+		judge_y_offset = clampf(float(cfg.get_value("play", "judge_y_offset", 0.0)), -200.0, 140.0)
+		indicator_y_offset = clampf(float(cfg.get_value("play", "indicator_y_offset", 0.0)), -260.0, 60.0)
+		key_beam = bool(cfg.get_value("play", "key_beam", true))
+		note_shape = clampi(int(cfg.get_value("play", "note_shape", 0)), 0, NOTE_SHAPES.size() - 1)
+		show_fast_slow = false
 		show_hit_error = bool(cfg.get_value("play", "show_hit_error", true))
 		key_preset = clampi(int(cfg.get_value("play", "key_preset", 0)), 0, KEY_PRESET_NAMES.size() - 1)
 		var saved_keys = cfg.get_value("play", "custom_4k_keys", [])
@@ -129,6 +149,7 @@ func _ready() -> void:
 			custom_4k_keys = PackedInt32Array([int(saved_keys[0]), int(saved_keys[1]), int(saved_keys[2]), int(saved_keys[3])])
 		post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", 0)), 0, POST_FX_MODES.size() - 1)
 	apply_volume()
+	apply_fps()
 
 
 func save_settings() -> void:
@@ -140,17 +161,31 @@ func save_settings() -> void:
 	cfg.set_value("audio", "keysound_volume", keysound_volume)
 	cfg.set_value("audio", "output_mode", audio_output_mode)
 	cfg.set_value("audio", "dsp_buffer_size", dsp_buffer_size)
+	cfg.set_value("display", "max_fps", max_fps)
 	cfg.set_value("play", "scroll_speed", scroll_speed)
 	cfg.set_value("play", "bga_dim", bga_dim)
 	cfg.set_value("play", "lane_cover", lane_cover)
 	cfg.set_value("play", "judge_line_offset", judge_line_offset)
-	cfg.set_value("play", "show_fast_slow", show_fast_slow)
+	cfg.set_value("play", "combo_y_offset", combo_y_offset)
+	cfg.set_value("play", "judge_y_offset", judge_y_offset)
+	cfg.set_value("play", "indicator_y_offset", indicator_y_offset)
+	cfg.set_value("play", "key_beam", key_beam)
+	cfg.set_value("play", "note_shape", note_shape)
+	cfg.set_value("play", "show_fast_slow", false)
 	cfg.set_value("play", "show_hit_error", show_hit_error)
 	cfg.set_value("play", "key_preset", key_preset)
 	cfg.set_value("play", "custom_4k_keys", Array(custom_4k_keys))
 	cfg.set_value("play", "post_fx_mode", post_fx_mode)
 	cfg.save(SETTINGS_PATH)
 	apply_volume()
+	apply_fps()
+
+
+func apply_fps() -> void:
+	Engine.max_fps = max_fps
+	if DisplayServer.get_name() != "headless":
+		var mode := DisplayServer.VSYNC_ENABLED if max_fps == 60 else DisplayServer.VSYNC_DISABLED
+		DisplayServer.window_set_vsync_mode(mode)
 
 
 static func key_short_name(code: int) -> String:
@@ -170,14 +205,14 @@ func set_custom_4k_keys(codes: PackedInt32Array) -> void:
 		key_preset_changed.emit()
 
 
-## 표시 배속(2.0 ~ 15.0)을 정확히 0.1(1칸) 단위로 조정한다
+## 표시 배속(1.0 ~ 12.0)을 정확히 0.1(1칸) 단위로 조정한다 (DJMAX Respect V 속도 보정: 1.0 = 0.28 px/ms)
 func display_speed() -> float:
-	return snappedf(scroll_speed / 0.9 * 5.0, 0.1)
+	return snappedf(scroll_speed / SPEED_PX_PER_UNIT, 0.1)
 
 
 func step_scroll_speed(delta_steps: int) -> float:
-	var tenths := clampi(roundi(display_speed() * 10.0) + delta_steps, 20, 150)
-	scroll_speed = (float(tenths) / 10.0) * 0.9 / 5.0
+	var tenths := clampi(roundi(display_speed() * 10.0) + delta_steps, 10, 120)
+	scroll_speed = (float(tenths) / 10.0) * SPEED_PX_PER_UNIT
 	return float(tenths) / 10.0
 
 

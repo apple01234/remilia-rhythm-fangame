@@ -176,12 +176,35 @@ def main() -> None:
     tiles = {symbol: scale(image) for symbol, image in original.items()}
     # Crop the interior of the source asphalt, whose shoulders are vertical.
     tiles["A"] = smooth_edges(scale(original["A"].crop((9, 1, 56, 71))))
+    # Crop outer dark plank borders from wooden floor (F) so rows don't show thick repeating seams.
+    tiles["F"] = scale(original["F"].crop((4, 6, 60, 66)))
     for symbol in ".,~SscFt":
         tiles[symbol] = smooth_edges(tiles[symbol])
     # The source has a light frame around the ice. Keep its interior texture.
     tiles["I"] = smooth_edges(scale(original["I"].crop((3, 3, 61, 69))))
-    # Keep the stone detail while lowering the glare in indoor scenes.
-    tiles["t"] = Image.blend(tiles["t"], Image.new("RGB", (SIZE, SIZE), "#63576c"), 0.22)
+    # Regrade glaring white marble stone (t) into cohesive dark slate flagstones.
+    t_gray = original["t"].crop((2, 2, 62, 70)).convert("L")
+    t_recolored = ImageOps.colorize(t_gray, "#2d2536", "#665c72")
+    tiles["t"] = smooth_edges(scale(t_recolored))
+    # Replace glaring white diamond wall (w) with a seamless warm dark timber-and-stone interior wall.
+    wall = Image.new("RGB", (SIZE, SIZE), "#3e302c")
+    wd = ImageDraw.Draw(wall)
+    # Recessed alternating wood/plaster panels that tile cleanly in all 4 directions
+    wd.rectangle((0, 0, SIZE - 1, SIZE - 1), fill="#42332e")
+    wd.rectangle((0, 0, SIZE - 1, 3), fill="#2d211f")
+    wd.rectangle((0, 4, SIZE - 1, 5), fill="#604a40")
+    wd.rectangle((0, SIZE - 6, SIZE - 1, SIZE - 5), fill="#604a40")
+    wd.rectangle((0, SIZE - 4, SIZE - 1, SIZE - 1), fill="#2d211f")
+    for px0 in (2, 26):
+        wd.rectangle((px0, 8, px0 + 19, SIZE - 9), fill="#514039", outline="#2f2320", width=1)
+        wd.rectangle((px0 + 2, 10, px0 + 17, SIZE - 11), fill="#5b4941", outline="#6c564b", width=1)
+        # Subtle wood grain lines
+        for gy in (15, 22, 29):
+            wd.line((px0 + 4, gy, px0 + 15, gy), fill="#4d3d36")
+    # Vertical seam trims
+    for sx in (0, 24, SIZE - 1):
+        wd.line((sx, 0, sx, SIZE - 1), fill="#2c201d")
+    tiles["w"] = smooth_edges(wall)
     dirt = smooth_edges(scale(original["="].crop((9, 1, 55, 71))))
     carpet = smooth_edges(scale(original["C"].crop((14, 0, 51, 72))))
     gold = tiles["C"].crop((0, 0, 8, SIZE))

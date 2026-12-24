@@ -117,6 +117,9 @@ func _process(delta: float) -> void:
 		if dir != Vector2i.ZERO:
 			_queued_dir_time = 0.0
 			step(dir)
+		elif _action_timer <= 0.0 and _anim_state in ["walk", "slide"]:
+			_anim_state = "idle"
+			queue_redraw()
 	_update_interact_prompt()
 	_carry = 0.0
 
@@ -242,6 +245,8 @@ func _start_move(to: Vector2, time: float, mode: String) -> bool:
 	_move_clock = _carry
 	_carry = 0.0
 	_anim_state = mode
+	if _move_clock > 0.0:
+		position = _from.lerp(_to, minf(1.0, _move_clock / _move_time))
 	queue_redraw()
 	return id == await _move_ended
 
@@ -256,8 +261,6 @@ func _advance_move(delta: float) -> void:
 		return
 	_carry = minf(_move_clock - _move_time, _move_time * 0.5)
 	moving = false
-	if _action_timer <= 0.0:
-		_anim_state = "idle"
 	_move_ended.emit(_move_id)
 
 
@@ -346,7 +349,10 @@ func _frame_info() -> Array:
 
 func _draw() -> void:
 	var info := _frame_info()
-	var bob := 2.0 if _is_striding() else 0.0
+	var bob := 0.0
+	if moving and _anim_state == "walk":
+		var u := clampf(_move_clock / maxf(_move_time, 0.001), 0.0, 1.0)
+		bob = sin(u * PI) * 2.0
 	var tex := Skins.get_player_frame(String(info[0]), GameState.equipped_char_skin)
 	if tex != null:
 		ArcadeTheme.draw_pixel_shadow(self)
