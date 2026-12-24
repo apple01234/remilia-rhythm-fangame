@@ -44,7 +44,7 @@ instrumental, steady 4/4, constant tempo, punchy defined drums, rhythm game trac
 | 2 | 출근길 피아노 | 튜토리얼 전투, 출근 퀘스트 | 120 | 피아노 하우스 |
 | 3 | First Match | 고철 광산 (Iron) | 140 | 퓨처 베이스 |
 | 4 | Black Box | 구릿빛 고속도로 (Bronze), 프롤로그 강제 패배 | 150 | 일렉트로 하우스 |
-| 5 | Sunday Arena | 투기장 (트기장) | 160 | 해피 하드코어 |
+| 5 | Sunday Arena | 트기장 | 160 | 해피 하드코어 |
 | 6 | Cold Brew | 백금 설원 (Platinum) | 174 | 리퀴드 드럼앤베이스 |
 | 7 | Lion's Circus | 사자 동료 이벤트 전투 (사자 밈 오마주) | 136 | 일렉트로 스윙 |
 | 8 | Roulette Fever | 다이아 동굴 (Diamond), 룰렛 마술사 | 180 | J-core |

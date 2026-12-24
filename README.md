@@ -129,7 +129,7 @@ python tools/build_all_charts.py --only b12
 |---|---|
 | `title` | 타이틀 |
 | `showtime` | 사돌이 대화 |
-| `town` | 사돌 마을, 사돌이네 집, 룰렛 상점, 투기장 |
+| `town` | 사돌 마을, 사돌이네 집, 룰렛 상점, 트기장 |
 | `mine` | 고철 광산 |
 | `highway` | 구릿빛 고속도로 |
 | `lake` | 은빛 호수 |

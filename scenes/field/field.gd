@@ -399,7 +399,7 @@ func _map_camera_profile(id: String) -> Dictionary:
 			"tint": Color(1.05, 0.98, 0.90), "vignette": 0.16, "fx": "dust",
 			"entry_zoom": 0.0, "rumble": 0.0,
 		}
-	# 투기장
+	# 트기장
 	if id == "arena":
 		return {
 			"zoom": 1.78, "smooth": 7.0, "look_ahead": 18.0,
