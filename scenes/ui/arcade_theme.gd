@@ -118,7 +118,7 @@ static func draw_field_sprite(ci: CanvasItem, id: String, facing: Vector2i, bob 
 		return false
 	draw_pixel_shadow(ci)
 	var flip := facing == Vector2i.LEFT
-	var rect := Rect2(-24, -28 - bob, 48, 48)
+	var rect := Rect2(-26, -32 - bob, 52, 52)
 	if flip:
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))
 		ci.draw_texture_rect(tex, rect, false)

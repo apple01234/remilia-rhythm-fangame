@@ -1,58 +1,154 @@
 extends CanvasLayer
-## 연결, 리허설, 투표 상태는 한 번의 실행에만 유지한다. 세이브에 계정 정보를 남기지 않는다.
+## 연결, 리허설, 후원 패널티 상태는 한 번의 실행에만 유지한다. 세이브에 계정 정보를 남기지 않는다.
 signal status_changed
 signal stopped
+signal donation_penalty(effect: Dictionary)
 
 const Session = preload("res://scenes/audience/chzzk_session.gd")
-const COMMANDS := ["!공격", "!방어", "!러시"]
-const ROUND := 15.0
-const MAX_VOTERS := 10000
 const A = preload("res://scenes/ui/arcade_theme.gd")
+
+const DEMO_KEYS := {
+	KEY_F1: 1000,
+	KEY_F2: 5000,
+	KEY_F3: 10000,
+	KEY_F4: 30000,
+	KEY_F6: 50000,
+}
+
+const PENALTY_TIERS: Array[Dictionary] = [
+	{
+		"id": "speed",
+		"min_amount": 1000,
+		"range_label": "1,000~4,999원",
+		"short_amount": "1천+",
+		"name": "가속 패널티",
+		"short_name": "가속",
+		"hud_detail": "×1.25 8초",
+		"desc": "8초간 스크롤 속도 ×1.25",
+		"duration": 8.0,
+		"speed_mult": 1.25,
+	},
+	{
+		"id": "fade",
+		"min_amount": 5000,
+		"range_label": "5,000~9,999원",
+		"short_amount": "5천+",
+		"name": "시야 제한",
+		"short_name": "시야",
+		"hud_detail": "암전 -40",
+		"desc": "10초간 페이드인(0.45) + 러시 -40",
+		"duration": 10.0,
+		"fade_in": 0.45,
+		"rush_drain": 40.0,
+	},
+	{
+		"id": "strict",
+		"min_amount": 10000,
+		"range_label": "10,000~29,999원",
+		"short_amount": "1만+",
+		"name": "보스 회복 & 엄격 판정",
+		"short_name": "엄격",
+		"hud_detail": "+8% ×.80",
+		"desc": "보스 HP +8% + 10초간 판정 ×0.80",
+		"duration": 10.0,
+		"boss_heal_ratio": 0.08,
+		"judge_scale": 0.80,
+	},
+	{
+		"id": "curse",
+		"min_amount": 30000,
+		"range_label": "30,000~49,999원",
+		"short_amount": "3만+",
+		"name": "스칼렛 저주",
+		"short_name": "저주",
+		"hud_detail": "+15% 12초",
+		"desc": "보스 +15% · HP -15 · 12초간 ×1.35/시야/엄격",
+		"duration": 12.0,
+		"boss_heal_ratio": 0.15,
+		"speed_mult": 1.35,
+		"fade_in": 0.48,
+		"judge_scale": 0.78,
+		"player_damage": 15.0,
+	},
+	{
+		"id": "judgment",
+		"min_amount": 50000,
+		"range_label": "50,000원 이상",
+		"short_amount": "5만+",
+		"name": "진홍의 심판",
+		"short_name": "심판",
+		"hud_detail": "+25% 15초",
+		"desc": "보스 +25% · HP -25 · 러시 0 · 15초간 ×1.45/시야/엄격",
+		"duration": 15.0,
+		"boss_heal_ratio": 0.25,
+		"speed_mult": 1.45,
+		"fade_in": 0.55,
+		"judge_scale": 0.72,
+		"rush_reset": true,
+		"player_damage": 25.0,
+	},
+]
 
 var active := false
 var demo := false
 var status := "연결 안 됨"
-var counts := [0, 0, 0]
 var in_battle := false
-var voting := false
-var time_left := ROUND
+var penalties_allowed := false
 
 var _client: Session
-var _voters := {}
-var _demo_id := 0
-var _field_deadline := 0
 var _banner: Label
 var _badge: Label
+var _banner_gold_style: StyleBoxFlat
+var _banner_crimson_style: StyleBoxFlat
 var _until := 0
 var _donations := 0
-var _hearts := 0
 var _pulse: Tween
+
+
+static func format_won(amount: int) -> String:
+	var won := str(amount)
+	for i in range(won.length() - 3, 0, -3):
+		won = won.insert(i, ",")
+	return won
+
+
+static func penalty_for(amount: int) -> Dictionary:
+	var matched: Dictionary = {}
+	for tier in PENALTY_TIERS:
+		if amount >= int(tier["min_amount"]):
+			matched = tier
+	if matched.is_empty():
+		return {}
+	var effect := matched.duplicate()
+	effect["amount"] = amount
+	return effect
 
 
 func _ready() -> void:
 	layer = 29
-	_badge = A.text(self, "", Rect2(720, 18, 538, 38), 17, A.MINT, HORIZONTAL_ALIGNMENT_CENTER)
+	_badge = A.text(self, "", Rect2(738, 18, 520, 38), 17, A.MINT, HORIZONTAL_ALIGNMENT_CENTER)
 	_badge.add_theme_stylebox_override("normal", A.make_pixel_box())
 	_badge.hide()
-	_banner = A.text(self, "", Rect2(760, 66, 498, 50), 20, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_banner.add_theme_stylebox_override("normal", A.make_pixel_box(A.BASE, A.GOLD))
+	_banner_gold_style = A.make_pixel_box(A.BASE, A.GOLD)
+	_banner_crimson_style = A.make_pixel_box(A.BASE, A.CRIMSON)
+	_banner = A.text(self, "", Rect2(738, 66, 520, 50), 18, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_banner.add_theme_stylebox_override("normal", _banner_gold_style)
 	_banner.hide()
 
 
-func connect_channel(with_donation: bool, client_id: String, client_secret: String) -> void:
+func connect_channel(client_id: String, client_secret: String) -> void:
 	stop()
 	_client = Session.new()
 	add_child(_client)
-	_client.chat.connect(receive_chat)
 	_client.donation.connect(receive_donation)
 	_client.state_changed.connect(_set_status)
-	_client.start(with_donation, client_id, client_secret)
+	_client.start(client_id, client_secret)
 
 
 func rehearse() -> void:
 	stop()
 	demo = true
-	_set_status("리허설 중   F1~F3 투표   F6 후원 테스트", true)
+	_set_status("리허설 중   F1~F4·F6 후원 패널티 테스트   F9 종료", true)
 
 
 func stop() -> void:
@@ -68,9 +164,9 @@ func _set_status(message: String, online: bool) -> void:
 	status = message
 	active = online
 	if not active:
-		_clear_votes()
 		_banner.hide()
 		_until = 0
+		_donations = 0
 		stopped.emit()
 	_refresh_badge()
 	status_changed.emit()
@@ -80,7 +176,7 @@ func _refresh_badge() -> void:
 	_badge.visible = active and not in_battle
 	if _badge.visible:
 		var mode := "리허설" if demo else "LIVE"
-		_badge.text = "%s    다음 전투    !공격 %d   !방어 %d   !러시 %d" % [mode, counts[0], counts[1], counts[2]]
+		_badge.text = "%s    후원 패널티 대기 중" % mode
 
 
 func _input(event: InputEvent) -> void:
@@ -89,119 +185,66 @@ func _input(event: InputEvent) -> void:
 	if event.keycode == KEY_F9 and (demo or _client):
 		stop()
 		Dialogue.toast("시청자 참여 종료")
-	elif demo and event.keycode in [KEY_F1, KEY_F2, KEY_F3]:
-		_demo_id += 1
-		receive_chat(str(_demo_id), COMMANDS[event.keycode - KEY_F1])
-	elif demo and event.keycode == KEY_F6:
-		receive_donation(1000)
+	elif demo and DEMO_KEYS.has(event.keycode):
+		receive_donation(int(DEMO_KEYS[event.keycode]))
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
-	var now := Time.get_ticks_msec()
-	if _banner.visible and now >= _until:
+	if _banner.visible and Time.get_ticks_msec() >= _until:
 		_banner.hide()
-	if _field_deadline > 0 and now >= _field_deadline:
-		_clear_votes()
-
-
-func receive_chat(sender: String, command: String) -> void:
-	if not active or sender.is_empty():
-		return
-	if command == "!응원":
-		_thanks(0)
-		return
-	var choice := COMMANDS.find(command)
-	if choice < 0 or (in_battle and not voting):
-		return
-	if _voters.has(sender):
-		if _voters[sender] == choice:
-			return
-		counts[_voters[sender]] -= 1
-	elif _voters.size() >= MAX_VOTERS:
-		return
-	if not in_battle and _voters.is_empty():
-		_field_deadline = Time.get_ticks_msec() + 90000
-	_voters[sender] = choice
-	counts[choice] += 1
-	_refresh_badge()
+		_donations = 0
 
 
 func receive_donation(amount: int) -> void:
-	if active and amount > 0:
-		_thanks(amount)
+	if not active or amount <= 0:
+		return
+	var effect := penalty_for(amount)
+	var trigger := in_battle and penalties_allowed and not effect.is_empty()
+	_thanks(amount, effect if trigger else {})
+	if trigger:
+		donation_penalty.emit(effect)
 
 
-func _thanks(amount: int) -> void:
-	# 여러 건을 한 줄로 합치고 시청자가 입력한 문자열은 그대로 출력하지 않는다.
+func _thanks(amount: int, effect: Dictionary) -> void:
+	# 시청자가 입력한 문자열이나 닉네임은 그대로 출력하지 않는다.
 	var now := Time.get_ticks_msec()
-	if now >= _until or (amount > 0 and _donations == 0):
-		_until = now + 4000
-		_hearts = 0
+	_banner.position = Vector2(684, 363) if in_battle else Vector2(738, 66)
+	var prefix := "[테스트]  " if demo else ""
+	var is_penalty := not effect.is_empty()
+	if is_penalty:
 		_donations = 0
-	_hearts += 1
-	_donations += amount
-	_banner.position = Vector2(695, 363) if in_battle else Vector2(760, 66)
-	var msg := "♥  응원 %d회  감사합니다!" % _hearts
-	if _donations > 0:
-		var won := str(_donations)
-		for i in range(won.length() - 3, 0, -3):
-			won = won.insert(i, ",")
-		msg = "♥  %s원 후원 감사합니다!" % won
-	_banner.text = ("[테스트]  " if demo else "") + msg
-	if not _banner.visible:
-		_banner.show()
+		_until = now + 4000
+		_banner.add_theme_stylebox_override("normal", _banner_crimson_style)
+		_banner.text = "%s♥ %s원 후원!  %s" % [prefix, format_won(amount), effect["name"]]
+	else:
+		if now >= _until or _donations == 0:
+			_until = now + 4000
+			_donations = 0
+		_donations += amount
+		_banner.add_theme_stylebox_override("normal", _banner_gold_style)
+		_banner.text = "%s♥  %s원 후원 감사합니다!" % [prefix, format_won(_donations)]
+	var was_visible := _banner.visible
+	_banner.show()
+	if not was_visible or is_penalty:
 		if _pulse:
 			_pulse.kill()
-		_banner.modulate = A.GOLD
+		_banner.modulate = A.CRIMSON if is_penalty else A.GOLD
 		_pulse = create_tween()
 		_pulse.tween_property(_banner, "modulate", Color.WHITE, 0.45)
 
 
-func _clear_votes() -> void:
-	_voters.clear()
-	counts.fill(0)
-	time_left = ROUND
-	_field_deadline = 0
-	_refresh_badge()
-
-
 func begin_battle(allowed: bool) -> void:
 	in_battle = true
-	voting = allowed
-	_banner.position = Vector2(695, 363)
+	penalties_allowed = allowed
+	_banner.position = Vector2(684, 363)
 	_refresh_badge()
-	if allowed:
-		if _field_deadline > Time.get_ticks_msec():
-			time_left = 0.0
-		else:
-			_clear_votes()
-		_field_deadline = 0
 
 
 func end_battle() -> void:
-	if voting:
-		_clear_votes()
 	in_battle = false
-	voting = false
-	_banner.position = Vector2(760, 66)
+	penalties_allowed = false
+	_banner.position = Vector2(738, 66)
 	_refresh_badge()
-
-
-## 한 라운드에 한 번만 적용한다. 최다 득표가 동률이면 추첨한다.
-func advance(seconds: float) -> String:
-	if not active or not voting:
-		return ""
-	time_left -= seconds
-	if time_left > 0:
-		return ""
-	var winners := []
-	var best: int = counts.max()
-	if best > 0:
-		for i in counts.size():
-			if counts[i] == best:
-				winners.append(COMMANDS[i])
-	_clear_votes()
-	return "" if winners.is_empty() else winners.pick_random()

@@ -26,6 +26,16 @@ BATTLE_BGS = [
     "castle_prologue", "frost", "industrial", "industrial_deep", "lake",
 ]
 OBJECTS_10 = ["D", "K", "L", "P", "T", "crystal", "dash", "guard", "n", "pine"]
+SPRITES_40 = [
+    "arena_host", "challenger", "champ", "combo_sage", "cub",
+    "dealer", "driver", "elder", "fisher", "foreman",
+    "guild", "hermit", "icedj", "keeper", "keeper_w",
+    "kid", "librarian", "lion", "luna", "magician",
+    "maid", "merchant", "metronome", "mine_brother", "miner",
+    "miner_ghost", "player", "postman", "prop_chest", "prop_sign",
+    "ranger", "reed_kid", "remilia", "rest_clerk", "snow",
+    "spelunker", "trainee", "villager", "watcher", "wrecker",
+]
 BGMS = [
     "title", "town", "mine", "highway", "lake",
     "market", "snow", "cave", "tower", "castle", "showtime",
@@ -33,7 +43,7 @@ BGMS = [
 BANNED_TERMS = ("레엄령", "Scarlet Decree", "b12_scarlet_decree")
 
 
-def png_size(path: Path) -> tuple[int, int]:
+def png_info(path: Path) -> tuple[int, int, int]:
     with path.open("rb") as f:
         sig = f.read(8)
         if sig != b"\x89PNG\r\n\x1a\n":
@@ -41,8 +51,13 @@ def png_size(path: Path) -> tuple[int, int]:
         _length, chunk = struct.unpack(">I4s", f.read(8))
         if chunk != b"IHDR":
             raise ValueError(f"IHDR 청크 누락: {path}")
-        w, h = struct.unpack(">II", f.read(8))
-        return w, h
+        w, h, _bit_depth, color_type = struct.unpack(">IIBB", f.read(10))
+        return w, h, color_type
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    w, h, _color_type = png_info(path)
+    return w, h
 
 
 def check_images(errors: list[str], warnings: list[str]) -> None:
@@ -78,6 +93,50 @@ def check_images(errors: list[str], warnings: list[str]) -> None:
             w, h = png_size(p)
             if (w, h) != (48, 48):
                 errors.append(f"오브젝트 규격 불일치: {p.relative_to(ROOT)} ({w}x{h}, 기대 48x48)")
+
+    # 1-2. 필드 NPC·프롭 스프라이트 40종 (96x96 RGBA) 및 sprites_atlas.png (576x672 RGBA)
+    sprites_atlas = ROOT / "assets/atlases/sprites_atlas.png"
+    if not sprites_atlas.exists():
+        errors.append("누락: assets/atlases/sprites_atlas.png")
+    else:
+        w, h, color_type = png_info(sprites_atlas)
+        if (w, h) != (576, 672) or color_type != 6:
+            errors.append(
+                f"필드 스프라이트 아틀라스 규격 불일치: assets/atlases/sprites_atlas.png "
+                f"({w}x{h}, color_type={color_type}, 기대 576x672 RGBA)"
+            )
+    for sid in SPRITES_40:
+        p = ROOT / f"assets/sprites/{sid}.png"
+        if not p.exists():
+            errors.append(f"누락: {p.relative_to(ROOT)}")
+        else:
+            w, h, color_type = png_info(p)
+            if (w, h) != (96, 96) or color_type != 6:
+                errors.append(
+                    f"필드 스프라이트 규격 불일치: {p.relative_to(ROOT)} "
+                    f"({w}x{h}, color_type={color_type}, 기대 96x96 RGBA)"
+                )
+    manifest_path = ROOT / "assets/atlases/manifest.json"
+    if not manifest_path.exists():
+        errors.append("누락: assets/atlases/manifest.json")
+    else:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sp_entry = manifest.get("sprites", {})
+        if sp_entry.get("cell") != [96, 96] or sp_entry.get("size") != [576, 672]:
+            errors.append(
+                f"manifest.json sprites 메타데이터 불일치: cell={sp_entry.get('cell')}, size={sp_entry.get('size')}"
+            )
+        regions = sp_entry.get("regions", {})
+        if sorted(regions.keys()) != SPRITES_40:
+            errors.append(
+                f"manifest.json sprites 영역 키 불일치: {len(regions)}개 (기대 {len(SPRITES_40)}개)"
+            )
+        else:
+            for sid, rect in regions.items():
+                if not (isinstance(rect, list) and len(rect) == 4 and rect[2] == 96 and rect[3] == 96):
+                    errors.append(f"manifest.json sprites[{sid}] 영역 규격 불일치: {rect}")
+                elif rect[0] < 0 or rect[1] < 0 or rect[0] + 96 > 576 or rect[1] + 96 > 672:
+                    errors.append(f"manifest.json sprites[{sid}] 아틀라스 범위 초과: {rect}")
 
     # 2. 전투 배경 9종
     for bg in BATTLE_BGS:

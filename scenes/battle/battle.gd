@@ -95,15 +95,17 @@ var _last_hud_sig := Vector4(-1.0, -1.0, -1.0, -1.0)
 @onready var _fx := Node2D.new()
 
 var _support: Panel
-var _timer: Label
-var _votes: Array[Label] = []
-var _effect: Label
-var _boost := 0.0
+var _penalty_status: Label
+var _tier_labels: Dictionary = {}
+var _active_penalties: Dictionary = {}
+var _base_scroll_speed := 0.9
+var _base_fade_in := 0.0
+var _base_judge_scale := 1.0
+var _penalty_flash := 0.0
+var _penalty_fx_timer := 0.0
 var _shield := false
-var _cheer := 0.0
 var _last_second := 0.0
-var _displayed_time := -1
-var _displayed_votes := [-1, -1, -1]
+var _displayed_support_sig := ""
 
 var _paused := false
 var _pause_layer: CanvasLayer
@@ -209,6 +211,9 @@ func _ready() -> void:
 	combo_label.size = Vector2(_lane_width, 80)
 	combo_label.pivot_offset = combo_label.size / 2.0
 	_apply_options(_key_count)
+	_base_scroll_speed = playfield.scroll_speed
+	_base_fade_in = playfield.fade_in
+	_base_judge_scale = playfield.judge_scale
 	_build_hud(chart)
 	_load_hit_sounds()
 	if not playfield.start(chart):
@@ -221,6 +226,9 @@ func _ready() -> void:
 	player_hp = player_max_hp
 	Audience.begin_battle(not def.get("forced_loss", false))
 	Audience.stopped.connect(_stop_support)
+	Audience.donation_penalty.connect(_on_donation_penalty)
+	if Audience.active:
+		_build_support()
 	_post_fx = PluginBridge.setup_post_process(self, _battle_post_fx_profile(bg_name), GameState.post_fx_mode)
 	_setup_rush_liquid()
 	_update_stats()
@@ -354,9 +362,16 @@ func _display_speed() -> float:
 func _adjust_live_speed(delta_step: int) -> void:
 	var shown := GameState.step_scroll_speed(delta_step)
 	var mult := 1.5 if "fast" in options else 1.0
-	playfield.scroll_speed = GameState.scroll_speed * mult
+	_base_scroll_speed = GameState.scroll_speed * mult
+	_apply_penalty_modifiers()
 	GameState.save_settings()
-	_speed_toast.text = "SPEED  %.1f%s" % [shown, " (x1.5)" if mult > 1.0 else ""]
+	var penalty_mult := _active_speed_mult()
+	var suffix := ""
+	if mult > 1.0:
+		suffix += " (x1.5)"
+	if penalty_mult > 1.0:
+		suffix += " [후원 x%.2f]" % penalty_mult
+	_speed_toast.text = "SPEED  %.1f%s" % [shown, suffix]
 	_speed_toast.show()
 	_speed_toast_timer = 1.15
 	Game.play_sfx("cursor", -6.0)
@@ -372,84 +387,165 @@ func _update_stats() -> void:
 	_player_hp.text = "HP  %d / %d" % [maxf(0, player_hp), player_max_hp]
 
 
+func _active_speed_mult() -> float:
+	var mult := 1.0
+	for p in _active_penalties.values():
+		mult = maxf(mult, float(p.get("speed_mult", 1.0)))
+	return mult
+
+
+func _apply_penalty_modifiers() -> void:
+	if not is_instance_valid(playfield):
+		return
+	var speed_mult := 1.0
+	var fade_in := _base_fade_in
+	var judge_mult := 1.0
+	for p in _active_penalties.values():
+		speed_mult = maxf(speed_mult, float(p.get("speed_mult", 1.0)))
+		fade_in = maxf(fade_in, float(p.get("fade_in", 0.0)))
+		judge_mult = minf(judge_mult, float(p.get("judge_scale", 1.0)))
+	playfield.scroll_speed = _base_scroll_speed * speed_mult
+	playfield.fade_in = fade_in
+	playfield.judge_scale = _base_judge_scale * judge_mult
+
+
+func _clear_penalties() -> void:
+	_active_penalties.clear()
+	_penalty_flash = 0.0
+	if _penalty_fx_timer > 0.0 and _miss_fx_timer <= 0.0:
+		PluginBridge.set_fx(_post_fx, "aberration", 0.0)
+	_penalty_fx_timer = 0.0
+	_apply_penalty_modifiers()
+
+
+func _disconnect_audience() -> void:
+	if Audience.stopped.is_connected(_stop_support):
+		Audience.stopped.disconnect(_stop_support)
+	if Audience.donation_penalty.is_connected(_on_donation_penalty):
+		Audience.donation_penalty.disconnect(_on_donation_penalty)
+
+
+func _on_donation_penalty(effect: Dictionary) -> void:
+	if _ended or not Audience.penalties_allowed or effect.is_empty():
+		return
+	if bool(effect.get("rush_reset", false)):
+		rush_gauge = 0.0
+	var rush_drain := float(effect.get("rush_drain", 0.0))
+	if rush_drain > 0.0:
+		rush_gauge = maxf(0.0, rush_gauge - rush_drain)
+	var heal_ratio := float(effect.get("boss_heal_ratio", 0.0))
+	if heal_ratio > 0.0 and enemy_max_hp > 0.0:
+		enemy_hp = minf(enemy_max_hp, enemy_hp + enemy_max_hp * heal_ratio)
+	var dmg := float(effect.get("player_damage", 0.0))
+	if dmg > 0.0:
+		player_hp = maxf(1.0, player_hp - dmg)
+		if _motion_fx():
+			_player_hurt = maxf(_player_hurt, 0.75)
+	var duration := float(effect.get("duration", 0.0))
+	var tier_id := String(effect.get("id", ""))
+	if duration > 0.0 and not tier_id.is_empty():
+		_active_penalties[tier_id] = {
+			"name": String(effect.get("name", tier_id)),
+			"short_name": String(effect.get("short_name", tier_id)),
+			"time_left": duration,
+			"speed_mult": float(effect.get("speed_mult", 1.0)),
+			"fade_in": float(effect.get("fade_in", 0.0)),
+			"judge_scale": float(effect.get("judge_scale", 1.0)),
+		}
+		_apply_penalty_modifiers()
+	if _motion_fx():
+		_penalty_flash = 1.0
+		_penalty_fx_timer = 0.20
+	if Audience.active and not _support:
+		_build_support()
+	_update_stats()
+	_refresh_support_hud()
+
+
 func _build_support() -> void:
 	_support = Panel.new()
-	_support.position = Vector2(5, 86)
-	_support.size = Vector2(94, 392)
+	_support.position = Vector2(5, 66 if Audience.penalties_allowed else 86)
+	_support.size = Vector2(94, 434 if Audience.penalties_allowed else 124)
 	_support.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_support.add_theme_stylebox_override("panel", A.make_pixel_box())
 	$UI.add_child(_support)
-	var tag := A.text(_support, "리허설" if Audience.demo else "LIVE", Rect2(0, 0, 94, 38), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var tag := A.text(_support, "리허설" if Audience.demo else "LIVE", Rect2(0, 0, 94, 34), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	tag.add_theme_stylebox_override("normal", A.make_stamp(A.CRIMSON))
-	if not Audience.voting:
-		_support.size.y = 132
-		A.text(_support, "다음 판\n부터 투표", Rect2(0, 46, 94, 72), 17, A.INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if not Audience.penalties_allowed:
+		var excluded := A.text(_support, "프롤로그 제외", Rect2(4, 42, 86, 72), 16, A.INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		excluded.clip_text = false
+		excluded.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
-	_timer = A.text(_support, "", Rect2(0, 42, 94, 44), 25, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in 3:
-		var y := 94 + 72 * i
-		A.text(_support, Audience.COMMANDS[i], Rect2(0, y, 94, 26), 18, A.INK, HORIZONTAL_ALIGNMENT_CENTER)
-		_votes.append(A.text(_support, "", Rect2(0, y + 26, 94, 36), 22, A.MINT, HORIZONTAL_ALIGNMENT_CENTER))
-	_effect = A.text(_support, "", Rect2(0, 312, 94, 74), 16, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	A.text(_support, "후원 패널티", Rect2(4, 38, 86, 20), 13, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_penalty_status = A.text(_support, "대기 중", Rect2(4, 60, 86, 132), 14, A.INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_penalty_status.clip_text = false
+	_penalty_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	A.text(_support, "후원 구간", Rect2(4, 196, 86, 20), 13, A.INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_tier_labels.clear()
+	for i in Audience.PENALTY_TIERS.size():
+		var tier: Dictionary = Audience.PENALTY_TIERS[i]
+		var y := 220 + i * 40
+		var head := A.text(_support, "%s %s" % [tier["short_amount"], tier["short_name"]], Rect2(4, y, 86, 18), 13, A.INK, HORIZONTAL_ALIGNMENT_CENTER)
+		_tier_labels[String(tier["id"])] = head
+		var sub_col := A.RED if int(tier["min_amount"]) >= 30000 else A.INK_MUTED
+		A.text(_support, String(tier["hud_detail"]), Rect2(4, y + 18, 86, 16), 11, sub_col, HORIZONTAL_ALIGNMENT_CENTER)
+	_displayed_support_sig = ""
+	_refresh_support_hud()
+
+
+func _refresh_support_hud() -> void:
+	if not _support or not _penalty_status:
+		return
+	var lines := PackedStringArray()
+	for tier in Audience.PENALTY_TIERS:
+		var id := String(tier["id"])
+		if _active_penalties.has(id):
+			var rem := ceili(maxf(0.0, float(_active_penalties[id]["time_left"])))
+			lines.append("%s %d초" % [tier["short_name"], rem])
+	var text := "대기 중" if lines.is_empty() else "\n".join(lines)
+	if text == _displayed_support_sig:
+		return
+	_displayed_support_sig = text
+	_penalty_status.text = text
+	_penalty_status.add_theme_color_override("font_color", A.INK_MUTED if lines.is_empty() else A.RED)
+	for tier_id in _tier_labels:
+		var active_tier := _active_penalties.has(tier_id)
+		_tier_labels[tier_id].add_theme_color_override("font_color", A.GOLD if active_tier else A.INK)
 
 
 func _stop_support() -> void:
-	_boost = 0.0
-	_shield = false
-	_cheer = 0.0
+	_clear_penalties()
 	if _support:
 		_support.queue_free()
 		_support = null
-		_votes.clear()
-		_displayed_time = -1
-		_displayed_votes.fill(-1)
+		_penalty_status = null
+		_tier_labels.clear()
+		_displayed_support_sig = ""
 
 
 func _tick_support(seconds: float) -> void:
 	if not _support:
 		_build_support()
-	if not Audience.voting:
+	if not Audience.penalties_allowed or _active_penalties.is_empty():
+		_refresh_support_hud()
 		return
-	_boost = maxf(0.0, _boost - seconds)
-	_cheer = maxf(0.0, _cheer - seconds)
-	var support := Audience.advance(seconds)
-	if not support.is_empty():
-		_displayed_time = -1
-	match support:
-		"!공격":
-			_boost = 10.0
-		"!방어":
-			_shield = true
-		"!러시":
-			if rush_level < RUSH_MAX:
-				rush_level += 1
-				_best_rush = maxi(_best_rush, rush_level)
-				Game.play_sfx("rush_up", -3.0)
-			_rush_flash = 0.6
-			_cheer = 3.0
-			_update_stats()
-	for i in 3:
-		if _displayed_votes[i] != Audience.counts[i]:
-			_displayed_votes[i] = Audience.counts[i]
-			_votes[i].text = str(Audience.counts[i])
-	var remaining := ceili(Audience.time_left)
-	if remaining == _displayed_time:
-		return
-	_displayed_time = remaining
-	_timer.text = "%d초" % remaining
-	var lines := PackedStringArray()
-	if _boost > 0.0:
-		lines.append("공격 %d초" % ceili(_boost))
-	elif _cheer > 0.0:
-		lines.append("러시 ×%d" % rush_level)
-	if _shield:
-		lines.append("방어 1회")
-	_effect.text = "!응원" if lines.is_empty() else "\n".join(lines)
+	if seconds > 0.0:
+		var expired := false
+		for tier_id in _active_penalties.keys():
+			_active_penalties[tier_id]["time_left"] -= seconds
+			if _active_penalties[tier_id]["time_left"] <= 0.0:
+				_active_penalties.erase(tier_id)
+				expired = true
+		if expired:
+			_apply_penalty_modifiers()
+	_refresh_support_hud()
 
 
 func _exit_tree() -> void:
 	_close_pause()
+	_disconnect_audience()
 	if not _ended:
+		_clear_penalties()
 		Audience.end_battle()
 	DisplayServer.window_set_vsync_mode(_saved_vsync)
 
@@ -489,6 +585,12 @@ func _process(delta: float) -> void:
 		PluginBridge.set_fx(_post_fx, "aberration", ab_scale * miss_t)
 		var low_hp := (player_hp / maxf(player_max_hp, 1.0)) < 0.35
 		PluginBridge.set_fx(_post_fx, "glitch", 0.26 * miss_t if low_hp else 0.0)
+	if _penalty_fx_timer > 0.0:
+		_penalty_fx_timer = maxf(0.0, _penalty_fx_timer - delta)
+		if _miss_fx_timer <= 0.0 and _motion_fx():
+			var pen_t := _penalty_fx_timer / 0.20
+			var ab_scale := 1.6 if PluginBridge.has_lit() else 0.30
+			PluginBridge.set_fx(_post_fx, "aberration", ab_scale * pen_t)
 	if is_instance_valid(_rush_liquid):
 		var target_fill := 1.0 if rush_level == RUSH_MAX else clampf(rush_gauge / 100.0, 0.0, 1.0)
 		_rush_fill_display = lerpf(_rush_fill_display, target_fill, minf(1.0, delta * 10.0))
@@ -496,7 +598,7 @@ func _process(delta: float) -> void:
 		var rcol := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 		PluginBridge.set_prop(_rush_liquid, "color", Color(rcol, 0.46 if rush_level >= 2 else 0.34))
 	_bg_redraw_acc += delta
-	var hud_sig := Vector4(enemy_hp + _enemy_trail, player_hp + _player_trail, float(rush_level) + rush_gauge * 0.001, _player_hurt + _guard_flash)
+	var hud_sig := Vector4(enemy_hp + _enemy_trail, player_hp + _player_trail, float(rush_level) + rush_gauge * 0.001, _player_hurt + _guard_flash + _penalty_flash)
 	if hud_sig != _last_hud_sig or _bg_redraw_acc >= 0.066:
 		_last_hud_sig = hud_sig
 		_bg_redraw_acc = 0.0
@@ -522,6 +624,7 @@ func _tick_impact(delta: float) -> void:
 	_enemy_lunge = move_toward(_enemy_lunge, 0.0, delta / 0.22)
 	_player_hurt = move_toward(_player_hurt, 0.0, delta / 0.3)
 	_guard_flash = move_toward(_guard_flash, 0.0, delta / 0.45)
+	_penalty_flash = move_toward(_penalty_flash, 0.0, delta / 0.45)
 	var follow := 1.0 - exp(-5.0 * delta)
 	_enemy_trail = maxf(enemy_hp / maxf(enemy_max_hp, 1.0), lerpf(_enemy_trail, enemy_hp / maxf(enemy_max_hp, 1.0), follow))
 	_player_trail = maxf(player_hp / player_max_hp, lerpf(_player_trail, player_hp / player_max_hp, follow))
@@ -623,6 +726,9 @@ func _tick_resume(delta: float) -> void:
 func _leave(result: String) -> void:
 	_ended = true
 	_close_pause()
+	_stop_support()
+	_disconnect_audience()
+	Audience.end_battle()
 	playfield.stop()
 	finished.emit(result)
 
@@ -725,7 +831,7 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 			_play_hit_sound(vfx_key, ks_db)
 		combo += 1
 		max_combo = maxi(max_combo, combo)
-		enemy_hp -= _hit_damage(accuracy, combo, rush_level) * (1.15 if _boost > 0.0 else 1.0)
+		enemy_hp -= _hit_damage(accuracy, combo, rush_level)
 		if accuracy >= 1.0:
 			_full_rate_count += 1
 		if judge == "PERFECT" and "heal" in options:
@@ -750,7 +856,6 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 		combo = 0
 		rush_level = 1
 		rush_gauge = 0.0
-		_displayed_time = -1
 		if _shield:
 			_shield = false
 			_guard_flash = 1.0
@@ -855,6 +960,7 @@ func _finish(result: String) -> void:
 	_ended = true
 	_close_pause()
 	_stop_support()
+	_disconnect_audience()
 	Audience.end_battle()
 	enemy_hp = maxf(enemy_hp, 0.0)
 	player_hp = maxf(player_hp, 0.0)
@@ -912,6 +1018,8 @@ func _draw() -> void:
 		# BGA Dim 오버레이로 노트·캐릭터 시인성 확보
 		if GameState.bga_dim > 0.01:
 			draw_rect(Rect2(658, 158, 572, 272), Color(0.04, 0.02, 0.08, GameState.bga_dim * 0.72))
+	if _penalty_flash > 0.0 and _motion_fx():
+		draw_rect(Rect2(656, 156, 576, 360), Color(A.CRIMSON, _penalty_flash * 0.8), false, 4)
 	_draw_bar(Vector2(676, 480), 536, enemy_hp / maxf(enemy_max_hp, 1.0), _enemy_trail, A.RED)
 	var hurt_x := roundf(sin(_player_hurt * 28.0) * 6.0 * _player_hurt) if _motion_fx() else 0.0
 	_draw_bar(Vector2(676 + hurt_x, 574), 536, player_hp / player_max_hp, _player_trail, A.MINT)

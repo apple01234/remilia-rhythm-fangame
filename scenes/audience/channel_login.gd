@@ -9,7 +9,6 @@ const Session = preload("res://scenes/audience/chzzk_session.gd")
 const APP_ID := "cedbea17-0079-426a-af8d-a4f9a291a6f4"
 const DEVELOPERS := "https://developers.chzzk.naver.com/"
 
-var with_donation := false
 var _id: LineEdit
 var _secret: LineEdit
 var _note: Label
@@ -21,9 +20,8 @@ func _ready() -> void:
 	dim.color = Color(A.BG_SHADOW, 0.91)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var heading := "채팅 + 후원 연결" if with_donation else "치지직 채팅 연결"
-	var box := Ui.make_panel(self, Rect2(180, 70, 920, 580), heading)
-	box.add_child(Ui.label("1   치지직 개발자 센터에 아래 로그인 리디렉션 URL을 등록하세요.", 20))
+	var box := Ui.make_panel(self, Rect2(180, 70, 920, 580), "치지직 후원 연결")
+	box.add_child(Ui.label("1   치지직 개발자 센터에 로그인 리디렉션 URL과 후원 조회 권한을 등록하세요.", 20))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
@@ -125,7 +123,7 @@ func _submit() -> void:
 		_secret.select_all()
 		return
 	_close()
-	Audience.connect_channel(with_donation, client_id, secret)
+	Audience.connect_channel(client_id, secret)
 
 
 func _close() -> void:

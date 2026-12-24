@@ -2,7 +2,6 @@ extends Node
 ## 방송자 PC에서만 동작하는 치지직 사용자 세션. 토큰과 세션 URL은 메모리에만 둔다.
 ## https://chzzk.gitbook.io/chzzk/chzzk-api/session
 
-signal chat(sender: String, command: String)
 signal donation(amount: int)
 signal state_changed(message: String, online: bool)
 
@@ -26,7 +25,6 @@ var _browser_timeout := 0
 var _socket: WebSocketPeer
 var _session_key := ""
 var _channel := ""
-var _with_donation := false
 var _online := false
 var _pending := false
 var _deadline := 0
@@ -63,8 +61,7 @@ static func valid_id(value: String) -> bool:
 	return RegEx.create_from_string("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$").search(value) != null
 
 
-func start(with_donation: bool, client_id: String, client_secret: String) -> void:
-	_with_donation = with_donation
+func start(client_id: String, client_secret: String) -> void:
 	if not valid_id(client_id) or client_secret.is_empty():
 		_fail("Client ID와 Client Secret을 확인하세요.")
 		return
@@ -288,9 +285,7 @@ func _handle_event(kind: String, event: Dictionary) -> void:
 		return
 	if not _channel.is_empty() and event.channelId != _channel:
 		return
-	if kind == "CHAT" and event.get("senderChannelId") is String and event.get("content") is String:
-		chat.emit(event.senderChannelId, event.content.strip_edges())
-	elif kind == "DONATION" and _with_donation and event.get("donationType") in ["CHAT", "VIDEO"]:
+	if kind == "DONATION" and event.get("donationType") in ["CHAT", "VIDEO"]:
 		var amount: Variant = event.get("payAmount")
 		if amount is String and amount.is_valid_int() and amount.length() <= 10:
 			amount = int(amount)
@@ -302,18 +297,16 @@ func _handle_event(kind: String, event: Dictionary) -> void:
 
 func _subscribe() -> void:
 	_pending = true
-	var events := ["chat", "donation"] if _with_donation else ["chat"]
-	for kind in events:
-		var path := "/open/v1/sessions/events/subscribe/%s?sessionKey=%s" % [kind, _session_key.uri_encode()]
-		var result := await _api(path, HTTPClient.METHOD_POST)
-		if result.status < 200 or result.status >= 300:
-			_pending = false
-			_request_error(result.status)
-			return
+	var path := "/open/v1/sessions/events/subscribe/donation?sessionKey=%s" % _session_key.uri_encode()
+	var result := await _api(path, HTTPClient.METHOD_POST)
+	if result.status < 200 or result.status >= 300:
+		_pending = false
+		_request_error(result.status)
+		return
 	_pending = false
 	_online = true
 	_retries = 0
-	state_changed.emit("치지직 채팅과 후원 연결됨" if _with_donation else "치지직 채팅 연결됨", true)
+	state_changed.emit("치지직 후원 연결됨", true)
 
 
 func _request_error(status: int) -> void:
@@ -323,7 +316,7 @@ func _request_error(status: int) -> void:
 	elif status == 0 or status == 429 or status >= 500:
 		_retry()
 	else:
-		_fail("연결 실패 (%d). 채팅·후원 조회 권한을 확인하세요." % status)
+		_fail("연결 실패 (%d). 후원 조회 권한을 확인하세요." % status)
 
 
 func _retry() -> void:
