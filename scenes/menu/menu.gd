@@ -18,6 +18,10 @@ func _ready() -> void:
 	var left := Ui.make_panel(self, Rect2(40, 40, 300, 640), "메뉴")
 	_menu = Ui.item_list(PAGES)
 	left.add_child(_menu)
+	left.add_child(Ui.hint_bar([
+		["interact", "선택", "Z"],
+		["cancel", "닫기", "X"],
+	], 15, ArcadeTheme.INK_MUTED))
 	var right := Ui.make_panel(self, Rect2(360, 40, 880, 640), "")
 	_sub = Ui.item_list([])
 	_sub.custom_minimum_size = Vector2(0, 300)

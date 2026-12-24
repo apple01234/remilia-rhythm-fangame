@@ -39,7 +39,28 @@ func _ready() -> void:
 	_playfield.audio_output_mode = GameState.audio_output_mode
 	_playfield.dsp_buffer_size = GameState.dsp_buffer_size
 	_playfield.chart_finished.connect(_on_chart_finished)
+	_build_key_icons()
 	_start()
+
+
+## 현재 4K 키 배치에 맞는 ControllerIcons 키캡 아이콘 줄을 패널 하단에 표시한다
+func _build_key_icons() -> void:
+	if not PluginBridge.has_controller_icons():
+		return
+	var key_paths: Array = []
+	for code in _tap_keys:
+		var p := PluginBridge.key_icon_path(code)
+		if not p.is_empty():
+			key_paths.append(p)
+	key_paths.append("key/space")
+	var bar := Ui.hint_bar([
+		[key_paths, "박자 입력", ""],
+		["key/esc" if _tap_keys.has(KEY_X) else "cancel", "취소", "ESC" if _tap_keys.has(KEY_X) else "X"],
+	], 16, ArcadeTheme.INK_MUTED, BoxContainer.ALIGNMENT_CENTER)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -54
+	bar.offset_bottom = -18
+	$Panel.add_child(bar)
 
 
 func _exit_tree() -> void:

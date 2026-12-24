@@ -11,6 +11,7 @@ var _busy := false
 var _summary: Label
 var _has_save := false
 var _ready_done := false
+var _post_fx: Dictionary = {}
 
 
 func _ready() -> void:
@@ -22,6 +23,9 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	add_child(bg)
+	_setup_vector_accents()
+	_apply_post_fx()
+	GameState.post_fx_changed.connect(_apply_post_fx)
 	_has_save = GameState.has_save()
 	var mark := Control.new()
 	add_child(mark)
@@ -62,10 +66,50 @@ func _ready() -> void:
 	_buttons[-1].focus_neighbor_bottom = _buttons[-1].get_path_to(_buttons[0])
 	_buttons[0].grab_focus()
 	_ready_done = true
-	var hint := A.text(self, "↑↓ 선택   Z 결정", Rect2(78, 656, 480, 32), 19, A.INK_MUTED)
-	hint.add_theme_color_override("font_shadow_color", A.BG_SHADOW)
-	hint.add_theme_constant_override("shadow_offset_x", 2)
-	hint.add_theme_constant_override("shadow_offset_y", 2)
+	var hint := Ui.hint_bar([
+		[["move_up", "move_down"], "선택", "↑↓"],
+		["interact", "결정", "Z"],
+	], 19, A.INK_MUTED)
+	hint.position = Vector2(78, 654)
+	hint.size = Vector2(480, 32)
+	add_child(hint)
+
+
+func _exit_tree() -> void:
+	if GameState.post_fx_changed.is_connected(_apply_post_fx):
+		GameState.post_fx_changed.disconnect(_apply_post_fx)
+
+
+func _apply_post_fx() -> void:
+	if _post_fx.has("root") and is_instance_valid(_post_fx["root"]):
+		var old_fx: Node = _post_fx["root"]
+		old_fx.queue_free()
+		if old_fx.get_parent() == self:
+			remove_child(old_fx)
+	_post_fx = PluginBridge.setup_post_process(self, {
+		"bloom": 0.24, "bloom_threshold": 0.80, "halation": 0.14, "vignette": 0.20,
+		"light_leaks": 0.08, "leak_color1": Color(1.0, 0.22, 0.38), "leak_color2": Color(1.0, 0.78, 0.32),
+	}, GameState.post_fx_mode)
+
+
+## ScalableVectorShape2D로 타이틀 상단·판정선 엠블럼 곡선 장식을 그린다
+func _setup_vector_accents() -> void:
+	if not PluginBridge.has_vector_shapes():
+		return
+	var accent_root := Node2D.new()
+	accent_root.name = "TitleVectorAccents"
+	add_child(accent_root)
+	PluginBridge.spawn_vector_curve(
+		accent_root,
+		PackedVector2Array([Vector2(66, 294), Vector2(280, 292), Vector2(560, 292), Vector2(680, 260)]),
+		Color(A.CRIMSON, 0.75), 3.0)
+	PluginBridge.spawn_vector_curve(
+		accent_root,
+		PackedVector2Array([Vector2(66, 300), Vector2(260, 300), Vector2(468, 298), Vector2(576, 286)]),
+		Color(A.GOLD, 0.45), 1.8)
+	PluginBridge.spawn_vector_ellipse(
+		accent_root, Vector2(960, 310), Vector2(360, 360),
+		Color(0.85, 0.12, 0.28, 0.06), Color(1.0, 0.35, 0.48, 0.22), 2.0)
 
 
 func _draw_mark(canvas: Control) -> void:
@@ -134,7 +178,7 @@ func _continue() -> void:
 func _new_game() -> void:
 	_busy = true
 	if GameState.has_save():
-		var i := await Dialogue.choose("", "새로 시작할까요? 직접 저장하기 전까지는 기존 기록이 남아요.", ["시작하기", "취소"])
+		var i: int = await Dialogue.choose("", "새로 시작할까요? 직접 저장하기 전까지는 기존 기록이 남아요.", ["시작하기", "취소"])
 		if i != 0:
 			_busy = false
 			return

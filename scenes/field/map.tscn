@@ -1,25 +1,25 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://pogfd1qgd2f1"]
 
-[ext_resource type="Script" path="res://scenes/field/field.gd" id="1"]
-[ext_resource type="Script" path="res://scenes/field/player.gd" id="2"]
+[ext_resource type="Script" uid="uid://cv5ruekl4cwaw" path="res://scenes/field/field.gd" id="1"]
+[ext_resource type="Script" uid="uid://n6h7vfixcfjg" path="res://scenes/field/player.gd" id="2"]
 
-[node name="Field" type="Node2D"]
+[node name="Field" type="Node2D" unique_id=61323554]
 script = ExtResource("1")
 
-[node name="Ground" type="TileMapLayer" parent="."]
+[node name="Ground" type="TileMapLayer" parent="." unique_id=148975436]
 texture_filter = 1
 
-[node name="Objects" type="Node2D" parent="."]
+[node name="Objects" type="Node2D" parent="." unique_id=123193655]
 z_index = 1
 texture_filter = 1
 
-[node name="Actors" type="Node2D" parent="."]
+[node name="Actors" type="Node2D" parent="." unique_id=127995899]
 z_index = 2
 y_sort_enabled = true
 
-[node name="Player" type="Node2D" parent="Actors"]
+[node name="Player" type="Node2D" parent="Actors" unique_id=393173926]
 script = ExtResource("2")
 
-[node name="Camera2D" type="Camera2D" parent="Actors/Player"]
+[node name="Camera2D" type="Camera2D" parent="Actors/Player" unique_id=935885678]
 position_smoothing_enabled = true
 position_smoothing_speed = 7.5

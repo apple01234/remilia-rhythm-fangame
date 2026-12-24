@@ -16,7 +16,18 @@ var _entries: Array[Dictionary] = []
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("user://songs")
-	_hint.text = "osz 파일이나 BMS 폴더를 여기에 넣으세요: %s\n[↑↓] 선택  [Z] 시작  [X] 닫기" % ProjectSettings.globalize_path("user://songs")
+	_hint.text = "osz 파일이나 BMS 폴더를 여기에 넣으세요: %s" % ProjectSettings.globalize_path("user://songs")
+	var bar := Ui.hint_bar([
+		[["move_up", "move_down"], "선택", "↑↓"],
+		["interact", "시작", "Z"],
+		["cancel", "닫기", "X"],
+	], 16, ArcadeTheme.INK_MUTED)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_left = 24
+	bar.offset_right = -24
+	bar.offset_top = -38
+	bar.offset_bottom = -12
+	$Panel.add_child(bar)
 	for dir in SONG_DIRS:
 		_scan(dir, SONG_DIRS[dir], 0)
 	for e in _entries:

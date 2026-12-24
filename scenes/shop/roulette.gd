@@ -20,7 +20,10 @@ func _ready() -> void:
 	_info = Ui.label("", 20)
 	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_info)
-	v.add_child(Ui.label("[Z] 돌리기 (%d P)   [X] 나가기" % COST, 16, Color(0.8, 0.8, 0.8)))
+	v.add_child(Ui.hint_bar([
+		["interact", "돌리기 (%d P)" % COST, "Z"],
+		["cancel", "나가기", "X"],
+	], 16, Color(0.8, 0.8, 0.8)))
 	_refresh("")
 
 

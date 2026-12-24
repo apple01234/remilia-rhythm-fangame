@@ -28,6 +28,7 @@ var _look := {}
 @onready var _name: Label = $Box/Name
 @onready var _text: Label = $Box/Text
 @onready var _arrow: Label = $Box/Arrow
+var _arrow_icon: TextureRect = null
 
 
 func _ready() -> void:
@@ -41,6 +42,17 @@ func _ready() -> void:
 	_name.add_theme_stylebox_override("normal", ArcadeTheme.make_stamp(ArcadeTheme.CRIMSON))
 	_text.add_theme_color_override("font_color", ArcadeTheme.INK)
 	_arrow.add_theme_color_override("font_color", ArcadeTheme.GOLD)
+	var icon_tex := PluginBridge.make_input_icon_texture("interact")
+	if icon_tex != null:
+		_arrow.text = "다음  ▼"
+		_arrow_icon = TextureRect.new()
+		_arrow_icon.texture = icon_tex
+		_arrow_icon.position = Vector2(1018, 125)
+		_arrow_icon.size = Vector2(24, 24)
+		_arrow_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_arrow_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_arrow_icon.visible = false
+		_box.add_child(_arrow_icon)
 	_choice_panel.add_theme_stylebox_override("panel", _box.get_theme_stylebox("panel"))
 	_choice_panel.position = Vector2(760, 0)
 	_choice_panel.hide()
@@ -66,6 +78,8 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 			_portrait = ArcadeTheme.sprite("portraits", "lion_alt" if alt else "lion")
 			_face.queue_redraw()
 		_arrow.hide()
+		if _arrow_icon:
+			_arrow_icon.hide()
 		_text.text = line
 		_text.visible_ratio = 0.0
 		_prev_visible_chars = 0
@@ -95,6 +109,8 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	_text.text = question
 	_text.visible_ratio = 1.0
 	_arrow.hide()
+	if _arrow_icon:
+		_arrow_icon.hide()
 	_choices = options
 	_choice_index = 0
 	for c in _choice_list.get_children():
@@ -193,6 +209,8 @@ func _process(delta: float) -> void:
 				Game.play_sfx("dialogue_blip", -8.0, randf_range(0.95, 1.07))
 				_blip_cooldown = 0.055
 	_arrow.visible = _text.visible_ratio >= 1.0
+	if _arrow_icon:
+		_arrow_icon.visible = _arrow.visible
 
 
 func _input(event: InputEvent) -> void:
@@ -230,11 +248,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _active_field() -> Node:
-	if Game == null or not ("world" in Game) or Game.world == null:
+	if Game == null or Game.field == null or not is_instance_valid(Game.field):
 		return null
-	if "field" in Game.world:
-		return Game.world.field
-	return null
+	return Game.field if Game.field.is_inside_tree() else null
 
 
 func _focus_active_field() -> void:
@@ -256,6 +272,13 @@ func _release_active_field() -> void:
 		f.clear_camera_focus()
 
 
+func _format_dialogue_text(raw: String) -> String:
+	var out := raw.replace("{player}", GameState.player_name())
+	if out.contains("{keys}"):
+		out = out.replace("{keys}", GameState.key_text(GameState.active_4k_key_names()))
+	return out
+
+
 ## Dialogue Manager 플러그인의 .dialogue 리소스를 게임 전용 픽셀아트 대화창으로 실행한다.
 func play_resource(res_path: String, title := "start", extra_game_states: Array = []) -> void:
 	var dm := get_node_or_null("/root/DialogueManager")
@@ -265,33 +288,43 @@ func play_resource(res_path: String, title := "start", extra_game_states: Array 
 	var res := load(res_path)
 	if res == null:
 		return
-	var line = await dm.call("get_next_dialogue_line", res, title, extra_game_states)
+	var states := extra_game_states.duplicate()
+	if not states.has(GameState):
+		states.append(GameState)
+	var line = await dm.call("get_next_dialogue_line", res, title, states)
 	while line != null:
 		var sp_name := String(line.get("character")) if "character" in line else ""
 		var sp_id := _speaker_id_from_name(sp_name)
 		var sp_col := Cast.color_of(sp_id) if not sp_id.is_empty() else Color.DIM_GRAY
-		var text_str := String(line.get("text")) if "text" in line else ""
-		var responses: Array = line.get("responses") if "responses" in line else []
+		var text_str := _format_dialogue_text(String(line.get("text")) if "text" in line else "")
+		var raw_responses: Array = line.get("responses") if "responses" in line else []
+		var responses: Array = []
+		for r in raw_responses:
+			if "is_allowed" in r and not bool(r.get("is_allowed")):
+				continue
+			responses.append(r)
 		if not responses.is_empty():
 			var labels: Array = []
 			for r in responses:
-				labels.append(String(r.get("text")) if "text" in r else str(r))
-			var pick := await choose(sp_name, text_str, labels, sp_col, sp_id)
+				labels.append(_format_dialogue_text(String(r.get("text")) if "text" in r else str(r)))
+			var pick: int = await choose(sp_name, text_str, labels, sp_col, sp_id)
 			var next_id := String(responses[clampi(pick, 0, responses.size() - 1)].get("next_id"))
-			line = await dm.call("get_next_dialogue_line", res, next_id, extra_game_states)
+			line = await dm.call("get_next_dialogue_line", res, next_id, states)
 		else:
 			if not text_str.is_empty():
 				await show_lines(sp_name, [text_str], sp_col, sp_id)
 			var next_id := String(line.get("next_id")) if "next_id" in line else ""
 			if next_id.is_empty():
 				break
-			line = await dm.call("get_next_dialogue_line", res, next_id, extra_game_states)
+			line = await dm.call("get_next_dialogue_line", res, next_id, states)
 
 
 func _speaker_id_from_name(sp_name: String) -> String:
-	match sp_name:
-		"루나": return "luna"
-		"사돌이": return "lion"
-		"레밀리아": return "remilia"
-		"촌장": return "elder"
-		_: return ""
+	if sp_name.is_empty():
+		return ""
+	if sp_name == "레밀리아":
+		return "remilia"
+	for id: String in Cast.PEOPLE:
+		if String(Cast.PEOPLE[id].get("name", "")) == sp_name:
+			return id
+	return ""

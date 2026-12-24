@@ -34,12 +34,58 @@ var _step_parity := 0
 var _anim_state := "idle" # idle, walk, interact, push, slide, hurt
 var _action_timer := 0.0
 var _idle_time := 0.0
+var _prompt: Node2D = null
+var _prompt_icon: TextureRect = null
 
 @onready var field: Field = owner
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	use_parent_material = true
+	_setup_interact_prompt()
+
+
+func _setup_interact_prompt() -> void:
+	var tex := PluginBridge.make_input_icon_texture("interact")
+	if tex == null:
+		return
+	_prompt = Node2D.new()
+	_prompt.z_index = 12
+	_prompt.use_parent_material = false
+	_prompt.visible = false
+	var bg := PanelContainer.new()
+	bg.position = Vector2(-13, -13)
+	bg.custom_minimum_size = Vector2(26, 26)
+	var style := ArcadeTheme.make_pixel_box(Color(0.08, 0.05, 0.14, 0.92), ArcadeTheme.GOLD, 2)
+	style.set_content_margin_all(2)
+	bg.add_theme_stylebox_override("panel", style)
+	_prompt_icon = TextureRect.new()
+	_prompt_icon.texture = tex
+	_prompt_icon.custom_minimum_size = Vector2(18, 18)
+	_prompt_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_prompt_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bg.add_child(_prompt_icon)
+	_prompt.add_child(bg)
+	add_child(_prompt)
+
+
+func _update_interact_prompt() -> void:
+	if _prompt == null:
+		return
+	if not _can_act() or field == null:
+		_prompt.visible = false
+		return
+	var target_cell := Field.pos_to_cell(position) + facing
+	var target := field.actor_at(target_cell)
+	if target != null and target.on_interact.is_valid():
+		var bob := sin(_idle_time * 5.0) * 2.5
+		var has_mark := target.kind == "person" and bool(target.data.get("mark", false))
+		var offset := Vector2(20.0, -48.0 + bob) if has_mark else Vector2(0.0, -40.0 + bob)
+		_prompt.global_position = Field.cell_to_pos(target_cell) + offset
+		_prompt.visible = true
+	else:
+		_prompt.visible = false
 
 
 func _can_act() -> bool:
@@ -68,6 +114,7 @@ func _process(delta: float) -> void:
 		if dir != Vector2i.ZERO:
 			_queued_dir_time = 0.0
 			step(dir)
+	_update_interact_prompt()
 	_carry = 0.0
 
 
@@ -166,6 +213,8 @@ func _move_to(to: Vector2i, time: float, mode := "walk") -> bool:
 	_step_parity = 1 - _step_parity
 	if mode == "walk":
 		field.spawn_vfx("step_dust", position + Vector2(0, 14), 0.45, 0.85, 0.24)
+		if field.has_method("ripple_nearby_water"):
+			field.ripple_nearby_water(Field.cell_to_pos(to))
 	elif mode == "slide":
 		field.spawn_vfx("ice_sparkle", position + Vector2(0, 12), 0.55, 1.05, 0.28)
 	return await _start_move(Field.cell_to_pos(to), time, mode)

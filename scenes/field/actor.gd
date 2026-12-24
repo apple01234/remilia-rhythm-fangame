@@ -18,11 +18,19 @@ var on_step: Callable
 var on_bump: Callable
 
 var _time := 0.0
+var _portal_ring: Node2D = null
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	use_parent_material = true
 	add_to_group("actors")
+	if kind == "portal" and PluginBridge.has_vector_shapes():
+		_portal_ring = PluginBridge.spawn_vector_ellipse(
+			self, Vector2.ZERO, Vector2(46, 46),
+			Color(0.95, 0.18, 0.36, 0.18), Color(1.0, 0.78, 0.38, 0.85), 2.5)
+		if _portal_ring:
+			_portal_ring.z_index = -1
 
 
 ## 지금 이 칸을 막고 있는지 (상태에 따라 바뀌는 문, 블록 포함)
@@ -46,6 +54,10 @@ func _process(delta: float) -> void:
 			_move_car(delta)
 			queue_redraw()
 		"pad", "portal", "sparkle", "crystal":
+			if _portal_ring != null:
+				var pulse := 0.92 + 0.12 * sin(_time * 3.2)
+				_portal_ring.scale = Vector2(pulse, pulse)
+				_portal_ring.rotation = _time * 0.7
 			queue_redraw()
 
 

@@ -45,6 +45,13 @@ var _pcam_host: Node = null
 var _pcam_main: Node2D = null
 var _pcam_focus: Node2D = null
 var _post_fx: Dictionary = {}
+var _native_modulate: CanvasModulate = null
+var _lit_root: Node2D = null
+var _lit_player_light: Node2D = null
+var _lit_dynamic_lights: Array = [] # [[light, actor_or_null, base_energy, phase, kind]]
+var _water_layer: Node2D = null
+var _water_strips: Array = [] # [[liquid_node, world_rect]]
+var _fx_clock := 0.0
 
 @onready var ground: TileMapLayer = $Ground
 @onready var objects_layer: Node2D = $Objects
@@ -73,13 +80,22 @@ func _ready() -> void:
 	_paint_ground()
 	_setup_camera_and_fx()
 	script_obj.setup()
+	_refresh_world_visuals()
 	player.position = cell_to_pos(spawn_cell)
 	player.facing = spawn_facing
 	camera.reset_smoothing()
 	_play_entry_camera()
 
 
+func _exit_tree() -> void:
+	_clear_lit_lighting()
+	if GameState.post_fx_changed.is_connected(_apply_post_fx):
+		GameState.post_fx_changed.disconnect(_apply_post_fx)
+
+
 func _process(delta: float) -> void:
+	_fx_clock += delta
+	_tick_lit_lights()
 	# 플레이어 시선 방향으로 부드럽게 선행 카메라 오프셋 이동
 	var target_look := Vector2(player.facing) * _look_ahead_px
 	if Dialogue.is_open:
@@ -337,6 +353,7 @@ func _place_object_sprite(cell: Vector2i, obj_key: String) -> void:
 	var sp := Sprite2D.new()
 	sp.texture = tex
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.use_parent_material = true
 	sp.centered = true
 	sp.position = cell_to_pos(cell)
 	objects_layer.add_child(sp)
@@ -347,109 +364,109 @@ func _map_camera_profile(id: String) -> Dictionary:
 	if id in ["lion_house", "roulette_shop", "market_hall", "market_warehouse"]:
 		return {
 			"zoom": 1.95, "smooth": 7.5, "look_ahead": 14.0,
-			"tint": Color(1.03, 0.99, 0.94), "vignette": 0.24, "fx": "dust",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(1.03, 0.99, 0.94), "ambient": Color(0.76, 0.72, 0.68), "player_light": 0.55,
+			"vignette": 0.24, "fx": "dust", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 보스전·결전 홀 (프롤로그, 레밀리아 옥좌)
 	if id in ["prologue", "throne"]:
 		return {
 			"zoom": 1.82, "smooth": 6.0, "look_ahead": 16.0,
-			"tint": Color(1.02, 0.87, 0.92), "vignette": 0.44, "fx": "embers",
-			"entry_zoom": 0.24, "rumble": 0.0,
+			"tint": Color(1.02, 0.87, 0.92), "ambient": Color(0.56, 0.44, 0.54), "player_light": 0.75,
+			"vignette": 0.40, "fx": "embers", "entry_zoom": 0.24, "rumble": 0.0,
 		}
 	# 성 내부 복도/서고/갤러리
 	if id.begins_with("castle_"):
 		return {
 			"zoom": 1.75, "smooth": 6.5, "look_ahead": 18.0,
-			"tint": Color(1.00, 0.90, 0.95), "vignette": 0.36, "fx": "embers",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(1.00, 0.90, 0.95), "ambient": Color(0.60, 0.50, 0.60), "player_light": 0.72,
+			"vignette": 0.34, "fx": "embers", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 광산 보스
 	if id == "mine_boss":
 		return {
 			"zoom": 1.90, "smooth": 6.5, "look_ahead": 16.0,
-			"tint": Color(0.92, 0.85, 0.80), "vignette": 0.40, "fx": "embers",
-			"entry_zoom": 0.22, "rumble": 1.1,
+			"tint": Color(0.92, 0.85, 0.80), "ambient": Color(0.54, 0.48, 0.46), "player_light": 0.82,
+			"vignette": 0.36, "fx": "embers", "entry_zoom": 0.22, "rumble": 1.1,
 		}
 	# 광산 일반 구역
 	if id.begins_with("mine"):
 		return {
 			"zoom": 1.85, "smooth": 7.0, "look_ahead": 18.0,
-			"tint": Color(0.93, 0.89, 0.84), "vignette": 0.34, "fx": "dust",
-			"entry_zoom": 0.0, "rumble": 0.7,
+			"tint": Color(0.93, 0.89, 0.84), "ambient": Color(0.60, 0.55, 0.52), "player_light": 0.78,
+			"vignette": 0.32, "fx": "dust", "entry_zoom": 0.0, "rumble": 0.7,
 		}
 	# 고속도로: 차선 시야 확보를 위해 살짝 넓히고 진행 방향 선행 시야 강화
 	if id.begins_with("highway"):
 		return {
 			"zoom": 1.58, "smooth": 9.0, "look_ahead": 34.0,
-			"tint": Color(1.04, 0.95, 0.88), "vignette": 0.18, "fx": "wind",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(1.04, 0.95, 0.88), "ambient": Color(0.84, 0.77, 0.72), "player_light": 0.35,
+			"vignette": 0.18, "fx": "wind", "entry_zoom": 0.0, "rumble": 0.0,
 		}
-	# 호수 구역: 잔잔한 팔로우 + 반딧불이
+	# 호수 구역: 잔잔한 팔로우 + 반딧불이 + Liquid2D 수면
 	if id.begins_with("lake"):
 		return {
 			"zoom": 1.68, "smooth": 6.0, "look_ahead": 20.0,
-			"tint": Color(0.95, 1.00, 1.05), "vignette": 0.16, "fx": "fireflies",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(0.95, 1.00, 1.05), "ambient": Color(0.82, 0.87, 0.92), "player_light": 0.35,
+			"vignette": 0.16, "fx": "fireflies", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 시장
 	if id == "market":
 		return {
 			"zoom": 1.70, "smooth": 7.5, "look_ahead": 20.0,
-			"tint": Color(1.05, 0.98, 0.90), "vignette": 0.16, "fx": "dust",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(1.05, 0.98, 0.90), "ambient": Color(0.90, 0.85, 0.78), "player_light": 0.25,
+			"vignette": 0.16, "fx": "dust", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 트기장
 	if id == "arena":
 		return {
 			"zoom": 1.78, "smooth": 7.0, "look_ahead": 18.0,
-			"tint": Color(1.02, 0.96, 1.04), "vignette": 0.32, "fx": "spotlight",
-			"entry_zoom": 0.20, "rumble": 0.0,
+			"tint": Color(1.02, 0.96, 1.04), "ambient": Color(0.68, 0.62, 0.74), "player_light": 0.45,
+			"vignette": 0.30, "fx": "spotlight", "entry_zoom": 0.20, "rumble": 0.0,
 		}
 	# 설원 & 빙결 무대
 	if id == "ice_stage":
 		return {
 			"zoom": 1.82, "smooth": 6.5, "look_ahead": 18.0,
-			"tint": Color(0.88, 0.96, 1.08), "vignette": 0.30, "fx": "snow",
-			"entry_zoom": 0.20, "rumble": 0.0,
+			"tint": Color(0.88, 0.96, 1.08), "ambient": Color(0.70, 0.80, 0.92), "player_light": 0.45,
+			"vignette": 0.28, "fx": "snow", "entry_zoom": 0.20, "rumble": 0.0,
 		}
 	if id.begins_with("snow"):
 		return {
 			"zoom": 1.70, "smooth": 6.5, "look_ahead": 22.0,
-			"tint": Color(0.92, 0.97, 1.06), "vignette": 0.22, "fx": "snow",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(0.92, 0.97, 1.06), "ambient": Color(0.86, 0.91, 0.98), "player_light": 0.28,
+			"vignette": 0.20, "fx": "snow", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 수정 동굴
 	if id == "cave_boss":
 		return {
 			"zoom": 1.88, "smooth": 6.5, "look_ahead": 16.0,
-			"tint": Color(0.86, 0.90, 1.08), "vignette": 0.40, "fx": "crystal",
-			"entry_zoom": 0.22, "rumble": 0.0,
+			"tint": Color(0.86, 0.90, 1.08), "ambient": Color(0.50, 0.54, 0.70), "player_light": 0.78,
+			"vignette": 0.36, "fx": "crystal", "entry_zoom": 0.22, "rumble": 0.0,
 		}
 	if id.begins_with("cave"):
 		return {
 			"zoom": 1.82, "smooth": 6.5, "look_ahead": 18.0,
-			"tint": Color(0.88, 0.93, 1.06), "vignette": 0.34, "fx": "crystal",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(0.88, 0.93, 1.06), "ambient": Color(0.56, 0.60, 0.74), "player_light": 0.74,
+			"vignette": 0.32, "fx": "crystal", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 탑
 	if id == "tower_top":
 		return {
 			"zoom": 1.82, "smooth": 6.5, "look_ahead": 16.0,
-			"tint": Color(0.95, 0.92, 1.04), "vignette": 0.36, "fx": "embers",
-			"entry_zoom": 0.24, "rumble": 0.0,
+			"tint": Color(0.95, 0.92, 1.04), "ambient": Color(0.62, 0.58, 0.72), "player_light": 0.65,
+			"vignette": 0.34, "fx": "embers", "entry_zoom": 0.24, "rumble": 0.0,
 		}
 	if id.begins_with("tower"):
 		return {
 			"zoom": 1.76, "smooth": 7.0, "look_ahead": 18.0,
-			"tint": Color(0.96, 0.94, 1.02), "vignette": 0.26, "fx": "dust",
-			"entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(0.96, 0.94, 1.02), "ambient": Color(0.68, 0.65, 0.76), "player_light": 0.60,
+			"vignette": 0.26, "fx": "dust", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 사돌 마을 및 기본 야외
 	return {
 		"zoom": 1.65, "smooth": 7.5, "look_ahead": 22.0,
-		"tint": Color(1.02, 1.01, 0.97), "vignette": 0.14, "fx": "leaves",
-		"entry_zoom": 0.0, "rumble": 0.0,
+		"tint": Color(1.02, 1.01, 0.97), "ambient": Color(0.90, 0.89, 0.86), "player_light": 0.22,
+		"vignette": 0.14, "fx": "leaves", "entry_zoom": 0.0, "rumble": 0.0,
 	}
 
 
@@ -472,13 +489,6 @@ func _setup_camera_and_fx() -> void:
 	camera.limit_right = ceili(bounds.x + extra.x)
 	camera.limit_bottom = ceili(bounds.y + extra.y)
 
-	# 지역 색보정 (CanvasModulate)
-	var tint: Color = _cam_profile.get("tint", Color.WHITE)
-	if tint != Color.WHITE:
-		var cm := CanvasModulate.new()
-		cm.color = tint
-		add_child(cm)
-
 	# Phantom Camera 2D 플러그인 자동 연동 (설치·활성화 시 시네마틱 댐핑/포커스 카메라 활성화)
 	_setup_phantom_camera(camera.limit_left, camera.limit_top, camera.limit_right, camera.limit_bottom)
 
@@ -490,18 +500,231 @@ func _setup_camera_and_fx() -> void:
 	_fx_overlay.setup(String(_cam_profile.get("fx", "")), float(_cam_profile.get("vignette", 0.15)))
 	_fx_layer.add_child(_fx_overlay)
 
-	_apply_post_fx()
 	GameState.post_fx_changed.connect(_apply_post_fx)
 
 
-## 지역별 화면 효과. 메뉴에서 설정을 바꾸면 다시 불려 바로 적용된다
+## 액터 배치 완료 후 Lit 2D 조명·포스트 이펙트·Liquid2D 수면을 한 번에 구성한다
+func _refresh_world_visuals() -> void:
+	_apply_post_fx()
+
+
+func _drop(node: Node) -> void:
+	if not is_instance_valid(node):
+		return
+	node.queue_free()
+	if node.get_parent() != null and not is_queued_for_deletion():
+		node.get_parent().remove_child(node)
+
+
+## 지역별 화면 효과와 2D 동적 조명. 메뉴에서 설정을 바꾸면 다시 불려 바로 적용된다
 func _apply_post_fx() -> void:
 	if _post_fx.has("root"):
-		_post_fx["root"].queue_free()
+		_drop(_post_fx["root"])
 	_post_fx = PluginBridge.setup_post_process(self, _post_fx_profile(map_id), GameState.post_fx_mode)
 	# Lit가 비네트를 그리면 겹쳐서 너무 어두워지지 않게 기본 비네트를 줄인다
 	var vignette := float(_cam_profile.get("vignette", 0.15))
 	_fx_overlay.set_vignette(vignette * 0.25 if _post_fx.has("vignette") else vignette)
+	_rebuild_lit_lighting()
+	_rebuild_liquid_water()
+
+
+func _clear_lit_lighting() -> void:
+	_lit_dynamic_lights.clear()
+	_drop(_lit_player_light)
+	_lit_player_light = null
+	_drop(_lit_root)
+	_lit_root = null
+	_drop(_native_modulate)
+	_native_modulate = null
+	PluginBridge.clear_lit_receiver(ground)
+	PluginBridge.clear_lit_receiver(objects_layer)
+	PluginBridge.clear_lit_receiver(actors)
+	PluginBridge.reset_lit_ambient()
+
+
+func _rebuild_lit_lighting() -> void:
+	_clear_lit_lighting()
+	var fx_on := GameState.post_fx_mode != GameState.POST_FX_OFF
+	if not fx_on:
+		return
+	if not PluginBridge.has_lit_lighting():
+		var tint: Color = _cam_profile.get("tint", Color.WHITE)
+		if tint != Color.WHITE:
+			_native_modulate = CanvasModulate.new()
+			_native_modulate.color = tint
+			add_child(_native_modulate)
+		return
+
+	# Lit 2D 동적 조명: 바닥($Ground)·오브젝트($Objects)·액터($Actors)가 실시간 광원을 받는다
+	PluginBridge.apply_lit_receiver(ground)
+	PluginBridge.apply_lit_receiver(objects_layer)
+	PluginBridge.apply_lit_receiver(actors)
+	_lit_root = Node2D.new()
+	_lit_root.name = "LitLighting"
+	add_child(_lit_root)
+	var ambient: Color = _cam_profile.get("ambient", Color(0.86, 0.86, 0.88))
+	PluginBridge.setup_lit_ambient(_lit_root, ambient, 1.0)
+
+	# 플레이어 주변 은은한 가시광 (어두운 광산·동굴·성에서도 지형과 퍼즐이 선명하게 보인다)
+	var p_energy := minf(0.50, float(_cam_profile.get("player_light", 0.3)))
+	if p_energy > 0.01 and is_instance_valid(player):
+		_lit_player_light = PluginBridge.spawn_point_light(
+			player, Vector2(0, -6), Color(1.0, 0.94, 0.84), p_energy, 270.0, 1.65)
+		PluginBridge.set_prop(_lit_player_light, "height", 44.0)
+
+	# 맵 타일 광원 (가로등 L, 동굴/광산 수정 *)
+	var light_budget := 0
+	for y in rows.size():
+		for x in rows[y].length():
+			if light_budget >= 24:
+				break
+			var ch: String = rows[y][x]
+			if ch == "L":
+				var l := PluginBridge.spawn_point_light(
+					_lit_root, cell_to_pos(Vector2i(x, y)) + Vector2(0, -10),
+					Color(1.0, 0.84, 0.56), 0.95, 220.0, 1.15)
+				if l:
+					_lit_dynamic_lights.append([l, null, 0.95, float(x * 7 + y * 13), "lamp"])
+					light_budget += 1
+			elif ch == "*" and (map_id.begins_with("cave") or map_id.begins_with("mine") or map_id == "ice_stage"):
+				var c := PluginBridge.spawn_point_light(
+					_lit_root, cell_to_pos(Vector2i(x, y)),
+					Color(0.42, 0.82, 1.0), 0.72, 170.0, 1.3)
+				if c:
+					_lit_dynamic_lights.append([c, null, 0.72, float(x * 5 + y * 11), "crystal_tile"])
+					light_budget += 1
+
+	# 액터별 동적 광원 (래더 게이트, 수정 스위치, 단말기, 차량 전조등, 반짝임)
+	for child in actors.get_children():
+		if not (child is Actor) or child.is_queued_for_deletion():
+			continue
+		var a := child as Actor
+		match a.kind:
+			"portal":
+				var pl := PluginBridge.spawn_point_light(_lit_root, a.position, Color(1.0, 0.22, 0.38), 1.15, 230.0, 1.1)
+				if pl:
+					_lit_dynamic_lights.append([pl, a, 1.15, 0.0, "portal"])
+			"crystal":
+				var toggle_col := Color(1.0, 0.28, 0.34) if GameState.get_var("toggle") == 0 else Color(0.32, 0.58, 1.0)
+				var cl := PluginBridge.spawn_point_light(_lit_root, a.position, toggle_col, 1.0, 185.0, 1.2)
+				if cl:
+					_lit_dynamic_lights.append([cl, a, 1.0, float(a.cell.x), "crystal"])
+			"terminal":
+				var tcol: Color = a.look.get("body", Color(0.35, 0.9, 1.0))
+				var tl := PluginBridge.spawn_point_light(_lit_root, a.position + Vector2(0, -6), tcol, 0.82, 165.0, 1.3)
+				if tl:
+					_lit_dynamic_lights.append([tl, a, 0.82, float(a.cell.x), "terminal"])
+			"car":
+				var hl := PluginBridge.spawn_point_light(_lit_root, a.position, Color(1.0, 0.93, 0.68), 0.9, 175.0, 1.15)
+				if hl:
+					_lit_dynamic_lights.append([hl, a, 0.9, 0.0, "car"])
+			"sparkle":
+				var sl := PluginBridge.spawn_point_light(_lit_root, a.position, Color(1.0, 0.92, 0.55), 0.65, 115.0, 1.4)
+				if sl:
+					_lit_dynamic_lights.append([sl, a, 0.65, float(a.cell.x + a.cell.y), "sparkle"])
+
+	# 보스/결전 무대 스포트라이트
+	if map_id in ["prologue", "throne", "arena", "ice_stage", "mine_boss", "cave_boss", "tower_top"] and marks.has("1"):
+		var boss_pos := cell_to_pos(marks["1"][0])
+		var spot_col := Color(1.0, 0.35, 0.45) if map_id in ["prologue", "throne"] else (
+			Color(0.55, 0.88, 1.0) if map_id in ["ice_stage", "cave_boss"] else Color(1.0, 0.86, 0.52))
+		var bl := PluginBridge.spawn_point_light(_lit_root, boss_pos + Vector2(0, -12), spot_col, 1.2, 300.0, 1.05)
+		if bl:
+			_lit_dynamic_lights.append([bl, null, 1.2, 1.7, "boss"])
+
+
+func _tick_lit_lights() -> void:
+	if _lit_dynamic_lights.is_empty():
+		return
+	var toggle_col := Color(1.0, 0.28, 0.34) if GameState.get_var("toggle") == 0 else Color(0.32, 0.58, 1.0)
+	for entry in _lit_dynamic_lights:
+		var light: Node2D = entry[0]
+		if not is_instance_valid(light):
+			continue
+		var actor = entry[1]
+		var base_energy: float = entry[2]
+		var phase: float = entry[3]
+		var kind: String = entry[4]
+		if actor != null:
+			if not is_instance_valid(actor):
+				light.queue_free()
+				continue
+			if kind == "car":
+				var d: Vector2i = actor.data.get("dir", Vector2i.RIGHT)
+				light.position = actor.position + Vector2(d) * 34.0
+			else:
+				light.position = actor.position
+		match kind:
+			"portal":
+				PluginBridge.set_prop(light, "energy", base_energy * (0.88 + 0.22 * sin(_fx_clock * 3.4)))
+			"lamp":
+				PluginBridge.set_prop(light, "energy", base_energy * (0.94 + 0.08 * sin(_fx_clock * 5.2 + phase)))
+			"crystal":
+				PluginBridge.set_prop(light, "color", toggle_col)
+				PluginBridge.set_prop(light, "energy", base_energy * (0.9 + 0.15 * sin(_fx_clock * 4.0 + phase)))
+			"crystal_tile", "sparkle":
+				PluginBridge.set_prop(light, "energy", base_energy * (0.85 + 0.22 * sin(_fx_clock * 4.2 + phase)))
+			"boss":
+				PluginBridge.set_prop(light, "energy", base_energy * (0.92 + 0.14 * sin(_fx_clock * 2.2)))
+
+
+## Liquid2D: 물(~) 타일 띠 위에 부드럽게 출렁이는 2D 물리 수면 오버레이 배치 (충돌 없음)
+func _rebuild_liquid_water() -> void:
+	_water_strips.clear()
+	_drop(_water_layer)
+	_water_layer = null
+	if GameState.post_fx_mode == GameState.POST_FX_OFF or not PluginBridge.has_liquid():
+		return
+	var runs: Array = []
+	for y in rows.size():
+		var row: String = rows[y]
+		var x := 0
+		while x < row.length():
+			if row[x] == "~":
+				var start_x := x
+				while x < row.length() and row[x] == "~":
+					x += 1
+				if x - start_x >= 2:
+					runs.append([start_x, x - start_x, y])
+			else:
+				x += 1
+	if runs.is_empty():
+		return
+	_water_layer = Node2D.new()
+	_water_layer.name = "LiquidWaterLayer"
+	_water_layer.z_index = 0
+	add_child(_water_layer)
+	move_child(_water_layer, ground.get_index() + 1)
+	var water_col := Color(0.68, 0.90, 1.0, 0.17) if map_id.begins_with("snow") else Color(0.55, 0.86, 1.0, 0.19)
+	var placed := 0
+	for run in runs:
+		if placed >= 18:
+			break
+		var sx: int = run[0]
+		var span: int = run[1]
+		var ry: int = run[2]
+		# 물가 상단 경계(윗 타일이 물이 아닌 곳)에만 출렁이는 수면 파동 띠를 배치해 호수 줄무늬를 방지한다
+		var top_is_water: bool = ry > 0 and sx < String(rows[ry - 1]).length() and String(rows[ry - 1])[sx] == "~"
+		if top_is_water:
+			continue
+		var rect := Rect2(sx * TILE, ry * TILE + 5.0, span * TILE, TILE * 0.52)
+		var liq := PluginBridge.spawn_liquid(_water_layer, rect, water_col, 0.045, 2.2, 0.45)
+		if liq:
+			_water_strips.append([liq, rect])
+			placed += 1
+
+
+## 플레이어가 물가나 다리를 걸을 때 가까운 Liquid2D 수면에 잔물결을 일으킨다
+func ripple_nearby_water(world_pos: Vector2) -> void:
+	if _water_strips.is_empty():
+		return
+	for pair in _water_strips:
+		var liq: Node = pair[0]
+		var rect: Rect2 = pair[1]
+		var expanded := rect.grow(TILE * 1.4)
+		if expanded.has_point(world_pos):
+			var norm_x := clampf((world_pos.x - rect.position.x) / maxf(1.0, rect.size.x), 0.0, 1.0)
+			PluginBridge.splash_liquid(liq, norm_x, 1.8)
 
 
 func _setup_phantom_camera(lim_l: int, lim_t: int, lim_r: int, lim_b: int) -> void:
@@ -548,20 +771,39 @@ func _setup_phantom_camera(lim_l: int, lim_t: int, lim_r: int, lim_b: int) -> vo
 
 func _post_fx_profile(id: String) -> Dictionary:
 	if id in ["prologue", "throne"]:
-		return {"bloom": 0.34, "bloom_threshold": 0.75, "halation": 0.24, "vignette": 0.38}
+		return {
+			"bloom": 0.34, "bloom_threshold": 0.74, "halation": 0.24, "vignette": 0.36,
+			"light_leaks": 0.14, "leak_color1": Color(1.0, 0.22, 0.35), "leak_color2": Color(0.85, 0.18, 0.45),
+			"grade": {"exposure": 1.02, "contrast": 1.06, "saturation": 1.08, "tint": Color(1.03, 0.95, 0.98)},
+		}
 	if id.begins_with("castle_"):
-		return {"bloom": 0.28, "bloom_threshold": 0.78, "halation": 0.16, "vignette": 0.30}
+		return {
+			"bloom": 0.26, "bloom_threshold": 0.78, "halation": 0.16, "vignette": 0.28,
+			"grade": {"exposure": 1.02, "contrast": 1.04, "saturation": 1.04, "tint": Color(1.02, 0.96, 1.0)},
+		}
 	if id.begins_with("mine"):
-		return {"bloom": 0.22, "bloom_threshold": 0.80, "grain": 0.10, "vignette": 0.34}
+		return {
+			"bloom": 0.22, "bloom_threshold": 0.80, "grain": 0.06, "vignette": 0.30,
+			"grade": {"exposure": 1.03, "contrast": 1.05, "saturation": 0.96, "tint": Color(1.02, 0.98, 0.93)},
+		}
 	if id.begins_with("cave"):
-		return {"bloom": 0.32, "bloom_threshold": 0.74, "grain": 0.06, "vignette": 0.30}
+		return {
+			"bloom": 0.30, "bloom_threshold": 0.74, "grain": 0.05, "vignette": 0.28,
+			"grade": {"exposure": 1.04, "contrast": 1.05, "saturation": 1.08, "tint": Color(0.94, 0.98, 1.06)},
+		}
 	if id.begins_with("highway"):
-		return {"bloom": 0.26, "aberration": 0.08, "vignette": 0.16}
+		return {
+			"bloom": 0.24, "aberration": 0.6, "vignette": 0.16,
+			"grade": {"exposure": 1.02, "contrast": 1.04, "saturation": 1.05, "tint": Color(1.04, 0.98, 0.92)},
+		}
 	if id.begins_with("snowfield"):
-		return {"bloom": 0.10, "bloom_threshold": 0.85, "vignette": 0.14}
+		return {"bloom": 0.10, "bloom_threshold": 0.86, "vignette": 0.14}
 	if id in ["arena", "ice_stage", "tower_top"]:
-		return {"bloom": 0.32, "bloom_threshold": 0.76, "halation": 0.14, "vignette": 0.26}
-	return {"bloom": 0.18, "bloom_threshold": 0.85, "vignette": 0.14}
+		return {
+			"bloom": 0.30, "bloom_threshold": 0.76, "halation": 0.14, "vignette": 0.24,
+			"light_leaks": 0.10, "leak_color1": Color(1.0, 0.75, 0.35), "leak_color2": Color(1.0, 0.35, 0.55),
+		}
+	return {"bloom": 0.16, "bloom_threshold": 0.86, "vignette": 0.12}
 
 
 func _play_entry_camera() -> void:

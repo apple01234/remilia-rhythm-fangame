@@ -31,7 +31,7 @@
 
 ## 실행 방법
 
-1. [Godot 4.7.2](https://godotengine.org/download) (표준 버전, .NET 아님)를 설치합니다.
+1. [Godot 4.8](https://godotengine.org/download) (표준 버전, .NET 아님)를 설치합니다.
 2. Godot 프로젝트 매니저에서 `가져오기` → 이 폴더의 `project.godot`를 선택합니다.
 3. F5로 실행합니다. 시작 씬은 `scenes/title/title.tscn`(타이틀)입니다.
 
@@ -176,7 +176,7 @@ python tools/build_all_charts.py --only b12
 
 내보내기 설정은 `export_presets.cfg`에 있습니다 (`Windows`, `Linux`).
 
-1. Godot 에디터에서 `에디터 → 내보내기 템플릿 관리`로 4.7.2 템플릿을 설치합니다.
+1. Godot 에디터에서 `에디터 → 내보내기 템플릿 관리`로 4.8 템플릿을 설치합니다.
 2. `프로젝트 → 내보내기`에서 `Windows`를 고르고 `프로젝트 내보내기`를 누릅니다. `디버그와 함께 내보내기`는 끕니다.
    명령줄: `godot --headless --path . --export-release "Windows" build/windows/ShowToTheRemilia.exe`
 3. `build/windows/`에 생긴 파일 4개를 같은 폴더에 둔 채로 압축해서 배포합니다.
@@ -271,7 +271,8 @@ godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 �
 
 ## 기술 스택
 
-- 엔진: Godot 4.7.2 (Compatibility 렌더러)
+- 엔진: Godot 4.8 (Compatibility 렌더러)
+- 2D 플러그인 연동(`PluginBridge` 자동 감지·폴백): Lit(2D 동적 조명·포스트 프로세스), Dialogue Manager(분기 대화), Controller Icons(키보드/패드 아이콘), Liquid2D(수면·RUSH 게이지 파동), ScalableVectorShape2D(타이틀·포털 벡터 장식), Godot MCP Toolkit(에디터 브리지)
 - 리듬 코어: C++17, [godot-cpp](https://github.com/godotengine/godot-cpp) (GDExtension)
 - 오디오: [FMOD Core API](https://www.fmod.com) 2.04.00 (C API)
 - 필드, 대화: GDScript

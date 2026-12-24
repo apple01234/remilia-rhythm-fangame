@@ -65,6 +65,9 @@ var _rush_flash := 0.0
 var _speed_toast_timer := 0.0
 var _miss_fx_timer := 0.0
 var _post_fx: Dictionary = {}
+var _rush_liquid_clip: Control = null
+var _rush_liquid: Node2D = null
+var _rush_fill_display := 0.0
 var _judge_tween: Tween
 var _combo_tween: Tween
 var _hit_sounds := {} # 효과음 이름 -> 리듬 엔진에 등록한 번호
@@ -200,9 +203,14 @@ func _ready() -> void:
 	player_hp = player_max_hp
 	Audience.begin_battle(not def.get("forced_loss", false))
 	Audience.stopped.connect(_stop_support)
-	_post_fx = PluginBridge.setup_post_process(self, {
-		"bloom": 0.16, "bloom_threshold": 0.84, "reactive_aberration": true, "reactive_glitch": true
-	}, GameState.post_fx_mode)
+	var battle_fx := {
+		"bloom": 0.16, "bloom_threshold": 0.84, "vignette": 0.14,
+		"reactive_aberration": true, "reactive_glitch": true,
+	}
+	if def.get("id", "") in ["b01", "b05", "b08", "b12"] or def.get("bg", "") == "castle":
+		battle_fx["halation"] = 0.14
+	_post_fx = PluginBridge.setup_post_process(self, battle_fx, GameState.post_fx_mode)
+	_setup_rush_liquid()
 	_update_stats()
 
 
@@ -260,7 +268,30 @@ func _build_hud(chart: RhythmChart) -> void:
 	_resume_label.add_theme_constant_override("outline_size", 12)
 	_resume_label.add_theme_color_override("font_outline_color", A.BG_SHADOW)
 	_resume_label.hide()
-	A.text($UI, "[1/2] 배속   [F5] 재시작   [ESC] 일시정지", Rect2(656, 676, 576, 20), 14, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var hud_hints := Ui.hint_bar([
+		[["key/1", "key/2"], "배속", "1/2"],
+		["key/f5", "재시작", "F5"],
+		["key/esc", "일시정지", "ESC"],
+	], 14, A.INK_MUTED, BoxContainer.ALIGNMENT_END)
+	hud_hints.position = Vector2(656, 672)
+	hud_hints.size = Vector2(576, 24)
+	$UI.add_child(hud_hints)
+
+
+## RUSH 탱크 내부에 반응형 Liquid2D 에너지 수면을 띄운다 (화면 효과 끄기면 생략)
+func _setup_rush_liquid() -> void:
+	if not _motion_fx() or not PluginBridge.has_liquid():
+		return
+	_rush_liquid_clip = Control.new()
+	_rush_liquid_clip.name = "RushLiquidClip"
+	_rush_liquid_clip.position = Vector2(580, 96)
+	_rush_liquid_clip.size = Vector2(36, 504)
+	_rush_liquid_clip.clip_contents = true
+	_rush_liquid_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_rush_liquid_clip)
+	move_child(_rush_liquid_clip, _fx.get_index())
+	_rush_liquid = PluginBridge.spawn_liquid(
+		_rush_liquid_clip, Rect2(0, 504, 36, 520), Color(A.RED, 0.42), 0.045, 2.8, 0.55)
 
 
 ## 타격음은 곡과 같은 출력으로 내야 늦지 않으므로 리듬 엔진에 넘겨 둔다
@@ -413,7 +444,17 @@ func _process(delta: float) -> void:
 	_tick_impact(delta)
 	if _miss_fx_timer > 0.0:
 		_miss_fx_timer = maxf(0.0, _miss_fx_timer - delta)
-		PluginBridge.set_fx(_post_fx, "aberration", 0.45 * _miss_fx_timer / 0.18)
+		var miss_t := _miss_fx_timer / 0.18
+		var ab_scale := 2.4 if PluginBridge.has_lit() else 0.45
+		PluginBridge.set_fx(_post_fx, "aberration", ab_scale * miss_t)
+		var low_hp := (player_hp / maxf(player_max_hp, 1.0)) < 0.35
+		PluginBridge.set_fx(_post_fx, "glitch", 0.26 * miss_t if low_hp else 0.0)
+	if is_instance_valid(_rush_liquid):
+		var target_fill := 1.0 if rush_level == RUSH_MAX else clampf(rush_gauge / 100.0, 0.0, 1.0)
+		_rush_fill_display = lerpf(_rush_fill_display, target_fill, minf(1.0, delta * 10.0))
+		_rush_liquid.position.y = 504.0 - _rush_fill_display * 494.0
+		var rcol := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
+		PluginBridge.set_prop(_rush_liquid, "color", Color(rcol, 0.46 if rush_level >= 2 else 0.34))
 	queue_redraw()
 	_enemy.queue_redraw()
 	_fx.queue_redraw()
@@ -481,7 +522,11 @@ func _open_pause() -> void:
 	var v := Ui.make_panel(_pause_layer, Rect2(440, 210, 400, 300), "일시정지")
 	_pause_list = Ui.item_list(["계속하기", "처음부터 다시  [F5]", "포기하고 나가기"])
 	v.add_child(_pause_list)
-	v.add_child(Ui.label("[↑↓] 선택  [Z] 확인  [ESC] 계속", 15, A.INK_MUTED))
+	v.add_child(Ui.hint_bar([
+		[["move_up", "move_down"], "선택", "↑↓"],
+		["interact", "확인", "Z"],
+		["key/esc", "계속", "ESC"],
+	], 15, A.INK_MUTED))
 	_pause_list.grab_focus()
 	Game.play_sfx("cursor", -4.0)
 
@@ -640,6 +685,9 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 				_enemy_flash = 0.75
 				_pop(_rush, 1.7, 0.22)
 				Game.play_sfx("rush_up", -3.0)
+				PluginBridge.splash_liquid(_rush_liquid, 0.5, -9.0)
+		if judge == "PERFECT":
+			PluginBridge.splash_liquid(_rush_liquid, randf_range(0.25, 0.75), -4.0)
 		_hit_enemy(vfx_key, accuracy)
 		_spawn_sparks(lane, _rate_color(accuracy), 6 if judge == "PERFECT" else 3)
 	else:

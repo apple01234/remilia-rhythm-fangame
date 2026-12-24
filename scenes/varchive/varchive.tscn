@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://72wrekr04ap4"]
 
-[ext_resource type="Script" path="res://scenes/varchive/varchive.gd" id="1"]
+[ext_resource type="Script" uid="uid://payfcyytj7ht" path="res://scenes/varchive/varchive.gd" id="1"]
 
-[node name="Varchive" type="CanvasLayer"]
+[node name="Varchive" type="CanvasLayer" unique_id=81233285]
 layer = 20
 script = ExtResource("1")

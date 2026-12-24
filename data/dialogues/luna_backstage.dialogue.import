@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://dn32jp5wf3v5e"
+path="res://.godot/imported/luna_backstage.dialogue-62dcaa3da71c03b913fabc88da1d274b.tres"
+
+[deps]
+
+source_file="res://data/dialogues/luna_backstage.dialogue"
+dest_files=["res://.godot/imported/luna_backstage.dialogue-62dcaa3da71c03b913fabc88da1d274b.tres"]
+
+[params]
+
+defaults=true

@@ -18,13 +18,13 @@ UI/HUD, 필드 상호작용, 전투 규칙, 아트·스프라이트, 대사·콘
 
 ## 이 앱
 - 사용자 결정: 항상 `main`에서 작업하고 `main`에 바로 커밋·푸시합니다. 브랜치나 PR은 사용자가 요청할 때만 만듭니다.
-- Godot 4.7.2 데스크톱 게임이라 BAZE 미리보기에는 화면이 나오지 않습니다. 사용자는 자기 컴퓨터의 Godot으로 실행합니다.
+- Godot 4.8 데스크톱 게임이라 BAZE 미리보기에는 화면이 나오지 않습니다. 사용자는 자기 컴퓨터의 Godot으로 실행합니다.
 - 2026-12-23: 사용자가 Drive 압축 파일로 준 새 버전을 반영했고, 새 설정(오디오 출력, 버퍼, 시각 오프셋, 4K 키 배치)이 전투에 적용되도록 `bin/`의 엔진 4종을 다시 빌드했습니다.
 - `src/`를 고치면 `bin/`의 Windows·Linux 디버그/릴리스 4개를 모두 다시 빌드해야 합니다. `tests/battle_options.tscn`이 예전 빌드를 잡아냅니다.
 - 에셋 검사(`verify_assets.py`)는 스크립트 문법 오류를 잡지 못합니다. 코드를 고친 뒤에는 README의 Godot 테스트도 실행합니다.
 - 시각 오프셋은 +면 노트가 늦게 보입니다. 롱노트 끝 판정은 FAST/SLOW에 넣지 않습니다.
 - `방어 1회`는 원라이프 옵션의 MISS도 한 번 막습니다.
-- Lit, Phantom Camera, Dialogue Manager 플러그인은 저장소에 없습니다. 없으면 기본 기능으로 동작하고, 화면 효과는 `scenes/fx/`의 자체 셰이더와 `ScreenFx`(CRT, 레이어 110)가 그립니다.
+- 설치된 2D 플러그인(`Lit`, `Dialogue Manager`, `Controller Icons`, `Liquid2D`, `ScalableVectorShape2D`)은 `PluginBridge`를 통해 자동 연동되며, 플러그인이 없으면 기본 기능(`scenes/fx/` 자체 셰이더, `ScreenFx` CRT 레이어 110, 텍스트 안내)으로 폴백합니다. 3D 전용 플러그인(`Vertex Studio`, `LensEffects`)은 배포 내보내기에서 제외합니다.
 - 화면 효과는 화면을 읽는 횟수가 곧 부담입니다. 전투에도 켜지므로 셰이더를 무겁게 만들지 않습니다.
 - 안내 문구에 D F J K를 직접 쓰지 않습니다. `GameState.active_4k_key_names()`를 쓰고, 대사 속에서는 `GameState.key_text()`로 괄호를 붙입니다.
 - 인물·표지판·문 밑 바닥 그림은 `field.gd`가 주변에 맞춰 고릅니다. 이동 판정용 `rows`는 그대로입니다.

@@ -37,6 +37,17 @@ func _ready() -> void:
 		_sfx_pool.append(p)
 
 
+func _exit_tree() -> void:
+	_bgm.stop()
+	_bgm.stream = null
+	_showtime.stop()
+	_showtime.stream = null
+	for p in _sfx_pool:
+		p.stop()
+		p.stream = null
+	_sfx_cache.clear()
+
+
 func _process(delta: float) -> void:
 	if _in_game:
 		GameState.playtime += delta

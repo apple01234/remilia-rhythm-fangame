@@ -24,7 +24,10 @@ func _ready() -> void:
 	_info = Ui.label("", 20, Color(1, 0.85, 0.5))
 	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_info)
-	v.add_child(Ui.label("[Enter] 조회하고 저장   [Esc] 닫기", 16, Color(0.8, 0.8, 0.8)))
+	v.add_child(Ui.hint_bar([
+		["key/enter_alt", "조회하고 저장", "Enter"],
+		["key/esc", "닫기", "Esc"],
+	], 16, Color(0.8, 0.8, 0.8)))
 	_http.timeout = 10.0
 	add_child(_http)
 	_show_card()

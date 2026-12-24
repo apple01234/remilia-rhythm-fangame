@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://d2igjkti1ejdd"]
 
-[ext_resource type="Script" path="res://scenes/minigame/metronome.gd" id="1"]
+[ext_resource type="Script" uid="uid://ds8yuo48drj62" path="res://scenes/minigame/metronome.gd" id="1"]
 
-[node name="Metronome" type="CanvasLayer"]
+[node name="Metronome" type="CanvasLayer" unique_id=23795421]
 layer = 20
 script = ExtResource("1")

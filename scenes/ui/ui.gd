@@ -70,6 +70,48 @@ static func label(text: String, size := 20, color := ArcadeTheme.INK) -> Label:
 	return l
 
 
+## ControllerIcons 키/패드 아이콘이 붙은 안내 바를 만든다.
+## items: [[icon_path_or_array, caption, fallback_key_text], ...]
+static func hint_bar(items: Array, size := 16, color := ArcadeTheme.INK_MUTED, align := BoxContainer.ALIGNMENT_BEGIN) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = align
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	var icon_sz := maxi(18, size + 6)
+	var use_icons := PluginBridge.has_controller_icons()
+	for idx in items.size():
+		var item: Array = items[idx]
+		var paths: Array = item[0] if item[0] is Array else [item[0]]
+		var caption := String(item[1])
+		var fallback := String(item[2]) if item.size() > 2 else ""
+		if idx > 0:
+			var sep := Control.new()
+			sep.custom_minimum_size = Vector2(10, 1)
+			sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(sep)
+		var added_icon := false
+		if use_icons:
+			for p in paths:
+				var tex := PluginBridge.make_input_icon_texture(String(p))
+				if tex != null:
+					var rect := TextureRect.new()
+					rect.texture = tex
+					rect.custom_minimum_size = Vector2(icon_sz, icon_sz)
+					rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					row.add_child(rect)
+					added_icon = true
+		var text := caption if added_icon or fallback.is_empty() else "[%s] %s" % [fallback, caption]
+		var lbl := Label.new()
+		lbl.text = text
+		lbl.add_theme_font_size_override("font_size", size)
+		lbl.add_theme_color_override("font_color", color)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(lbl)
+	return row
+
+
 static func item_list(items: Array) -> ItemList:
 	var list := ItemList.new()
 	list.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box(ArcadeTheme.BASE))

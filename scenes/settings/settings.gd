@@ -44,7 +44,21 @@ func _ready() -> void:
 	_desc = Ui.label("", 17, ArcadeTheme.GOLD)
 	_desc.custom_minimum_size = Vector2(0, 46)
 	v.add_child(_desc)
-	v.add_child(Ui.label("[↑↓] 항목  [←→] 값 변경  [Z] 실행  [X] 닫기   |   플러그인: %s" % PluginBridge.active_plugin_summary(), 15, ArcadeTheme.INK_MUTED))
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 12)
+	footer.add_child(Ui.hint_bar([
+		[["move_up", "move_down"], "항목", "↑↓"],
+		[["move_left", "move_right"], "변경", "←→"],
+		["interact", "실행", "Z"],
+		["cancel", "닫기", "X"],
+	], 15, ArcadeTheme.INK_MUTED))
+	var plug_lbl := Ui.label(PluginBridge.active_plugin_summary(), 13, ArcadeTheme.INK_MUTED)
+	plug_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	plug_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	plug_lbl.clip_text = true
+	plug_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	footer.add_child(plug_lbl)
+	v.add_child(footer)
 	_list.item_selected.connect(func(idx):
 		if _ready_done:
 			Game.play_sfx("cursor", -4.0)

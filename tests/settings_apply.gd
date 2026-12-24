@@ -54,9 +54,19 @@ func stone_labels() -> String:
 
 func post_fx_node() -> Node:
 	for child in Game.field.get_children():
-		if child is PostFx and not child.is_queued_for_deletion():
+		if not child.is_queued_for_deletion() and (child is PostFx or child.name == "LitPostProcessAuto"):
 			return child
 	return null
+
+
+func lit_lighting_node() -> Node:
+	var n := Game.field.get_node_or_null("LitLighting")
+	return n if n != null and not n.is_queued_for_deletion() else null
+
+
+func liquid_water_node() -> Node:
+	var n := Game.field.get_node_or_null("LiquidWaterLayer")
+	return n if n != null and not n.is_queued_for_deletion() else null
 
 
 func _ready() -> void:
@@ -112,14 +122,28 @@ func _ready() -> void:
 	c.queue_free()
 	await get_tree().process_frame
 
-	if not PluginBridge.has_lit():
-		check(post_fx_node() != null and not ScreenFx.visible, "화면 효과: 표준")
-		await change_setting(FX_ROW)
-		check(post_fx_node() != null and ScreenFx.visible, "화면 효과: 아케이드 CRT가 바로 켜진다")
-		await change_setting(FX_ROW)
-		check(post_fx_node() == null and not ScreenFx.visible, "화면 효과: 끄기가 바로 적용된다")
-		await change_setting(FX_ROW)
-		check(post_fx_node() != null and not ScreenFx.visible, "화면 효과: 다시 표준")
+	check(post_fx_node() != null and not ScreenFx.visible, "화면 효과: 표준")
+	if PluginBridge.has_lit_lighting():
+		check(lit_lighting_node() != null, "Lit 2D 조명: 표준 모드 활성")
+	if PluginBridge.has_liquid():
+		check(liquid_water_node() != null, "Liquid2D 수면: 갈대 늪 물가 활성")
+	await change_setting(FX_ROW)
+	check(post_fx_node() != null and ScreenFx.visible, "화면 효과: 아케이드 CRT가 바로 켜진다")
+	await change_setting(FX_ROW)
+	check(post_fx_node() == null and not ScreenFx.visible, "화면 효과: 끄기가 바로 적용된다")
+	if PluginBridge.has_lit_lighting():
+		check(lit_lighting_node() == null, "Lit 2D 조명: 끄기 시 비활성화")
+	await change_setting(FX_ROW)
+	check(post_fx_node() != null and not ScreenFx.visible, "화면 효과: 다시 표준")
+
+	if PluginBridge.has_controller_icons():
+		check(PluginBridge.make_input_icon_texture("interact") != null, "ControllerIcons: interact 아이콘 텍스처 생성")
+	if PluginBridge.has_dialogue_manager():
+		var prev_choice := Dialogue.auto_choice
+		Dialogue.auto_choice = func(_q: String, opts: Array) -> int: return opts.size() - 1
+		await Dialogue.play_resource("res://data/dialogues/luna_backstage.dialogue", "start")
+		Dialogue.auto_choice = prev_choice
+		check(not Dialogue.is_open, "DialogueManager: luna_backstage.dialogue 분기 완주")
 
 	# 사람이 선 자리도 주변 바닥과 이어지고, 충돌 데이터는 그대로다
 	await go("throne", "{")

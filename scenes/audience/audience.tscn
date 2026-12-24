@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cpme0ven48ich"]
 
-[ext_resource type="Script" path="res://scenes/audience/audience.gd" id="1"]
+[ext_resource type="Script" uid="uid://bigtahj34uhcb" path="res://scenes/audience/audience.gd" id="1"]
 
-[node name="AudiencePanel" type="CanvasLayer"]
+[node name="AudiencePanel" type="CanvasLayer" unique_id=1510308944]
 layer = 26
 script = ExtResource("1")

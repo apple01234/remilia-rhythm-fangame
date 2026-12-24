@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bm27v0ybxlu41"]
 
-[ext_resource type="Script" path="res://scenes/minigame/watch.gd" id="1"]
+[ext_resource type="Script" uid="uid://c0kux850mktlh" path="res://scenes/minigame/watch.gd" id="1"]
 
-[node name="Watch" type="CanvasLayer"]
+[node name="Watch" type="CanvasLayer" unique_id=1824018143]
 layer = 20
 script = ExtResource("1")

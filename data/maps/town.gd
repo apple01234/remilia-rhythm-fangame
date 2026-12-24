@@ -220,7 +220,11 @@ func talk_luna() -> void:
 		give_points(80)
 	else:
 		await say("luna", ["꼬리 털 다듬으면서 구경하고 있었어. 오늘 컨디션 어때?"])
-	if await ask("luna", "나랑 가볍게 리듬 스파링 한 판 붙어 볼래?", ["좋아, 한 판 하자!", "다음에 할게"]) != 0:
+	var pick := await ask("luna", "나랑 뭐 해 볼래?", ["리듬 스파링 한 판!", "백스테이지 이야기 듣기", "다음에 할게"])
+	if pick == 1:
+		await play_dialogue("res://data/dialogues/luna_backstage.dialogue", "start")
+		return
+	if pick != 0:
 		await say("luna", ["알겠어! 손 풀고 싶으면 언제든 말 걸어."])
 		return
 	var spar := {
