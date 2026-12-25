@@ -92,6 +92,157 @@ int godot_key_to_vk(Key p_key) {
 }
 #endif
 
+constexpr int CIRCLE_LN_ARC_SEGS = 16;
+
+// 써클 스킨 롱노트 캡슐 외곽 정점 (시계 방향, 윗부분은 반원 꼬리 캡, 홀드 중이면 아랫부분도 판정선 원형 수용체 안쪽 반원)
+PackedVector2Array build_circle_ln_polygon(double p_cx, double p_top_y, double p_bot_y, double p_r, bool p_round_bottom) {
+	PackedVector2Array pts;
+	const bool has_span = (p_bot_y - p_top_y) > 1e-4;
+	for (int i = 0; i <= CIRCLE_LN_ARC_SEGS; i++) {
+		const double a = Math_PI + Math_PI * ((double)i / (double)CIRCLE_LN_ARC_SEGS);
+		pts.push_back(Vector2(p_cx + p_r * std::cos(a), p_top_y + p_r * std::sin(a)));
+	}
+	if (p_round_bottom) {
+		const int start_i = has_span ? 0 : 1;
+		const int end_i = has_span ? CIRCLE_LN_ARC_SEGS : (CIRCLE_LN_ARC_SEGS - 1);
+		for (int i = start_i; i <= end_i; i++) {
+			const double a = Math_PI * ((double)i / (double)CIRCLE_LN_ARC_SEGS);
+			pts.push_back(Vector2(p_cx + p_r * std::cos(a), p_bot_y + p_r * std::sin(a)));
+		}
+	} else if (has_span) {
+		pts.push_back(Vector2(p_cx + p_r, p_bot_y));
+		pts.push_back(Vector2(p_cx - p_r, p_bot_y));
+	}
+	return pts;
+}
+
+PackedVector2Array build_circle_ln_outline(double p_cx, double p_top_y, double p_bot_y, double p_r, bool p_round_bottom) {
+	if (p_round_bottom) {
+		PackedVector2Array pts = build_circle_ln_polygon(p_cx, p_top_y, p_bot_y, p_r, true);
+		if (!pts.is_empty()) {
+			pts.push_back(pts[0]);
+		}
+		return pts;
+	}
+	PackedVector2Array pts;
+	const bool has_span = (p_bot_y - p_top_y) > 1e-4;
+	if (has_span) {
+		pts.push_back(Vector2(p_cx - p_r, p_bot_y));
+	}
+	for (int i = 0; i <= CIRCLE_LN_ARC_SEGS; i++) {
+		const double a = Math_PI + Math_PI * ((double)i / (double)CIRCLE_LN_ARC_SEGS);
+		pts.push_back(Vector2(p_cx + p_r * std::cos(a), p_top_y + p_r * std::sin(a)));
+	}
+	if (has_span) {
+		pts.push_back(Vector2(p_cx + p_r, p_bot_y));
+	}
+	return pts;
+}
+
+PackedVector2Array clip_polygon_below_y(const PackedVector2Array &p_pts, double p_min_y) {
+	PackedVector2Array out;
+	const int n = p_pts.size();
+	if (n < 3) {
+		return out;
+	}
+	auto push_unique = [&](const Vector2 &p_v) {
+		if (out.is_empty() || out[out.size() - 1].distance_squared_to(p_v) > 1e-4) {
+			out.push_back(p_v);
+		}
+	};
+	for (int i = 0; i < n; i++) {
+		const Vector2 &a = p_pts[i];
+		const Vector2 &b = p_pts[(i + 1) % n];
+		const bool a_in = a.y >= p_min_y;
+		const bool b_in = b.y >= p_min_y;
+		if (a_in) {
+			push_unique(a);
+		}
+		if (a_in != b_in) {
+			const double dy = b.y - a.y;
+			const double t = std::abs(dy) > 1e-9 ? (p_min_y - a.y) / dy : 0.0;
+			push_unique(Vector2(a.x + (b.x - a.x) * t, p_min_y));
+		}
+	}
+	if (out.size() >= 2 && out[0].distance_squared_to(out[out.size() - 1]) <= 1e-4) {
+		out.resize(out.size() - 1);
+	}
+	return out;
+}
+
+void draw_clipped_polyline(CanvasItem *p_canvas, const PackedVector2Array &p_pts, double p_min_y, const Color &p_color, float p_width) {
+	const int n = p_pts.size();
+	if (n < 2) {
+		return;
+	}
+	PackedVector2Array run;
+	auto flush = [&]() {
+		if (run.size() >= 2) {
+			p_canvas->draw_polyline(run, p_color, p_width, true);
+		}
+		run.clear();
+	};
+	for (int i = 0; i + 1 < n; i++) {
+		const Vector2 &a = p_pts[i];
+		const Vector2 &b = p_pts[i + 1];
+		const bool a_in = a.y >= p_min_y;
+		const bool b_in = b.y >= p_min_y;
+		if (a_in && b_in) {
+			if (run.is_empty()) {
+				run.push_back(a);
+			}
+			if (run[run.size() - 1].distance_squared_to(b) > 1e-4) {
+				run.push_back(b);
+			}
+		} else if (a_in && !b_in) {
+			const double dy = b.y - a.y;
+			const double t = std::abs(dy) > 1e-9 ? (p_min_y - a.y) / dy : 0.0;
+			const Vector2 ix(a.x + (b.x - a.x) * t, p_min_y);
+			if (run.is_empty()) {
+				run.push_back(a);
+			}
+			if (run[run.size() - 1].distance_squared_to(ix) > 1e-4) {
+				run.push_back(ix);
+			}
+			flush();
+		} else if (!a_in && b_in) {
+			const double dy = b.y - a.y;
+			const double t = std::abs(dy) > 1e-9 ? (p_min_y - a.y) / dy : 0.0;
+			const Vector2 ix(a.x + (b.x - a.x) * t, p_min_y);
+			run.push_back(ix);
+			if (ix.distance_squared_to(b) > 1e-4) {
+				run.push_back(b);
+			}
+		} else {
+			flush();
+		}
+	}
+	flush();
+}
+
+void draw_circle_long_note(CanvasItem *p_canvas, double p_cx, double p_raw_tail_y, double p_body_bottom, double p_clip_y,
+		double p_circ_r, bool p_holding, const Color &p_body_col, const Color &p_hi_col, const Color &p_outline_col) {
+	if (p_body_bottom <= p_clip_y || p_body_bottom <= p_raw_tail_y) {
+		return;
+	}
+	const double cap_r = p_circ_r * 0.80;
+	const PackedVector2Array body_poly = clip_polygon_below_y(
+			build_circle_ln_polygon(p_cx, p_raw_tail_y, p_body_bottom, cap_r, p_holding), p_clip_y);
+	if (body_poly.size() >= 3) {
+		p_canvas->draw_colored_polygon(body_poly, p_body_col);
+	}
+	const double core_r = cap_r * 0.46;
+	const PackedVector2Array core_poly = clip_polygon_below_y(
+			build_circle_ln_polygon(p_cx, p_raw_tail_y, p_body_bottom, core_r, p_holding), p_clip_y);
+	if (core_poly.size() >= 3) {
+		p_canvas->draw_colored_polygon(core_poly, Color(p_hi_col, p_holding ? 0.34f : 0.22f));
+	}
+	const PackedVector2Array outer_line = build_circle_ln_outline(p_cx, p_raw_tail_y, p_body_bottom, cap_r + 1.2, p_holding);
+	draw_clipped_polyline(p_canvas, outer_line, p_clip_y, Color(p_outline_col, p_holding ? 0.85f : 0.65f), 1.8f);
+	const PackedVector2Array rim_line = build_circle_ln_outline(p_cx, p_raw_tail_y, p_body_bottom, cap_r - 0.5, p_holding);
+	draw_clipped_polyline(p_canvas, rim_line, p_clip_y, Color(p_hi_col, p_holding ? 0.92f : 0.72f), 2.0f);
+}
+
 } // namespace
 
 RhythmPlayfield::~RhythmPlayfield() {
@@ -689,18 +840,16 @@ void RhythmPlayfield::_draw() {
 				continue;
 			}
 			if (n.end_ms > n.time_ms) {
-				double tail_y = judge_y - (n.end_ms - t) * scroll_speed;
-				const double body_bottom = n.state == HOLDING ? judge_y : head_y;
-				tail_y = std::max(tail_y, hide_y);
-				if (body_bottom > tail_y) {
-					const Color &hc = n.state == HOLDING ? c_hold_act : c_hold_idle;
-					if (is_circle) {
-						const double bw = circ_r * 1.15;
-						const double cap_r = bw * 0.5;
-						draw_rect(Rect2(cx - cap_r, tail_y, bw, body_bottom - tail_y), hc);
-						draw_circle(Vector2(cx, tail_y), cap_r, hc);
-						draw_arc(Vector2(cx, tail_y), cap_r, 0.0, Math_TAU, 24, c_hi, 2.0, true);
-					} else {
+				const double raw_tail_y = judge_y - (n.end_ms - t) * scroll_speed;
+				const bool is_holding = (n.state == HOLDING);
+				const double body_bottom = is_holding ? judge_y : head_y;
+				const double clip_y = std::max(0.0, hide_y);
+				const Color &hc = is_holding ? c_hold_act : c_hold_idle;
+				if (is_circle) {
+					draw_circle_long_note(this, cx, raw_tail_y, body_bottom, clip_y, circ_r, is_holding, hc, c_hi, c_outline);
+				} else {
+					const double tail_y = std::max(raw_tail_y, hide_y);
+					if (body_bottom > tail_y) {
 						draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), hc);
 					}
 				}

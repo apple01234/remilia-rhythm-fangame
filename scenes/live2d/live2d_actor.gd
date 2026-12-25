@@ -177,6 +177,8 @@ func _setup_cubism_model(model3_path: String) -> bool:
 
 	_cubism_model = model
 	_is_native = true
+	_cubism_model.set("physics_evaluate", true)
+	_cubism_model.set("pose_update", true)
 
 	var pixel_size: Vector2 = canvas_info.get("size_in_pixels", Vector2(2048, 2048))
 	var scale_f := _target_height / maxf(1.0, pixel_size.y)
@@ -312,7 +314,10 @@ func _process(delta: float) -> void:
 		_cubism_model.modulate = mood_col.lerp(_hit_color, _hit_flash)
 
 		if _fx_target != null and is_instance_valid(_fx_target):
-			_fx_target.call("set_target", Vector2(_look_target.x, -_look_target.y))
+			var gaze := _look_target
+			if gaze.length() < 0.04:
+				gaze = Vector2(sin(_time * 0.72) * 0.22, sin(_time * 0.53 + 0.8) * 0.10)
+			_fx_target.call("set_target", Vector2(gaze.x, -gaze.y))
 
 
 func is_cubism_native() -> bool:
@@ -327,6 +332,8 @@ func get_model_info() -> Dictionary:
 		"title": str(_entry.get("title", "")),
 		"mode": "cubism" if _is_native else "rig",
 		"is_cubism_native": _is_native,
+		"is_layered_rig": false,
+		"part_count": 0,
 		"is_custom": bool(_entry.get("is_custom", false)),
 		"model3": str(_entry.get("model3", "")),
 		"rig_texture": str(_entry.get("rig_texture", "")),
@@ -345,9 +352,15 @@ func get_model_info() -> Dictionary:
 			info["csm_version"] = {"version": int(cv)}
 			info["csm_version_string"] = str(cv)
 		info["parameter_count"] = _cubism_params.size()
+		if _cubism_model.has_method("get_part_opacities"):
+			var parts_arr = _cubism_model.call("get_part_opacities")
+			if typeof(parts_arr) == TYPE_ARRAY:
+				info["part_count"] = parts_arr.size()
 		info["expressions"] = get_expressions_list()
 		info["motions"] = get_motions_list()
 	elif _mesh_rig != null:
+		info["is_layered_rig"] = bool(_mesh_rig.call("is_layered_rig")) if _mesh_rig.has_method("is_layered_rig") else false
+		info["part_count"] = int(_mesh_rig.call("get_part_count")) if _mesh_rig.has_method("get_part_count") else 1
 		info["parameter_count"] = _mesh_rig.get_parameters_snapshot().size()
 		info["expressions"] = get_expressions_list()
 		info["motions"] = get_motions_list()

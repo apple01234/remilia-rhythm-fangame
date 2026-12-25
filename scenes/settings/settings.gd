@@ -80,6 +80,7 @@ var _rebind_keys: PackedInt32Array = PackedInt32Array()
 
 # 반복 재생되는 가상의 4K 데모 노트: [시간(ms), 레인, 롱노트 끝(ms, 0이면 일반)]
 const DEMO_LOOP_MS := 4000.0
+const CIRCLE_LN_ARC_SEGS := 16
 const DEMO_NOTES := [
 	[200.0, 0, 0.0],
 	[450.0, 1, 0.0],
@@ -171,6 +172,11 @@ func _process(delta: float) -> void:
 			if diff < 90.0:
 				_preview_glow[int(note[1])] = 1.0
 				_preview_combo = 100 + (beat_idx % 88)
+	for note in DEMO_NOTES:
+		var nt: float = note[0]
+		var end_ms: float = note[2]
+		if end_ms > nt and _preview_time >= nt and _preview_time <= end_ms:
+			_preview_glow[int(note[1])] = 1.0
 	_preview.queue_redraw()
 
 
@@ -182,6 +188,124 @@ func _preview_lane_color(lane: int) -> Color:
 		3: return Color(1.0, 0.95, 0.78) if outer else Color(1.0, 0.72, 0.22)
 		4: return Color(0.42, 0.98, 0.82) if outer else Color(0.96, 0.38, 0.88)
 		_: return Color(0.95, 0.95, 0.95) if outer else Color(0.45, 0.70, 1.0)
+
+
+func _build_circle_ln_polygon(cx: float, top_y: float, bot_y: float, r: float, round_bottom: bool) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var has_span := (bot_y - top_y) > 1e-4
+	for i in range(CIRCLE_LN_ARC_SEGS + 1):
+		var a := PI + PI * (float(i) / float(CIRCLE_LN_ARC_SEGS))
+		pts.append(Vector2(cx + r * cos(a), top_y + r * sin(a)))
+	if round_bottom:
+		var start_i := 0 if has_span else 1
+		var end_i := CIRCLE_LN_ARC_SEGS if has_span else (CIRCLE_LN_ARC_SEGS - 1)
+		for i in range(start_i, end_i + 1):
+			var a := PI * (float(i) / float(CIRCLE_LN_ARC_SEGS))
+			pts.append(Vector2(cx + r * cos(a), bot_y + r * sin(a)))
+	elif has_span:
+		pts.append(Vector2(cx + r, bot_y))
+		pts.append(Vector2(cx - r, bot_y))
+	return pts
+
+
+func _build_circle_ln_outline(cx: float, top_y: float, bot_y: float, r: float, round_bottom: bool) -> PackedVector2Array:
+	if round_bottom:
+		var loop_pts := _build_circle_ln_polygon(cx, top_y, bot_y, r, true)
+		if not loop_pts.is_empty():
+			loop_pts.append(loop_pts[0])
+		return loop_pts
+	var pts := PackedVector2Array()
+	var has_span := (bot_y - top_y) > 1e-4
+	if has_span:
+		pts.append(Vector2(cx - r, bot_y))
+	for i in range(CIRCLE_LN_ARC_SEGS + 1):
+		var a := PI + PI * (float(i) / float(CIRCLE_LN_ARC_SEGS))
+		pts.append(Vector2(cx + r * cos(a), top_y + r * sin(a)))
+	if has_span:
+		pts.append(Vector2(cx + r, bot_y))
+	return pts
+
+
+func _clip_polygon_below_y(pts: PackedVector2Array, min_y: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := pts.size()
+	if n < 3:
+		return out
+	for i in range(n):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % n]
+		var a_in := a.y >= min_y
+		var b_in := b.y >= min_y
+		if a_in:
+			if out.is_empty() or out[out.size() - 1].distance_squared_to(a) > 1e-4:
+				out.append(a)
+		if a_in != b_in:
+			var dy := b.y - a.y
+			var t := (min_y - a.y) / dy if absf(dy) > 1e-9 else 0.0
+			var ix := Vector2(a.x + (b.x - a.x) * t, min_y)
+			if out.is_empty() or out[out.size() - 1].distance_squared_to(ix) > 1e-4:
+				out.append(ix)
+	if out.size() >= 2 and out[0].distance_squared_to(out[out.size() - 1]) <= 1e-4:
+		out.resize(out.size() - 1)
+	return out
+
+
+func _draw_clipped_polyline(pts: PackedVector2Array, min_y: float, color: Color, width: float) -> void:
+	var n := pts.size()
+	if n < 2:
+		return
+	var run := PackedVector2Array()
+	for i in range(n - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var a_in := a.y >= min_y
+		var b_in := b.y >= min_y
+		if a_in and b_in:
+			if run.is_empty():
+				run.append(a)
+			if run[run.size() - 1].distance_squared_to(b) > 1e-4:
+				run.append(b)
+		elif a_in and not b_in:
+			var dy := b.y - a.y
+			var t := (min_y - a.y) / dy if absf(dy) > 1e-9 else 0.0
+			var ix := Vector2(a.x + (b.x - a.x) * t, min_y)
+			if run.is_empty():
+				run.append(a)
+			if run[run.size() - 1].distance_squared_to(ix) > 1e-4:
+				run.append(ix)
+			if run.size() >= 2:
+				_preview.draw_polyline(run, color, width, true)
+			run.clear()
+		elif not a_in and b_in:
+			var dy := b.y - a.y
+			var t := (min_y - a.y) / dy if absf(dy) > 1e-9 else 0.0
+			var ix := Vector2(a.x + (b.x - a.x) * t, min_y)
+			run.append(ix)
+			if ix.distance_squared_to(b) > 1e-4:
+				run.append(b)
+		else:
+			if run.size() >= 2:
+				_preview.draw_polyline(run, color, width, true)
+			run.clear()
+	if run.size() >= 2:
+		_preview.draw_polyline(run, color, width, true)
+
+
+func _draw_circle_long_note(cx: float, raw_tail_y: float, body_bottom: float, clip_y: float, circ_r: float, is_holding: bool, body_col: Color, hi_col: Color, outline_col: Color) -> void:
+	if body_bottom <= clip_y or body_bottom <= raw_tail_y:
+		return
+	var cap_r := circ_r * 0.80
+	var body_poly := _clip_polygon_below_y(_build_circle_ln_polygon(cx, raw_tail_y, body_bottom, cap_r, is_holding), clip_y)
+	if body_poly.size() >= 3:
+		_preview.draw_colored_polygon(body_poly, body_col)
+	var core_r := cap_r * 0.46
+	var core_poly := _clip_polygon_below_y(_build_circle_ln_polygon(cx, raw_tail_y, body_bottom, core_r, is_holding), clip_y)
+	if core_poly.size() >= 3:
+		_preview.draw_colored_polygon(core_poly, Color(hi_col, 0.34 if is_holding else 0.22))
+	var outer_line := _build_circle_ln_outline(cx, raw_tail_y, body_bottom, cap_r + 1.0, is_holding)
+	_draw_clipped_polyline(outer_line, clip_y, Color(outline_col, 0.85 if is_holding else 0.65), 1.5)
+	var rim_line := _build_circle_ln_outline(cx, raw_tail_y, body_bottom, cap_r - 0.5, is_holding)
+	_draw_clipped_polyline(rim_line, clip_y, Color(hi_col, 0.92 if is_holding else 0.72), 1.7)
 
 
 func _draw_preview() -> void:
@@ -226,8 +350,10 @@ func _draw_preview() -> void:
 		for lane in 4:
 			var rc := Vector2(x0 + (lane + 0.5) * w, judge_y)
 			var lc := _preview_lane_color(lane)
+			var g: float = _preview_glow[lane] if GameState.key_beam else 0.0
 			_preview.draw_circle(rc, circ_r + 1.0, Color(0.06, 0.04, 0.09, 0.9))
-			_preview.draw_arc(rc, circ_r, 0.0, TAU, 24, lc, 2.5, true)
+			_preview.draw_circle(rc, circ_r - 1.5, Color(0.14, 0.10, 0.18, 0.92).lerp(lc, g * 0.45))
+			_preview.draw_arc(rc, circ_r, 0.0, TAU, 24, lc.lerp(Color(1, 1, 1), g * 0.45), 2.5, true)
 	else:
 		_preview.draw_rect(Rect2(x0, judge_y, lane_w, 5.0), jcol)
 		_preview.draw_rect(Rect2(x0, judge_y, lane_w, 2.0), Color(1, 1, 1, 0.9))
@@ -235,6 +361,8 @@ func _draw_preview() -> void:
 	# 떨어지는 데모 노트 (실제 GameState.scroll_speed + visual_offset_ms 반영)
 	var spd := GameState.scroll_speed * sx
 	var hide_y := judge_y * GameState.lane_cover
+	var clip_y := maxf(0.0, hide_y)
+	var c_outline := Color(0.07, 0.04, 0.11, 0.95)
 	var t := _preview_time - GameState.visual_offset_ms
 	for note in DEMO_NOTES:
 		var dt := fmod(float(note[0]) - t + DEMO_LOOP_MS * 2.0, DEMO_LOOP_MS)
@@ -243,22 +371,34 @@ func _draw_preview() -> void:
 		var head_y := judge_y - dt * spd
 		var lane := int(note[1])
 		var end_ms := float(note[2])
+		var is_ln := end_ms > float(note[0])
+		var is_holding := is_ln and head_y >= judge_y
 		var x := x0 + lane * w
 		var cx := x + w * 0.5
 		var lc := _preview_lane_color(lane)
-		var c_hi := lc.lightened(0.55)
-		if end_ms > float(note[0]):
-			var tail_y := maxf(hide_y, judge_y - (dt + (end_ms - float(note[0]))) * spd)
-			var body_b := clampf(head_y, tail_y, judge_y)
-			if body_b > tail_y and tail_y < ph:
-				_preview.draw_rect(Rect2(x + w * 0.24, tail_y, w * 0.52, body_b - tail_y), Color(lc, 0.58))
-		if head_y < hide_y or head_y > judge_y + 18.0:
+		var c_hi := lc.lightened(0.6)
+		var c_lo := lc.darkened(0.35)
+		if is_ln:
+			var raw_tail_y := judge_y - (dt + (end_ms - float(note[0]))) * spd
+			var body_b := judge_y if is_holding else head_y
+			var hc := Color(lc.lightened(0.25), 0.85) if is_holding else Color(lc, 0.52)
+			if is_circle:
+				if raw_tail_y < ph:
+					_draw_circle_long_note(cx, raw_tail_y, body_b, clip_y, circ_r, is_holding, hc, c_hi, c_outline)
+			else:
+				var tail_y := maxf(hide_y, raw_tail_y)
+				if body_b > tail_y and tail_y < ph:
+					_preview.draw_rect(Rect2(x + w * 0.24, tail_y, w * 0.52, body_b - tail_y), hc)
+		if is_holding or head_y < hide_y or head_y > judge_y + 18.0:
 			continue
 		if is_circle:
 			var nc := Vector2(cx, head_y)
-			_preview.draw_circle(nc, circ_r + 1.5, Color(0.06, 0.04, 0.10, 0.95))
+			_preview.draw_circle(nc, circ_r + 1.5, c_outline)
 			_preview.draw_circle(nc, circ_r, lc)
-			_preview.draw_circle(nc, circ_r * 0.55, c_hi)
+			_preview.draw_circle(nc, circ_r * 0.72, c_lo)
+			_preview.draw_circle(nc, circ_r * 0.56, c_hi)
+			_preview.draw_circle(nc + Vector2(-circ_r * 0.22, -circ_r * 0.22), circ_r * 0.16, Color(1, 1, 1, 0.85))
+			_preview.draw_arc(nc, circ_r * 0.90, 0.0, TAU, 24, c_hi, 1.5, true)
 		else:
 			_preview.draw_rect(Rect2(x + 4, head_y - 11.0, w - 8, 11.0), lc)
 			_preview.draw_rect(Rect2(x + 4, head_y - 11.0, w - 8, 2.5), c_hi)

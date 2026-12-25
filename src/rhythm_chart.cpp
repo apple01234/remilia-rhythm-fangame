@@ -137,9 +137,9 @@ std::string read_file_std(const String &path) {
 // 없는 항목을 read_file 하면 엔진이 오류를 찍으므로, 먼저 대소문자 무시로 찾아서 읽는다.
 PackedByteArray read_zip_entry(const Ref<ZIPReader> &zip, const String &name) {
 	PackedStringArray files = zip->get_files();
-	String wanted = name.to_lower();
+	String wanted = name.replace("\\", "/").to_lower();
 	for (int64_t i = 0; i < files.size(); i++) {
-		if (files[i].to_lower() == wanted) {
+		if (files[i].replace("\\", "/").to_lower() == wanted) {
 			return zip->read_file(files[i], true);
 		}
 	}
@@ -182,13 +182,28 @@ Ref<RhythmChart> RhythmChart::load(const String &p_path, const String &p_entry) 
 		Ref<ZIPReader> zip;
 		zip.instantiate();
 		if (zip->open(p_path) != OK) {
-			chart->fail("osz 파일을 열 수 없습니다: " + p_path);
+			chart->fail(String::utf8("osz 파일을 열 수 없습니다: ") + p_path);
 			return chart;
 		}
-		PackedByteArray bytes = read_zip_entry(zip, p_entry);
+		String entry = p_entry;
+		if (entry.is_empty()) {
+			PackedStringArray files = zip->get_files();
+			for (int64_t i = 0; i < files.size(); i++) {
+				if (files[i].get_extension().to_lower() == "osu") {
+					entry = files[i];
+					break;
+				}
+			}
+			if (entry.is_empty()) {
+				zip->close();
+				chart->fail(String::utf8("osz 안에 채보가 없습니다: ") + p_path);
+				return chart;
+			}
+		}
+		PackedByteArray bytes = read_zip_entry(zip, entry);
 		zip->close();
 		if (bytes.is_empty()) {
-			chart->fail("osz 안에 채보가 없습니다: " + p_entry);
+			chart->fail(String::utf8("osz 안에 채보가 없습니다: ") + entry);
 			return chart;
 		}
 		chart->format = "osu";
@@ -197,7 +212,7 @@ Ref<RhythmChart> RhythmChart::load(const String &p_path, const String &p_entry) 
 	}
 
 	if (!FileAccess::file_exists(p_path)) {
-		chart->fail("파일이 없습니다: " + p_path);
+		chart->fail(String::utf8("파일이 없습니다: ") + p_path);
 		return chart;
 	}
 	chart->base_dir = p_path.get_base_dir();
@@ -209,7 +224,7 @@ Ref<RhythmChart> RhythmChart::load(const String &p_path, const String &p_entry) 
 		chart->format = "bms";
 		chart->parse_bms(text, ext == "pms", p_path.get_file());
 	} else {
-		chart->fail("지원하지 않는 채보 형식입니다: " + ext);
+		chart->fail(String::utf8("지원하지 않는 채보 형식입니다: ") + ext);
 	}
 	return chart;
 }
@@ -393,14 +408,14 @@ bool RhythmChart::parse_osu(const std::string &p_text) {
 	title = to_gd(title_unicode.empty() ? title_ascii : title_unicode);
 	artist = to_gd(artist_unicode.empty() ? artist_ascii : artist_unicode);
 	if (mode != 3) {
-		return fail("osu!mania 채보만 지원합니다 (이 채보의 모드: " + String::num_int64(mode) + ")");
+		return fail(String::utf8("osu!mania 채보만 지원합니다 (이 채보의 모드: ") + String::num_int64(mode) + ")");
 	}
 	key_count = (int)std::lround(circle_size);
 	if (key_count < 1 || key_count > 10) {
-		return fail("지원하지 않는 키 수입니다: " + String::num_int64(key_count));
+		return fail(String::utf8("지원하지 않는 키 수입니다: ") + String::num_int64(key_count));
 	}
 	if (audio_file.empty()) {
-		return fail("AudioFilename이 없습니다");
+		return fail(String::utf8("AudioFilename이 없습니다"));
 	}
 	sound_files.push_back(to_gd(audio_file));
 	bgm.push_back({ 0.0, 0 });
@@ -422,7 +437,7 @@ bool RhythmChart::parse_osu(const std::string &p_text) {
 	}
 	std::stable_sort(notes.begin(), notes.end(), [](const ChartNote &a, const ChartNote &b) { return a.time_ms < b.time_ms; });
 	if (notes.empty()) {
-		return fail("노트가 없습니다");
+		return fail(String::utf8("노트가 없습니다"));
 	}
 	return true;
 }
@@ -621,7 +636,7 @@ bool RhythmChart::parse_bms(const std::string &p_text, bool p_pms, const String 
 	} else {
 		for (int s = 101; s < 110; s++) {
 			if (used[s]) {
-				return fail("DP(더블 플레이) BMS는 지원하지 않습니다");
+				return fail(String::utf8("DP(더블 플레이) BMS는 지원하지 않습니다"));
 			}
 		}
 		has_scratch = used[6];
@@ -714,7 +729,7 @@ bool RhythmChart::parse_bms(const std::string &p_text, bool p_pms, const String 
 	version = level_s.empty() ? p_file_name.get_basename() : "Lv." + to_gd(level_s);
 	bpm = base_bpm;
 	if (notes.empty()) {
-		return fail("노트가 없습니다");
+		return fail(String::utf8("노트가 없습니다"));
 	}
 	return true;
 }

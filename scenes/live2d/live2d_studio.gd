@@ -33,8 +33,11 @@ const PARAM_DEFS := [
 	["ParamAngleX", "얼굴 X", -30.0, 30.0, 0.0],
 	["ParamAngleY", "얼굴 Y", -30.0, 30.0, 0.0],
 	["ParamAngleZ", "기울기 Z", -30.0, 30.0, 0.0],
+	["ParamEyeBallX", "시선 X", -1.0, 1.0, 0.0],
+	["ParamEyeLOpen", "왼눈 뜨기", 0.0, 1.0, 1.0],
+	["ParamEyeROpen", "오른눈 뜨기", 0.0, 1.0, 1.0],
 	["ParamMouthOpenY", "입 벌림", 0.0, 1.0, 0.0],
-	["ParamEyeLOpen", "눈 뜨기", 0.0, 1.0, 1.0],
+	["ParamBodyAngleZ", "몸 기울기", -10.0, 10.0, 0.0],
 ]
 
 var _tab_index := 0
@@ -496,7 +499,10 @@ func _load_actor(cid: String) -> void:
 	_set_zoom(_zoom)
 
 	var info: Dictionary = _actor.call("get_model_info")
-	var kind := "Cubism .moc3" if bool(info.get("is_cubism_native", false)) else "2.5D Mesh Rig"
+	var kind := "Cubism .moc3"
+	if not bool(info.get("is_cubism_native", false)):
+		var parts_n := int(info.get("part_count", 1))
+		kind = ("2.5D Layered Rig (%d Parts)" % parts_n) if bool(info.get("is_layered_rig", false)) else "2.5D Mesh Rig"
 	var pcount := int(info.get("parameter_count", 0))
 	_model_badge.text = "%s  |  %s  |  Params: %d" % [String(info.get("name", cid)), kind, pcount]
 

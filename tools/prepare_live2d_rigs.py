@@ -448,9 +448,10 @@ def main() -> int:
     parser.add_argument("--side-margin", type=int, default=16)
     parser.add_argument("--bottom-margin", type=int, default=0)
     parser.add_argument("--contact-sheet", type=Path, help="Optional contact sheet output PNG path")
+    parser.add_argument("--decompose", action="store_true", help="Also run multi-part Live2D layer decomposition when supported")
     args = parser.parse_args()
 
-    processed = 0
+    processed_ids: List[str] = []
     if args.char and args.src:
         process_one(
             args.char,
@@ -462,7 +463,7 @@ def main() -> int:
             side_margin=args.side_margin,
             bottom_margin=args.bottom_margin,
         )
-        processed += 1
+        processed_ids.append(args.char)
     elif args.sources:
         mapping: Dict[str, str] = json.loads(args.sources.read_text(encoding="utf-8"))
         for cid, sp in mapping.items():
@@ -476,13 +477,22 @@ def main() -> int:
                 side_margin=args.side_margin,
                 bottom_margin=args.bottom_margin,
             )
-            processed += 1
-    elif not args.contact_sheet:
-        parser.error("Provide --char + --src, --sources <json>, or --contact-sheet <png>.")
+            processed_ids.append(cid)
+    elif not args.contact_sheet and not args.decompose:
+        parser.error("Provide --char + --src, --sources <json>, --decompose, or --contact-sheet <png>.")
+
+    if args.decompose:
+        import decompose_live2d_rigs as decomp
+
+        targets = processed_ids if processed_ids else sorted(decomp.DECOMPOSERS.keys())
+        for cid in targets:
+            if cid in decomp.DECOMPOSERS and (args.out_dir / f"{cid}.png").exists():
+                manifest = decomp.DECOMPOSERS[cid](args.out_dir / f"{cid}.png", args.out_dir)
+                print(f"[decompose:{cid}] {len(manifest['parts'])} parts -> {args.out_dir / cid}/rig.userdata3.json")
 
     if args.contact_sheet:
         build_contact_sheet(args.out_dir, args.contact_sheet)
-    elif processed == 0:
+    elif not processed_ids and not args.decompose:
         return 1
     return 0
 

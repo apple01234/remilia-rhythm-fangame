@@ -12,6 +12,7 @@ enum Phase { INTRO, PLAYING, SUMMARY }
 var _phase := Phase.INTRO
 var _errors: Array[float] = []
 var _judged := 0
+var _total_notes := 48
 var _perfects := 0
 var _misses := 0
 var _frame_dts: Array[float] = []
@@ -113,8 +114,8 @@ func _process(delta: float) -> void:
 		if _frame_dts.size() > 600:
 			_frame_dts.pop_front()
 		var avg := _mean(_errors)
-		_hud_info.text = "진행: %d / 48\n평균 오차: %+.1f ms\nPERFECT %d  /  MISS %d\n\n[1/2] 배속 조절 (%.1f)   [ESC] 중단" % [
-			_judged, avg, _perfects, _misses, GameState.display_speed()]
+		_hud_info.text = "진행: %d / %d\n평균 오차: %+.1f ms\nPERFECT %d  /  MISS %d\n\n[1/2] 배속 조절 (%.1f)   [ESC] 중단" % [
+			_judged, _total_notes, avg, _perfects, _misses, GameState.display_speed()]
 
 
 func _start_play() -> void:
@@ -129,13 +130,22 @@ func _start_play() -> void:
 	_playfield.note_shape = _intro_shape
 	_playfield.scroll_speed = GameState.scroll_speed
 	_playfield.show()
-	var chart := RhythmChart.load(CHART_PATH, "")
+	var entries := RhythmChart.list_osz_charts(CHART_PATH)
+	var entry: String = entries[0] if not entries.is_empty() else ""
+	var chart := RhythmChart.load(CHART_PATH, entry)
 	if chart.get_error() != "" or not _playfield.start(chart):
-		_status.text = "테스트 채보를 열지 못했습니다: %s" % chart.get_error()
+		var err := chart.get_error()
+		if err.is_empty():
+			err = "오디오 시스템을 시작하지 못했습니다"
+		_status.text = "테스트 채보를 열지 못했습니다: %s" % err
 		_intro_box.show()
 		_phase = Phase.INTRO
 		return
-	_status.text = "음악에 맞춰 리듬을 타세요! (싱크 측정 중 — 타격음은 잠시 꺼집니다)"
+	_total_notes = maxi(1, chart.get_note_count())
+	if _playfield.get_failed_sound_count() > 0:
+		_status.text = "주의: 테스트 음원을 불러오지 못해 무음으로 진행됩니다."
+	else:
+		_status.text = "음악에 맞춰 리듬을 타세요! (싱크 측정 중 — 타격음은 잠시 꺼집니다)"
 
 
 func _on_judged(judge: String, accuracy: float, _lane: int) -> void:

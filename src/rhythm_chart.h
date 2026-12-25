@@ -29,7 +29,7 @@ class RhythmChart : public RefCounted {
 	GDCLASS(RhythmChart, RefCounted)
 
 public:
-	// path: .osu/.bms/.bme/.bml/.pms 파일 또는 .osz. osz면 entry에 안쪽 .osu 파일 이름을 준다.
+	// path: .osu/.bms/.bme/.bml/.pms 파일 또는 .osz. osz면 entry에 안쪽 .osu 파일 이름을 준다 (비워 두면 첫 번째 .osu를 연다).
 	static Ref<RhythmChart> load(const String &p_path, const String &p_entry);
 	// osz 안의 .osu 파일 목록
 	static PackedStringArray list_osz_charts(const String &p_path);

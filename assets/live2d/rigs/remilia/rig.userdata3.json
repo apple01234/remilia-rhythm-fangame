@@ -1,0 +1,550 @@
+{
+  "version": 2,
+  "char_id": "remilia",
+  "canvas_size": [
+    512,
+    512
+  ],
+  "neck_pivot": [
+    255.0,
+    174.0
+  ],
+  "body_pivot": [
+    256.0,
+    512.0
+  ],
+  "arms_behind_torso": false,
+  "has_fang": true,
+  "eyes": {
+    "l": {
+      "center": [
+        226.0,
+        124.0
+      ],
+      "iris_center": [
+        229.0,
+        124.5
+      ],
+      "size": [
+        30.0,
+        17.0
+      ],
+      "lid_color": [
+        0.9843137264251709,
+        0.8999999761581421,
+        0.843137264251709
+      ],
+      "parallax": [
+        0.56,
+        0.46
+      ]
+    },
+    "r": {
+      "center": [
+        281.0,
+        121.0
+      ],
+      "iris_center": [
+        279.0,
+        120.5
+      ],
+      "size": [
+        30.0,
+        17.0
+      ],
+      "lid_color": [
+        0.970588207244873,
+        0.9039215445518494,
+        0.8549019694328308
+      ],
+      "parallax": [
+        0.56,
+        0.46
+      ]
+    }
+  },
+  "mouth": {
+    "center": [
+      255.5,
+      152.5
+    ],
+    "width": 21.0,
+    "max_height": 15.0,
+    "skin_color": [
+      0.9960784316062927,
+      0.9215686321258545,
+      0.8666666746139526
+    ],
+    "line_color": [
+      0.38,
+      0.2,
+      0.22
+    ],
+    "cavity_color": [
+      0.48,
+      0.13,
+      0.2
+    ],
+    "tongue_color": [
+      0.92,
+      0.46,
+      0.54
+    ],
+    "parallax": [
+      0.58,
+      0.48
+    ]
+  },
+  "cheeks": {
+    "l": [
+      216.0,
+      138.0
+    ],
+    "r": [
+      294.0,
+      136.0
+    ],
+    "radius": [
+      18.0,
+      10.0
+    ]
+  },
+  "parts": [
+    {
+      "id": "wing_l",
+      "file": "wing_l.png",
+      "group": "body_back",
+      "role": "wing_l",
+      "bbox": [
+        12,
+        138,
+        177,
+        122
+      ],
+      "pivot": [
+        176.0,
+        204.0
+      ],
+      "opaque_px": 8780,
+      "grid": [
+        6,
+        4
+      ],
+      "parallax": [
+        -0.18,
+        -0.08
+      ]
+    },
+    {
+      "id": "wing_r",
+      "file": "wing_r.png",
+      "group": "body_back",
+      "role": "wing_r",
+      "bbox": [
+        324,
+        138,
+        176,
+        123
+      ],
+      "pivot": [
+        336.0,
+        204.0
+      ],
+      "opaque_px": 8536,
+      "grid": [
+        6,
+        4
+      ],
+      "parallax": [
+        -0.18,
+        -0.08
+      ]
+    },
+    {
+      "id": "back_hair_l",
+      "file": "back_hair_l.png",
+      "group": "head_back",
+      "role": "back_hair_l",
+      "bbox": [
+        88,
+        114,
+        127,
+        296
+      ],
+      "pivot": [
+        196.0,
+        128.0
+      ],
+      "opaque_px": 13341,
+      "grid": [
+        4,
+        9
+      ],
+      "parallax": [
+        -0.22,
+        -0.12
+      ]
+    },
+    {
+      "id": "back_hair_r",
+      "file": "back_hair_r.png",
+      "group": "head_back",
+      "role": "back_hair_r",
+      "bbox": [
+        294,
+        114,
+        125,
+        287
+      ],
+      "pivot": [
+        316.0,
+        128.0
+      ],
+      "opaque_px": 13223,
+      "grid": [
+        4,
+        9
+      ],
+      "parallax": [
+        -0.22,
+        -0.12
+      ]
+    },
+    {
+      "id": "torso",
+      "file": "torso.png",
+      "group": "body",
+      "role": "torso",
+      "bbox": [
+        117,
+        151,
+        265,
+        361
+      ],
+      "pivot": [
+        256.0,
+        512.0
+      ],
+      "opaque_px": 56913,
+      "grid": [
+        6,
+        8
+      ],
+      "parallax": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "arm_l",
+      "file": "arm_l.png",
+      "group": "body",
+      "role": "arm_l",
+      "bbox": [
+        110,
+        210,
+        115,
+        191
+      ],
+      "pivot": [
+        188.0,
+        216.0
+      ],
+      "opaque_px": 7787,
+      "grid": [
+        4,
+        6
+      ],
+      "parallax": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "arm_r",
+      "file": "arm_r.png",
+      "group": "body",
+      "role": "arm_r",
+      "bbox": [
+        298,
+        215,
+        88,
+        287
+      ],
+      "pivot": [
+        322.0,
+        216.0
+      ],
+      "opaque_px": 9685,
+      "grid": [
+        4,
+        6
+      ],
+      "parallax": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "head_base",
+      "file": "head_base.png",
+      "group": "head_front",
+      "role": "head_base",
+      "bbox": [
+        172,
+        17,
+        163,
+        165
+      ],
+      "pivot": [
+        255.0,
+        124.0
+      ],
+      "opaque_px": 17636,
+      "grid": [
+        6,
+        6
+      ],
+      "parallax": [
+        0.22,
+        0.18
+      ]
+    },
+    {
+      "id": "eye_l_sclera",
+      "file": "eye_l_sclera.png",
+      "group": "eye_l",
+      "role": "eye_sclera",
+      "bbox": [
+        204,
+        110,
+        43,
+        30
+      ],
+      "pivot": [
+        226.0,
+        124.0
+      ],
+      "opaque_px": 464
+    },
+    {
+      "id": "eye_l_iris",
+      "file": "eye_l_iris.png",
+      "group": "eye_l",
+      "role": "eye_iris",
+      "bbox": [
+        216,
+        110,
+        27,
+        28
+      ],
+      "pivot": [
+        229.0,
+        124.5
+      ],
+      "opaque_px": 302
+    },
+    {
+      "id": "eye_l_lash",
+      "file": "eye_l_lash.png",
+      "group": "eye_l",
+      "role": "eye_lash",
+      "bbox": [
+        202,
+        106,
+        47,
+        25
+      ],
+      "pivot": [
+        225.0,
+        117.0
+      ],
+      "opaque_px": 250
+    },
+    {
+      "id": "eye_r_sclera",
+      "file": "eye_r_sclera.png",
+      "group": "eye_r",
+      "role": "eye_sclera",
+      "bbox": [
+        261,
+        106,
+        43,
+        30
+      ],
+      "pivot": [
+        281.0,
+        121.0
+      ],
+      "opaque_px": 489
+    },
+    {
+      "id": "eye_r_iris",
+      "file": "eye_r_iris.png",
+      "group": "eye_r",
+      "role": "eye_iris",
+      "bbox": [
+        266,
+        106,
+        27,
+        28
+      ],
+      "pivot": [
+        279.0,
+        120.5
+      ],
+      "opaque_px": 302
+    },
+    {
+      "id": "eye_r_lash",
+      "file": "eye_r_lash.png",
+      "group": "eye_r",
+      "role": "eye_lash",
+      "bbox": [
+        261,
+        102,
+        50,
+        24
+      ],
+      "pivot": [
+        282.0,
+        114.0
+      ],
+      "opaque_px": 246
+    },
+    {
+      "id": "mouth_closed",
+      "file": "mouth_closed.png",
+      "group": "mouth",
+      "role": "mouth_closed",
+      "bbox": [
+        241,
+        147,
+        30,
+        16
+      ],
+      "pivot": [
+        255.5,
+        152.5
+      ],
+      "opaque_px": 73
+    },
+    {
+      "id": "side_hair_l",
+      "file": "side_hair_l.png",
+      "group": "head_front",
+      "role": "side_hair_l",
+      "bbox": [
+        172,
+        129,
+        60,
+        132
+      ],
+      "pivot": [
+        200.0,
+        134.0
+      ],
+      "opaque_px": 3234,
+      "grid": [
+        3,
+        7
+      ],
+      "parallax": [
+        0.54,
+        0.44
+      ]
+    },
+    {
+      "id": "side_hair_r",
+      "file": "side_hair_r.png",
+      "group": "head_front",
+      "role": "side_hair_r",
+      "bbox": [
+        280,
+        129,
+        63,
+        131
+      ],
+      "pivot": [
+        308.0,
+        134.0
+      ],
+      "opaque_px": 3486,
+      "grid": [
+        3,
+        7
+      ],
+      "parallax": [
+        0.54,
+        0.44
+      ]
+    },
+    {
+      "id": "front_hair",
+      "file": "front_hair.png",
+      "group": "head_front",
+      "role": "front_hair",
+      "bbox": [
+        174,
+        18,
+        159,
+        133
+      ],
+      "pivot": [
+        255.0,
+        56.0
+      ],
+      "opaque_px": 11004,
+      "grid": [
+        6,
+        6
+      ],
+      "parallax": [
+        0.64,
+        0.54
+      ]
+    },
+    {
+      "id": "brow_l",
+      "file": "brow_l.png",
+      "group": "head_front",
+      "role": "brow_l",
+      "bbox": [
+        207,
+        98,
+        37,
+        13
+      ],
+      "pivot": [
+        225.0,
+        103.5
+      ],
+      "opaque_px": 85,
+      "parallax": [
+        0.6,
+        0.5
+      ]
+    },
+    {
+      "id": "brow_r",
+      "file": "brow_r.png",
+      "group": "head_front",
+      "role": "brow_r",
+      "bbox": [
+        261,
+        95,
+        38,
+        15
+      ],
+      "pivot": [
+        279.0,
+        101.0
+      ],
+      "opaque_px": 90,
+      "parallax": [
+        0.6,
+        0.5
+      ]
+    }
+  ]
+}
