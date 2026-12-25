@@ -83,21 +83,24 @@ func _expressive_portrait(speaker_id: String, text: String) -> Texture2D:
 	return ArcadeTheme.sprite("portraits", speaker_id)
 
 
-func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> void:
+func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "", mood := "") -> void:
 	is_open = true
 	layer = maxi(35, Ui.top_layer() + 4)
 	_focus_active_field()
-	_set_speaker(speaker, face_color, speaker_id)
+	_set_speaker(speaker, face_color, speaker_id, mood)
 	_box.show()
 	for line in lines:
-		var expr := _expressive_portrait(speaker_id, String(line))
+		var line_str := String(line)
+		if speaker_id == "lion" and mood.is_empty():
+			Game.set_dialogue_audio(_infer_lion_mood(line_str))
+		var expr := _expressive_portrait(speaker_id, line_str)
 		if expr != null:
 			_portrait = expr
 			_face.queue_redraw()
 		_arrow.hide()
 		if _arrow_icon:
 			_arrow_icon.hide()
-		_text.text = line
+		_text.text = line_str
 		_text.visible_ratio = 0.0
 		_prev_visible_chars = 0
 		_blip_cooldown = 0.0
@@ -114,11 +117,13 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 
 
 ## 선택지. 고른 번호(0부터)를 돌려준다. X를 누르면 마지막 선택지.
-func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "") -> int:
+func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "", mood := "") -> int:
 	is_open = true
 	layer = maxi(35, Ui.top_layer() + 4)
 	_focus_active_field()
-	_set_speaker(speaker, face_color, speaker_id)
+	_set_speaker(speaker, face_color, speaker_id, mood)
+	if speaker_id == "lion" and mood.is_empty():
+		Game.set_dialogue_audio(_infer_lion_mood(question))
 	var expr := _expressive_portrait(speaker_id, question)
 	if expr != null:
 		_portrait = expr
@@ -182,11 +187,24 @@ func toast(text: String, seconds := 2.2) -> void:
 
 func _restore_music() -> void:
 	if not is_open:
-		Game.set_showtime(false)
+		Game.set_dialogue_audio("normal")
 
 
-func _set_speaker(speaker: String, face_color: Color, id: String) -> void:
-	Game.set_showtime(id == "lion")
+func _infer_lion_mood(text: String) -> String:
+	for kw in ["쇼타임", "폭사", "크하", "푸하", "하하", "놀려", "꼴", "박살", "구경", "팝콘", "웰컴", "빵터"]:
+		if text.contains(kw):
+			return "showtime"
+	return "silence"
+
+
+func _set_speaker(speaker: String, face_color: Color, id: String, mood := "") -> void:
+	if id == "lion":
+		if mood == "showtime":
+			Game.set_dialogue_audio("showtime")
+		else:
+			Game.set_dialogue_audio("silence")
+	else:
+		Game.set_dialogue_audio("normal")
 	_name.visible = speaker != ""
 	_name.text = speaker
 	_name.size.x = maxf(136, _name.get_minimum_size().x + 20)

@@ -144,10 +144,10 @@ func _ready() -> void:
 		key(keys[long.lane], false)
 		b.queue_free()
 
-	# 마지막 일격을 보여 준 뒤 결과창
+	# 마지막 일격을 보여 준 뒤 결과창 (목표 정확도 달성으로 곡 종료 승리)
 	b = make()
-	b.enemy_hp = 1.0
 	b._on_judged("PERFECT", 1.0, 0)
+	b._on_chart_finished()
 	check(b._ended and b._blow > 0.0 and not b.result_label.visible, "마지막 일격: 결과창보다 먼저 보인다")
 	await wait(0.9)
 	check(b.result_label.visible, "그 뒤에 결과창이 뜬다")

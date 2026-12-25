@@ -18,14 +18,15 @@ const PEOPLE := {
 	"arena_host": {"name": "트기장 사회자", "body": Color(0.85, 0.75, 0.2), "hair": Color(0.2, 0.2, 0.2)},
 	"luna": {"name": "루나", "body": Color(0.85, 0.22, 0.32), "hair": Color(0.92, 0.92, 0.96)},
 	# 지역 보스
-	"foreman": {"name": "광산 반장", "body": Color(0.55, 0.45, 0.35), "hair": Color(0.2, 0.2, 0.2), "hat": Color(0.95, 0.8, 0.2)},
+	"foreman": {"name": "광산 반장", "body": Color(0.32, 0.30, 0.34), "hair": Color(0.18, 0.16, 0.18), "hat": Color(0.95, 0.80, 0.22)},
 	"wrecker": {"name": "렉카 기사", "body": Color(0.95, 0.55, 0.1), "hair": Color(0.1, 0.1, 0.1), "hat": Color(0.2, 0.2, 0.25)},
 	"fisher": {"name": "낚시꾼", "body": Color(0.3, 0.5, 0.45), "hair": Color(0.6, 0.6, 0.6), "hat": Color(0.85, 0.8, 0.55)},
-	"guild": {"name": "상인 조합장", "body": Color(0.75, 0.6, 0.15), "hair": Color(0.35, 0.2, 0.1)},
-	"champ": {"name": "트기장 챔피언", "body": Color(0.6, 0.15, 0.6), "hair": Color(0.95, 0.85, 0.3)},
-	"icedj": {"name": "빙결 DJ", "body": Color(0.5, 0.8, 0.95), "hair": Color(0.95, 0.98, 1.0)},
-	"magician": {"name": "룰렛 마술사", "body": Color(0.35, 0.15, 0.5), "hair": Color(0.1, 0.05, 0.1), "hat": Color(0.1, 0.05, 0.1)},
-	"keeper": {"name": "탑 관리자", "body": Color(0.85, 0.85, 0.9), "hair": Color(0.3, 0.3, 0.35)},
+	"guild": {"name": "상인 조합장", "body": Color(0.18, 0.15, 0.20), "hair": Color(0.28, 0.20, 0.14), "hat": Color(0.82, 0.66, 0.24)},
+	"champ": {"name": "트기장 챔피언", "body": Color(0.22, 0.36, 0.68), "hair": Color(0.90, 0.92, 0.97)},
+	"icedj": {"name": "빙결 DJ", "body": Color(0.20, 0.42, 0.68), "hair": Color(0.32, 0.86, 0.98)},
+	"magician": {"name": "룰렛 마술사", "body": Color(0.30, 0.16, 0.48), "hair": Color(0.16, 0.10, 0.22), "hat": Color(0.16, 0.10, 0.24)},
+	"keeper": {"name": "탑 관리자", "body": Color(0.28, 0.24, 0.30), "hair": Color(0.76, 0.18, 0.26)},
+	"noodle_master": {"name": "가래떡 장인", "body": Color(0.96, 0.90, 0.72), "hair": Color(0.92, 0.92, 0.96), "hat": Color(0.95, 0.78, 0.32)},
 	# 지역 주민
 	"miner": {"name": "광부", "body": Color(0.5, 0.42, 0.32), "hair": Color(0.15, 0.1, 0.08), "hat": Color(0.95, 0.8, 0.2)},
 	"driver": {"name": "운전자", "body": Color(0.3, 0.35, 0.45), "hair": Color(0.2, 0.15, 0.1)},
@@ -33,7 +34,7 @@ const PEOPLE := {
 	"merchant": {"name": "상인", "body": Color(0.7, 0.35, 0.2), "hair": Color(0.3, 0.2, 0.1)},
 	"snow": {"name": "설원 주민", "body": Color(0.85, 0.3, 0.3), "hair": Color(0.25, 0.2, 0.2), "hat": Color(0.9, 0.9, 0.95)},
 	"spelunker": {"name": "탐험가", "body": Color(0.45, 0.4, 0.3), "hair": Color(0.6, 0.35, 0.15), "hat": Color(0.6, 0.5, 0.3)},
-	"challenger": {"name": "도전자", "body": Color(0.3, 0.3, 0.3), "hair": Color(0.1, 0.1, 0.1)},
+	"challenger": {"name": "도전자", "body": Color(0.22, 0.24, 0.30), "hair": Color(0.12, 0.12, 0.16)},
 	# 추가 지역 주민
 	"cub": {"name": "아기 사자", "body": Color(1.0, 0.82, 0.4), "hair": Color(0.85, 0.55, 0.2), "lion": true},
 	"postman": {"name": "우체부", "body": Color(0.2, 0.45, 0.3), "hair": Color(0.25, 0.15, 0.1), "hat": Color(0.2, 0.45, 0.3)},
@@ -44,7 +45,7 @@ const PEOPLE := {
 	"hermit": {"name": "얼음 동굴 은둔자", "body": Color(0.6, 0.7, 0.8), "hair": Color(0.95, 0.95, 0.95)},
 	"miner_ghost": {"name": "수정 광부", "body": Color(0.5, 0.6, 0.9), "hair": Color(0.3, 0.3, 0.5), "hat": Color(0.7, 0.8, 1.0)},
 	"combo_sage": {"name": "콤보 현자", "body": Color(0.9, 0.9, 0.95), "hair": Color(0.7, 0.7, 0.75)},
-	"librarian": {"name": "서고지기 메이드", "body": Color(0.2, 0.1, 0.25), "hair": Color(0.9, 0.85, 0.95), "hat": Color(0.98, 0.98, 1.0)},
+	"librarian": {"name": "서고지기 메이드", "body": Color(0.22, 0.18, 0.28), "hair": Color(0.64, 0.58, 0.70), "hat": Color(0.98, 0.98, 1.0)},
 	"maid": {"name": "성의 메이드", "body": Color(0.15, 0.15, 0.2), "hair": Color(0.85, 0.85, 0.9), "hat": Color(0.98, 0.98, 1.0)},
 }
 

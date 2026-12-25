@@ -20,11 +20,11 @@
 		"color": "#b89cff",
 		"bg": "industrial",
 		"style": "stairs",
-		"nps": 3.5,
-		"peak": 6.0,
+		"nps": 3.2,
+		"peak": 5.5,
 		"gimmick_times_ms": [
 			66087,
-			138087
+			108087
 		]
 	},
 	"b03": {
@@ -36,11 +36,11 @@
 		"color": "#c985ff",
 		"bg": "industrial_deep",
 		"style": "jumpstream",
-		"nps": 5.0,
-		"peak": 8.5,
+		"nps": 4.6,
+		"peak": 7.5,
 		"gimmick_times_ms": [
-			70375,
-			138946
+			56000,
+			104000
 		]
 	},
 	"b04": {
@@ -52,8 +52,8 @@
 		"color": "#df7aff",
 		"bg": "industrial",
 		"style": "denim",
-		"nps": 6.5,
-		"peak": 10.5,
+		"nps": 6.0,
+		"peak": 9.5,
 		"gimmick_times_ms": [
 			52945,
 			116945
@@ -68,8 +68,8 @@
 		"color": "#ff6499",
 		"bg": "arena",
 		"style": "swing",
-		"nps": 8.0,
-		"peak": 13.0,
+		"nps": 7.5,
+		"peak": 12.0,
 		"gimmick_times_ms": [
 			57636,
 			99375
@@ -84,8 +84,8 @@
 		"color": "#ff6eb8",
 		"bg": "lake",
 		"style": "ln_tech",
-		"nps": 9.5,
-		"peak": 15.5,
+		"nps": 9.0,
+		"peak": 14.0,
 		"gimmick_times_ms": [
 			67986,
 			134193
@@ -100,11 +100,11 @@
 		"color": "#ff9a34",
 		"bg": "arena",
 		"style": "chordjack",
-		"nps": 11.5,
-		"peak": 18.5,
+		"nps": 10.8,
+		"peak": 16.5,
 		"gimmick_times_ms": [
 			59746,
-			129565
+			105000
 		]
 	},
 	"b08": {
@@ -122,12 +122,12 @@
 		"tier": "Rlpha",
 		"color": "#42e5ff",
 		"bg": "arena_final",
-		"style": "handstream",
-		"nps": 13.5,
-		"peak": 21.0,
+		"style": "dan_alpha",
+		"nps": 12.5,
+		"peak": 19.0,
 		"gimmick_times_ms": [
 			49515,
-			133515
+			115000
 		]
 	},
 	"b09": {
@@ -138,13 +138,9 @@
 		"tier": "Reta",
 		"color": "#33ea98",
 		"bg": "frost",
-		"style": "inverse",
-		"nps": 15.5,
-		"peak": 24.0,
-		"gimmick_times_ms": [
-			78715,
-			133887
-		]
+		"style": "dan_beta",
+		"nps": 14.5,
+		"peak": 22.0
 	},
 	"b10": {
 		"song": "Roulette Fever",
@@ -154,13 +150,9 @@
 		"tier": "Ramma",
 		"color": "#ffee44",
 		"bg": "arena_final",
-		"style": "roll",
-		"nps": 17.5,
-		"peak": 27.0,
-		"gimmick_times_ms": [
-			38800,
-			70800
-		]
+		"style": "dan_gamma",
+		"nps": 16.8,
+		"peak": 25.5
 	},
 	"b11": {
 		"song": "Crimson Rank",
@@ -170,13 +162,9 @@
 		"tier": "Relta",
 		"color": "#ff756b",
 		"bg": "castle_gate",
-		"style": "delta",
-		"nps": 20.0,
-		"peak": 31.0,
-		"gimmick_times_ms": [
-			31712,
-			62028
-		]
+		"style": "dan_delta",
+		"nps": 19.2,
+		"peak": 29.0
 	},
 	"b12": {
 		"song": "RE; OVER ME",
@@ -193,12 +181,21 @@
 		"tier": "Repsilon",
 		"color": "#ffd74b",
 		"bg": "castle",
-		"style": "epsilon",
-		"nps": 23.5,
-		"peak": 36.0,
-		"gimmick_times_ms": [
-			49311,
-			106911
-		]
+		"style": "dan_epsilon",
+		"nps": 21.8,
+		"peak": 33.0
+	},
+	"b13": {
+		"song": "가래떡 신전",
+		"artist": "Original",
+		"bpm": 155.0,
+		"offset": 110.0,
+		"tier": "Reta LN",
+		"color": "#ffe29a",
+		"bg": "frost",
+		"style": "noodle_ln",
+		"nps": 14.5,
+		"peak": 21.0,
+		"source_music": "tower.ogg"
 	}
 }

@@ -43,26 +43,26 @@ func on_enter() -> void:
 		return
 	await wait(0.4)
 	await narrate(["...", "따뜻한 이불 냄새가 난다."])
-	await say("lion", [
-		"이제 좀 정신이 들어? 래더 입구에 쓰러져 있길래 업고 왔어.",
+	await Dialogue.show_lines(Cast.name_of("lion"), [
+		"이제 좀 정신 들어? 래더 입구에 쓰러져 있길래 업고 왔어.",
 		"난 사돌이야. 다들 모여서 래더 돌리는 맛에 사는데, 요즘은 영 조용하네.",
-		"첫판 상대가 REMILIA였지? 그걸 여기선 ‘교통사고’라고 해.",
-		"요새는 누가 올라가든 그렇게 돌려보내거든. 왜 그러는지는 아무도 몰라.",
-	])
-	var i := await ask("lion", "다시 올라가 볼 거지?", ["당연하지", "...조금 무서운데"])
+		"첫판 상대가 REMILIA였지? 여기선 그걸 ‘교통사고’라고 해.",
+		"요새 누가 올라가든 그렇게 돌려보내거든. 왜 그러는지는 아무도 몰라.",
+	], Cast.color_of("lion"), "lion", "silence")
+	var i := await Dialogue.choose(Cast.name_of("lion"), "다시 올라가 볼 거지?", ["당연하지", "...조금 무서운데"], Cast.color_of("lion"), "lion", "silence")
 	if i == 0:
-		await say("lion", ["좋아! 그럼 나도 같이 갈래."])
+		await Dialogue.show_lines(Cast.name_of("lion"), ["좋아! 그럼 나도 같이 갈래."], Cast.color_of("lion"), "lion", "showtime")
 	else:
-		await say("lion", ["나도 첫판엔 그랬어. 이번엔 같이 가자."])
-	await say("lion", [
-		"여긴 사돌 마을이야. Beginner라면 다 여기서 시작해.",
-		"승급전에서 이기면 래더 게이트로 다음 지역에 갈 수 있어.",
-		"먼저 동쪽 길을 지키는 광산 수습생한테 가 보자.",
-		"박자가 어긋나면 마을에 있는 분홍색 단말기에서 싱크를 맞춰 봐.",
-		"저장하려면 X로 메뉴를 열면 돼.",
-	])
+		await Dialogue.show_lines(Cast.name_of("lion"), ["나도 첫판엔 그랬어. 이번엔 같이 가자."], Cast.color_of("lion"), "lion", "silence")
+	await Dialogue.show_lines(Cast.name_of("lion"), [
+		"여긴 사돌 마을이야. Beginner는 다 여기서 시작해.",
+		"승급전 이기면 래더 게이트로 다음 지역이 열려.",
+		"일단 동쪽 길 막고 있는 광산 수습생한테 가 보자.",
+		"박자가 밀린다 싶으면 마을 조율 단말기에서 플레이테스트 돌려 봐.",
+		"저장은 X 눌러서 메뉴 열면 되고, 챕터 깰 때마다 자동저장도 돼.",
+	], Cast.color_of("lion"), "lion", "silence")
 	set_flag("met_lion")
-	await say("lion", ["난 마을 광장에 먼저 가 있을게. 막히면 언제든 말 걸어!"])
+	await Dialogue.show_lines(Cast.name_of("lion"), ["난 광장에 먼저 가 있을게. 막히면 언제든 말 걸어!"], Cast.color_of("lion"), "lion", "silence")
 	await walk(lion, "ddlld")
 	remove(lion)
 

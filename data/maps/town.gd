@@ -92,8 +92,15 @@ func talk_postman() -> void:
 
 
 func calibration_terminal() -> void:
-	await narrate(["싱크 보정 단말기. 박자에 맞춰 키를 누르면 오디오 지연을 재서 판정을 맞춰 준다."])
-	await open_screen("res://scenes/calibration/calibration.tscn")
+	var pick := await ask("system", "조율 단말기. 무엇을 실행할까?", [
+		"플레이테스트 자동 설정 (추천)",
+		"메트로놈 싱크 보정",
+		"닫기",
+	])
+	if pick == 0:
+		await open_screen("res://scenes/playtest/playtest.tscn")
+	elif pick == 1:
+		await open_screen("res://scenes/calibration/calibration.tscn")
 
 
 func varchive_terminal() -> void:
@@ -101,7 +108,7 @@ func varchive_terminal() -> void:
 
 
 func dodge_terminal() -> void:
-	await narrate(["별똥별 코인 대시 오락기! 방향키로 움직이고 Shift/Z로 대시하며 별똥별을 피해 코인을 모아 보자."])
+	await narrate(["별똥별 코인 대시! 방향키로 피하고 Shift/Z로 대시하면서 코인을 모아 보자."])
 	await open_screen("res://scenes/minigame/dodge_dash.tscn")
 
 
@@ -110,40 +117,49 @@ func town_fishing() -> void:
 
 
 func talk_trainee() -> void:
-	await say("trainee", ["어, 신입이세요? 저도 출근길에 손 좀 풀고 있었어요.", "저한테 이기면 광산으로 가는 길을 열어 드릴게요."])
-	if await ask("trainee", "가볍게 한 판 붙어 볼래요?", ["좋아, 하자!", "조금 이따가"]) != 0:
+	await say("trainee", ["어, 신입이세요? 저도 출근 전에 손 좀 풀고 있었어요.", "저한테 이기면 광산 길 열어 드릴게요."])
+	if await ask("trainee", "가볍게 한 판 해 볼래요?", ["좋아, 하자!", "조금 이따가"]) != 0:
 		return
 	if not flag("tutorial_heard"):
 		set_flag("tutorial_heard")
-		await say("lion", [
-			"노트 치는 키는 %s야! 내려오는 노트가 판정선에 닿을 때 눌러." % GameState.key_text(GameState.active_4k_key_names()),
-			"정확하게 칠수록 상대 체력이 쭉쭉 깎이고, 놓치면 네 체력이 닳아.",
-			"곡 끝나기 전에 상대 체력을 0으로 만들면 승리야!",
-		])
+		await Dialogue.show_lines(Cast.name_of("lion"), [
+			"노트 치는 키는 %s! 판정선에 닿을 때 맞춰 눌러." % GameState.key_text(GameState.active_4k_key_names()),
+			"곡이 끝날 때 목표 정확도 이상 나오면 이기는 거야. 상대 체력(%)은 목표까지 남은 거리라고 보면 돼.",
+			"대신 계속 놓쳐서 네 체력이 0이 되면 바로 폭사니까 조심해.",
+		], Cast.color_of("lion"), "lion", "silence")
 	if not await battle("b02"):
 		return
-	await say("trainee", ["와, 손 진짜 빠르시네요.", "약속대로 길을 열어 드릴게요. 반장님한테도 한번 도전해 보세요!"])
+	await say("trainee", ["와, 손 진짜 빠르시네요.", "약속대로 길 열어 둘게요. 반장님도 만만치 않으니 조심하세요!"])
 	Dialogue.toast("고철 광산으로 가는 길이 열렸다!")
 	for a in field.actors_at(at("9")):
 		remove(a)
 
 
 func talk_elder() -> void:
-	await say("elder", ["허허, 사돌 마을에 온 걸 환영하네.", "요즘엔 통 도전자가 안 보여서 걱정이었지."])
+	if GameState.won("b12"):
+		await say("elder", ["허허, {player}! 스칼렛 성까지 뚫고 올 줄이야.", "사돌 마을이 이렇게 들뜬 건 정말 오랜만일세."])
+		return
+	if GameState.won("b08"):
+		await say("elder", ["트기장 새 챔피언이 우리 마을에 있다니, 이거 어깨가 으쓱하구먼!", "다음 목적지는 백금 설원이야. 따뜻하게 입고 가."])
+		return
+	await say("elder", ["허허, 사돌 마을에 온 걸 환영하네.", "요즘 도전자가 통 안 보여서 심심하던 참이었지."])
 	if not flag("elder_gift"):
 		set_flag("elder_gift")
-		await say("elder", ["자네 눈빛이 마음에 드는군. 얼마 안 되지만 받아 두게."])
+		await say("elder", ["눈빛이 괜찮구먼. 얼마 안 되지만 챙겨 두게."])
 		give_points(100)
-		await say("elder", ["룰렛 상점에서 옵션을 하나 뽑아 보게. 100 P면 한 번 돌릴 수 있지."])
+		await say("elder", ["룰렛 상점에서 100 P로 옵션 하나 뽑고 가면 훨씬 수월할 거야."])
 	else:
 		await say("elder", [World.objective()])
 
 
 func talk_villager() -> void:
+	if GameState.won("b08"):
+		await say("villager", ["어, {player}! 트기장 우승 영상 벌써 다 돌았어.", "요즘 동네 애들이 죄다 {player} 흉내 내면서 4키 두드리더라."])
+		return
 	await say("villager", [
-		"룰렛 옵션 알아? 상점에서 뽑아서 메뉴(X)에서 두 개까지 낄 수 있어.",
-		"미러, 랜덤 같은 위험 옵션은 어렵지만 이기면 포인트를 더 줘.",
-		"포인트는 상자를 열거나 부탁을 들어주면 모을 수 있어.",
+		"룰렛 옵션 써 봤어? 메뉴(X)에서 두 개까지 낄 수 있어.",
+		"미러나 랜덤 같은 건 빡센 대신 이기면 포인트를 더 얹어 줘.",
+		"상자 털거나 심부름 좀 해 주면 포인트 금방 모여.",
 	])
 
 
@@ -156,60 +172,63 @@ func talk_metronome() -> void:
 		return
 	if r["error"] <= 0.02 and not flag("metro_perfect"):
 		set_flag("metro_perfect")
-		await say("metronome", ["대단하군! 머릿속에 메트로놈이 들어 있어. 이걸 가져가게."])
+		await say("metronome", ["이야... 머릿속에 시계를 박아 뒀나? 이거 가져가게."])
 		await _give_reward({"option": "lenient"})
 	elif r["error"] <= 0.05 and GameState.get_var("metro_wins") < 5:
 		GameState.add_var("metro_wins", 1)
-		await say("metronome", ["좋은 박자 감각이야."])
+		await say("metronome", ["박자 꽤 정확하네."])
 		give_points(30)
 	else:
-		await say("metronome", ["흠, 박자가 흔들렸군. 언제든 다시 오게."])
+		await say("metronome", ["흠, 조금씩 밀렸군. 언제든 다시 와."])
 
 
 func talk_watcher() -> void:
-	await say("watcher", ["너의 실력이 보여!", "6명의 플레이를 보고 진짜 고수 2명을 맞혀 봐. 판정 색을 잘 보라고."])
+	await say("watcher", ["판정 보는 눈 좀 테스트해 볼래?", "6명 플레이를 보고 진짜 고수 2명만 골라 봐. 판정 색이 힌트야."])
 	if await ask("watcher", "해 볼래?", ["해 보자", "다음에"]) != 0:
 		return
 	var ok: bool = await open_screen("res://scenes/minigame/watch.tscn")
 	if not ok:
-		await say("watcher", ["아깝다! 고수는 GREAT보다 PERFECT가 훨씬 많아."])
+		await say("watcher", ["아깝네! 고수는 GREAT보다 100%가 압도적으로 많아."])
 	elif not flag("watch_first"):
 		set_flag("watch_first")
-		await say("watcher", ["눈이 좋은데? 상으로 이걸 줄게."])
+		await say("watcher", ["눈썰미 좋은데? 이거 줄게."])
 		await _give_reward({"option": "combo"})
 	elif GameState.get_var("watch_wins") < 5:
 		GameState.add_var("watch_wins", 1)
-		await say("watcher", ["역시 보는 눈이 있어."])
+		await say("watcher", ["역시 잘 보네."])
 		give_points(30)
 	else:
-		await say("watcher", ["이제 내가 배워야겠는걸."])
+		await say("watcher", ["이제 내가 너한테 배워야겠는데?"])
 
 
 func talk_lion() -> void:
 	if GameState.won("b04") and not GameState.won("b05"):
 		await lion_battle()
 		return
-	await say("lion", [World.objective()])
 	if GameState.won("b12"):
-		await say("lion", ["우리 진짜 해냈어! 사돌단 최고!"])
+		await Dialogue.show_lines(Cast.name_of("lion"), ["우리 진짜 끝까지 뚫었네! 크하하, 사돌단 최고!"], Cast.color_of("lion"), "lion", "showtime")
+		return
+	await Dialogue.show_lines(Cast.name_of("lion"), [World.objective()], Cast.color_of("lion"), "lion", "silence")
 
 
 ## 전투 5: 사돌이. 렉카 기사를 이긴 뒤
 func lion_battle() -> void:
-	await say("lion", [
+	await Dialogue.show_lines(Cast.name_of("lion"), [
 		"잠깐, 나 빼고 판 깔면 섭하지! 오늘은 내가 무대 찢는다.",
-		"블랙박스 속 REMILIA, 웃고 있었지? 널 기다리는 것 같더라.",
-		"자, 스칼렛 성에 가기 전에 나부터 이겨 봐. 곡은 Showtime!",
-	])
-	if await ask("lion", "나랑 한 판!", ["좋아, 덤벼!", "준비하고 올게"]) != 0:
-		await say("lion", ["언제든 기다릴게."])
+		"블랙박스 속 REMILIA, 웃고 있었지? ...너 기다리는 것 같더라.",
+	], Cast.color_of("lion"), "lion", "silence")
+	await Dialogue.show_lines(Cast.name_of("lion"), [
+		"아, 분위기 너무 무겁네! 스칼렛 성 가기 전에 나랑 먼저 한 판! 곡은 Showtime!",
+	], Cast.color_of("lion"), "lion", "showtime")
+	if await Dialogue.choose(Cast.name_of("lion"), "나랑 한 판!", ["좋아, 덤벼!", "준비하고 올게"], Cast.color_of("lion"), "lion", "showtime") != 0:
+		await Dialogue.show_lines(Cast.name_of("lion"), ["언제든 기다릴게."], Cast.color_of("lion"), "lion", "silence")
 		return
 	if not await battle("b05"):
 		return
-	await say("lion", [
+	await Dialogue.show_lines(Cast.name_of("lion"), [
 		"크, 손맛 제대로네! 몸 좀 풀렸지?",
-		"게이트에 은빛 호수가 떴어. 어서 가자!",
-	])
+		"게이트에 은빛 호수 열렸어. 어서 가자!",
+	], Cast.color_of("lion"), "lion", "showtime")
 	Dialogue.toast("래더 게이트에 은빛 호수가 열렸다!")
 	unmark("lion")
 
@@ -219,12 +238,12 @@ func talk_luna() -> void:
 		set_flag("luna_met")
 		unmark("luna")
 		await say("luna", [
-			"어, 새로 온 도전자 맞지? 반가워! 난 은빛 여우 수인 루나야.",
-			"귀가 예민해서 4키 박자 어긋나는 소리까지 다 들리거든. 이거, 첫 만남 선물이야!",
+			"어, 새로 온 도전자 맞지? 반가워! 난 루나야.",
+			"귀가 좀 예민해서 박자 어긋나는 소리까지 다 들리거든. 이거, 첫 만남 선물!",
 		])
 		give_points(80)
 	else:
-		await say("luna", ["꼬리 털 다듬으면서 구경하고 있었어. 오늘 컨디션 어때?"])
+		await say("luna", ["꼬리 털 다듬으면서 구경 중이었어. 오늘 손 컨디션 어때?"])
 	var pick := await ask("luna", "나랑 뭐 하고 놀래?", ["가볍게 한 판 붙기", "동네 소식 듣기", "다음에 할게"])
 	if pick == 1:
 		await play_dialogue("res://data/dialogues/luna_backstage.dialogue", "start")
@@ -237,12 +256,13 @@ func talk_luna() -> void:
 		"bg": "arena",
 		"tier": "SPARRING",
 		"color": "#ff6499",
-		"chart_path": "res://songs/story/b02.osz",
+		"chart_path": "res://songs/story/luna_spar.osz",
+		"clear_acc": 75.0,
 		"attack": 6,
 		"hp_ratio": 0.65,
 	}
 	var result := await Game.start_battle(spar)
 	if result == "win":
-		await say("luna", ["으악, 귀까지 쫑긋했는데 졌네! 손 진짜 빠르다, {player}."])
+		await say("luna", ["으악, 집중했는데 졌네! 손 진짜 빠르다, {player}."])
 	else:
 		await say("luna", ["후훗, 여우 귀는 못 속이지! 다음엔 꼭 이겨 봐."])

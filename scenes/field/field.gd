@@ -953,15 +953,16 @@ class _FieldAtmosphere extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		size = Vector2(1280, 720)
 		var count := 0
-		match _fx:
-			"snow": count = 44
-			"embers": count = 28
-			"fireflies": count = 22
-			"crystal": count = 20
-			"wind": count = 16
-			"leaves": count = 12
-			"dust": count = 18
-			"spotlight": count = 14
+		if GameState.post_fx_mode != GameState.POST_FX_OFF:
+			match _fx:
+				"snow": count = 28
+				"embers": count = 18
+				"fireflies": count = 16
+				"crystal": count = 14
+				"wind": count = 12
+				"leaves": count = 10
+				"dust": count = 12
+				"spotlight": count = 10
 		for i in count:
 			_particles.append({
 				"x": randf_range(0.0, 1280.0),
@@ -970,7 +971,7 @@ class _FieldAtmosphere extends Control:
 				"v": randf_range(18.0, 62.0),
 				"p": randf_range(0.0, TAU),
 			})
-		if _particles.is_empty() and _fx != "spotlight":
+		if _particles.is_empty() and (_fx != "spotlight" or GameState.post_fx_mode == GameState.POST_FX_OFF):
 			set_process(false)
 			queue_redraw()
 
@@ -981,7 +982,7 @@ class _FieldAtmosphere extends Control:
 	func _process(delta: float) -> void:
 		_time += delta
 		_redraw_acc += delta
-		if _redraw_acc < 0.033:
+		if _redraw_acc < 0.05:
 			return
 		var dt := _redraw_acc
 		_redraw_acc = 0.0

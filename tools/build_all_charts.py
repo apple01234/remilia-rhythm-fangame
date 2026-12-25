@@ -1,6 +1,8 @@
-"""Build musical 4K story archives and field music with attack-aligned 3-band
-onset analysis, 4-bar section phrasing (quiet/verse/build/chorus), DJMAX/Remilia
-4K pattern grammar, anti-trill & anti-denim-loop cleanup, and anti-jack polish.
+"""Build musical 4K story archives, luna_spar.osz, and b13 Noodle LN chapter
+with 4-band instrument/keysound onset analysis (kick, snare, melody contour, hi-hat),
+clear rest/active section phrasing, consistent tier-appropriate active difficulty,
+osu!mania 4K Reform Dan progression (Rlpha~Repsilon, pure Rice on b09~b12),
+and noodle/가래떡 LN-heavy charting on b13 (>=75% LN).
 
 Python 3.10+, numpy, ffprobe, ffmpeg.
 """
@@ -22,31 +24,46 @@ TRACKS = json.loads((ROOT / "data/story_tracks.json").read_text(encoding="utf-8"
 FIELD = "title town mine highway lake market snow cave tower castle showtime".split()
 AUDIO = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".mp4")
 
-# Style-specific 4K pattern traits scaled for smooth early-to-mid difficulty:
-#   max_k: max simultaneous chord size in chorus sections
-#   rest_bias: breathing room in quiet/verse phrases
-#   ln_bias: musical long-note (롱잡) frequency
-#   allow_accent_jack: allow intentional chordjack only on hard kick/snare accents
+LUNA_SPAR_DEF = {
+    "song": "Backstage Fox",
+    "artist": "Original",
+    "bpm": 132.0,
+    "offset": 100.0,
+    "tier": "GROOVE 1",
+    "color": "#ff9e58",
+    "bg": "arena",
+    "style": "swing",
+    "nps": 6.8,
+    "peak": 11.0,
+    "source_music": "market.ogg",
+}
+
+# Pattern traits mapped directly to musical feeling & Reform Dan 4K progression:
+#   ln_mode: "none" (0% pure rice), "light", "tech", "noodle" (>=75% LN)
 STYLE_CFG = {
-    "stairs":     {"max_k": 2, "rest_bias": 0.42, "ln_bias": 0.14, "allow_accent_jack": False},
-    "jumpstream": {"max_k": 2, "rest_bias": 0.36, "ln_bias": 0.14, "allow_accent_jack": False},
-    "denim":      {"max_k": 2, "rest_bias": 0.30, "ln_bias": 0.12, "allow_accent_jack": False},
-    "swing":      {"max_k": 2, "rest_bias": 0.28, "ln_bias": 0.26, "allow_accent_jack": False},
-    "ln_tech":    {"max_k": 2, "rest_bias": 0.24, "ln_bias": 0.44, "allow_accent_jack": False},
-    "chordjack":  {"max_k": 3, "rest_bias": 0.22, "ln_bias": 0.12, "allow_accent_jack": True},
-    "handstream": {"max_k": 3, "rest_bias": 0.18, "ln_bias": 0.16, "allow_accent_jack": False},
-    "inverse":    {"max_k": 3, "rest_bias": 0.14, "ln_bias": 0.48, "allow_accent_jack": False},
-    "roll":       {"max_k": 3, "rest_bias": 0.16, "ln_bias": 0.16, "allow_accent_jack": False},
-    "delta":      {"max_k": 4, "rest_bias": 0.12, "ln_bias": 0.18, "allow_accent_jack": False},
-    "epsilon":    {"max_k": 4, "rest_bias": 0.10, "ln_bias": 0.30, "allow_accent_jack": False},
+    "stairs":      {"max_k": 1, "rest_bias": 0.45, "ln_bias": 0.08, "ln_mode": "light",  "allow_accent_jack": False},
+    "jumpstream":  {"max_k": 2, "rest_bias": 0.36, "ln_bias": 0.10, "ln_mode": "light",  "allow_accent_jack": False},
+    "denim":       {"max_k": 2, "rest_bias": 0.30, "ln_bias": 0.08, "ln_mode": "light",  "allow_accent_jack": False},
+    "swing":       {"max_k": 2, "rest_bias": 0.28, "ln_bias": 0.16, "ln_mode": "light",  "allow_accent_jack": False},
+    "ln_tech":     {"max_k": 2, "rest_bias": 0.24, "ln_bias": 0.34, "ln_mode": "tech",   "allow_accent_jack": False},
+    "chordjack":   {"max_k": 3, "rest_bias": 0.20, "ln_bias": 0.08, "ln_mode": "light",  "allow_accent_jack": True},
+    # Reform Dan 4K progression (b08 Alpha -> b12 Epsilon)
+    "dan_alpha":   {"max_k": 3, "rest_bias": 0.16, "ln_bias": 0.05, "ln_mode": "light",  "allow_accent_jack": True},
+    "dan_beta":    {"max_k": 3, "rest_bias": 0.14, "ln_bias": 0.0,  "ln_mode": "none",   "allow_accent_jack": True},
+    "dan_gamma":   {"max_k": 3, "rest_bias": 0.12, "ln_bias": 0.0,  "ln_mode": "none",   "allow_accent_jack": True},
+    "dan_delta":   {"max_k": 4, "rest_bias": 0.10, "ln_bias": 0.0,  "ln_mode": "none",   "allow_accent_jack": True},
+    "dan_epsilon": {"max_k": 4, "rest_bias": 0.08, "ln_bias": 0.0,  "ln_mode": "none",   "allow_accent_jack": True},
+    # Noodle / 가래떡 LN-heavy theme chapter (b13)
+    "noodle_ln":   {"max_k": 3, "rest_bias": 0.14, "ln_bias": 0.92, "ln_mode": "noodle", "allow_accent_jack": False},
 }
 
 
 def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int = 128) -> dict:
-    """Decode audio via ffmpeg and extract attack-aligned 3-band onset prominence:
-    - low (30..220Hz): kick & bass
-    - mid (220..2400Hz): vocal, piano, snare & chord body
-    - high (2400..9500Hz): hi-hat, synth lead & shimmer
+    """Decode audio via ffmpeg and extract 4-band instrument/keysound onsets:
+    - kick   (30..140Hz): kick drum / sub-bass hits
+    - snare  (140..450Hz): snare body / low-mid punch
+    - melody (450..3200Hz): vocal, piano, lead guitar/synth + pitch contour
+    - hihat  (3200..10000Hz): hi-hats, cymbals, bright synth transients
     """
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(ogg_path),
@@ -55,7 +72,7 @@ def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int =
     y = np.frombuffer(raw, dtype=np.float32)
     if y.size < n_fft:
         z = np.array([0.5], dtype=np.float32)
-        return {"times_ms": np.array([0.0]), "rms": z, "flux": z, "low": z, "mid": z, "high": z, "centroid": z}
+        return {"times_ms": np.array([0.0]), "rms": z, "flux": z, "kick": z, "snare": z, "melody": z, "hihat": z, "pitch": z}
 
     n_frames = 1 + (y.size - n_fft) // hop
     idx = np.arange(n_fft)[None, :] + np.arange(n_frames)[:, None] * hop
@@ -68,27 +85,27 @@ def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int =
     log_spec = np.log1p(spec * 12.0)
     pos_diff = np.maximum(0.0, np.diff(log_spec, axis=0, prepend=log_spec[:1]))
 
-    low_mask = (freqs >= 30.0) & (freqs < 220.0)
-    mid_mask = (freqs >= 220.0) & (freqs < 2400.0)
-    high_mask = (freqs >= 2400.0) & (freqs <= 9500.0)
-
-    low_raw = np.sum(pos_diff[:, low_mask], axis=1)
-    mid_raw = np.sum(pos_diff[:, mid_mask], axis=1)
-    high_raw = np.sum(pos_diff[:, high_mask], axis=1)
+    kick_m = (freqs >= 30.0) & (freqs < 140.0)
+    snare_m = (freqs >= 140.0) & (freqs < 450.0)
+    mel_m = (freqs >= 450.0) & (freqs < 3200.0)
+    hat_m = (freqs >= 3200.0) & (freqs <= 10000.0)
 
     def sharpen(v: np.ndarray, k: int = 17) -> np.ndarray:
         kernel = np.ones(k, dtype=np.float32) / float(k)
         local_avg = np.convolve(v, kernel, mode="same")
-        return np.maximum(0.0, v - local_avg * 0.72)
+        return np.maximum(0.0, v - local_avg * 0.70)
 
-    low_flux = sharpen(low_raw)
-    mid_flux = sharpen(mid_raw)
-    high_flux = sharpen(high_raw)
-    total_flux = low_flux * 1.15 + mid_flux * 1.30 + high_flux * 0.80
+    kick_f = sharpen(np.sum(pos_diff[:, kick_m], axis=1))
+    snare_f = sharpen(np.sum(pos_diff[:, snare_m], axis=1))
+    mel_f = sharpen(np.sum(pos_diff[:, mel_m], axis=1))
+    hat_f = sharpen(np.sum(pos_diff[:, hat_m], axis=1))
+    total_f = kick_f * 1.15 + snare_f * 1.25 + mel_f * 1.40 + hat_f * 0.75
 
-    mid_spec = spec[:, mid_mask]
-    mid_freqs = freqs[mid_mask]
-    centroid = np.sum(mid_spec * mid_freqs[None, :], axis=1) / (np.sum(mid_spec, axis=1) + 1e-9)
+    # Dominant melody pitch bin -> normalized pitch contour [0..1] for lane mapping
+    mel_spec = spec[:, mel_m]
+    mel_freqs = freqs[mel_m]
+    dom_freq = mel_freqs[np.argmax(mel_spec, axis=1)]
+    log_pitch = np.log2(np.clip(dom_freq, 450.0, 3200.0))
 
     def norm01(v: np.ndarray) -> np.ndarray:
         lo, hi = np.percentile(v, 10), np.percentile(v, 97)
@@ -96,21 +113,20 @@ def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int =
             return np.full_like(v, 0.25)
         return np.clip((v - lo) / (hi - lo), 0.0, 1.5)
 
-    # Attack-referenced frame time (aligns onset peak to transient attack rather than window center)
     times_ms = (np.arange(n_frames) * hop + n_fft * 0.25) * (1000.0 / sr)
     return {
         "times_ms": times_ms,
         "rms": norm01(rms),
-        "flux": norm01(total_flux),
-        "low": norm01(low_flux),
-        "mid": norm01(mid_flux),
-        "high": norm01(high_flux),
-        "centroid": np.clip(norm01(centroid), 0.0, 1.0),
+        "flux": norm01(total_f),
+        "kick": norm01(kick_f),
+        "snare": norm01(snare_f),
+        "melody": norm01(mel_f),
+        "hihat": norm01(hat_f),
+        "pitch": np.clip(norm01(log_pitch), 0.0, 1.0),
     }
 
 
-def sample_window(feat: dict, t_ms: float, half_win_ms: float = 20.0) -> tuple[float, float, float, float, float, float]:
-    """Return (flux, rms, centroid, low, mid, high) tightly around attack timestamp t_ms."""
+def sample_window(feat: dict, t_ms: float, half_win_ms: float = 20.0):
     times = feat["times_ms"]
     lo = int(np.searchsorted(times, t_ms - half_win_ms, side="left"))
     hi = int(np.searchsorted(times, t_ms + half_win_ms, side="right"))
@@ -119,10 +135,11 @@ def sample_window(feat: dict, t_ms: float, half_win_ms: float = 20.0) -> tuple[f
     return (
         float(np.max(feat["flux"][lo:hi])),
         float(np.mean(feat["rms"][lo:hi])),
-        float(np.mean(feat["centroid"][lo:hi])),
-        float(np.max(feat["low"][lo:hi])),
-        float(np.max(feat["mid"][lo:hi])),
-        float(np.max(feat["high"][lo:hi])),
+        float(np.mean(feat["pitch"][lo:hi])),
+        float(np.max(feat["kick"][lo:hi])),
+        float(np.max(feat["snare"][lo:hi])),
+        float(np.max(feat["melody"][lo:hi])),
+        float(np.max(feat["hihat"][lo:hi])),
     )
 
 
@@ -134,8 +151,8 @@ def apply_adjust(t: int, track: dict) -> int:
 
 
 def _classify_sections(active_bars: list[int], bar_energies: list[float]) -> dict[int, str]:
-    """Classify 4-bar phrases into quiet / verse / build / chorus from relative song dynamics."""
-    phrases: list[tuple[list[int], float]] = []
+    """Clearly separate quiet/rest phrases from consistent active (verse/build/chorus) phrases."""
+    phrases = []
     for idx in range(0, len(active_bars), 4):
         grp = active_bars[idx:idx + 4]
         e = float(np.mean([bar_energies[b] for b in grp]))
@@ -143,16 +160,16 @@ def _classify_sections(active_bars: list[int], bar_energies: list[float]) -> dic
     if not phrases:
         return {}
     vals = np.array([e for _, e in phrases], dtype=np.float32)
-    lo = float(np.percentile(vals, 15))
-    hi = float(np.percentile(vals, 85))
+    lo = float(np.percentile(vals, 18))
+    hi = float(np.percentile(vals, 82))
     span = max(1e-4, hi - lo)
     norm_e = [float(np.clip((e - lo) / span, 0.0, 1.0)) for _, e in phrases]
 
     labels = []
     for e in norm_e:
-        if e < 0.28:
-            labels.append("quiet")
-        elif e >= 0.62:
+        if e < 0.25:
+            labels.append("rest")
+        elif e >= 0.65:
             labels.append("chorus")
         else:
             labels.append("verse")
@@ -160,66 +177,48 @@ def _classify_sections(active_bars: list[int], bar_energies: list[float]) -> dic
         if labels[p_idx] == "verse" and labels[p_idx + 1] == "chorus":
             labels[p_idx] = "build"
     if "chorus" not in labels:
-        top_i = int(np.argmax(vals))
-        labels[top_i] = "chorus"
+        labels[int(np.argmax(vals))] = "chorus"
 
-    out: dict[int, str] = {}
+    out = {}
     for (grp, _), lbl in zip(phrases, labels):
         for b in grp:
             out[b] = lbl
     return out
 
 
-def _pick_pattern_order(style: str, bar: int, i: int, k: int, cursor: int,
-                        low: float, mid: float, high: float, section: str, prev_lead: int) -> list[int]:
-    """Choose varied, ergonomic 4K lane orderings without robotic 2-lane trill spam."""
-    if k == 2:
-        # Rotate across all 6 comfortable 2-hand pairs to prevent denim/jump loops
-        pairs = ([0, 2, 1, 3], [1, 3, 0, 2], [0, 3, 1, 2], [1, 2, 0, 3], [0, 1, 2, 3], [2, 3, 0, 1])
-        if section == "chorus" and low > mid * 1.15:
-            idx = (bar * 3 + i // 2) % 4
-            return list(pairs[idx])
-        if style == "denim":
-            return list(pairs[(bar + i // 2 + cursor) % 4])
-        if style in ("chordjack", "swing"):
-            return list(pairs[(bar * 2 + i // 3 + cursor) % len(pairs)])
-        d_stairs = ([0, 1, 2, 3], [1, 2, 0, 3], [2, 3, 1, 0], [0, 3, 1, 2], [1, 3, 0, 2], [0, 2, 3, 1])
-        return list(d_stairs[(cursor + bar + i) % len(d_stairs)])
+def _pitch_to_lane(pitch: float, prev_lane: int, bar: int) -> int:
+    """Map melody pitch contour naturally across lanes 0 (low) .. 3 (high)."""
+    raw = int(np.clip(round(pitch * 3.0), 0, 3))
+    if raw == prev_lane:
+        return (raw + (1 if bar % 2 == 0 else 3)) % 4
+    return raw
 
+
+def _pick_pattern_order(style: str, bar: int, i: int, k: int, cursor: int,
+                        pitch: float, kick: float, snare: float, mel: float, hat: float,
+                        section: str, prev_lead: int) -> list[int]:
+    if k == 2:
+        pairs = ([0, 2, 1, 3], [1, 3, 0, 2], [0, 3, 1, 2], [1, 2, 0, 3], [0, 1, 2, 3], [2, 3, 0, 1])
+        if snare > kick * 1.1:
+            return list(pairs[(bar + i // 2 + cursor) % 4])
+        return list(pairs[(bar * 2 + i + cursor) % len(pairs)])
     if k == 1:
-        # Diverse melodic contours: wave stairs, zigzag, inverted stairs, wide sweeps
-        contours = (
-            (0, 1, 2, 3),
-            (3, 2, 1, 0),
-            (0, 2, 1, 3),
-            (3, 1, 2, 0),
-            (0, 1, 3, 2),
-            (2, 3, 1, 0),
-        )
-        contour = contours[(bar + (1 if section == "chorus" else 0)) % len(contours)]
-        lead = contour[(cursor + i) % 4]
+        lead = _pitch_to_lane(pitch, prev_lead, bar) if mel >= max(kick, hat) * 0.7 else (cursor + i + bar) % 4
+        if style in ("dan_alpha", "dan_beta", "dan_gamma", "dan_delta", "dan_epsilon") and hat > mel * 1.3 and (i % 4 == 2):
+            lead = (prev_lead + 2) % 4
         if lead == prev_lead:
             lead = (lead + 1 + (bar % 2)) % 4
-        if style in ("jumpstream", "handstream", "epsilon") and high > mid * 1.35 and (i % 4 == 2):
-            lead = (prev_lead + 2) % 4
         return [lead, (lead + 1) % 4, (lead + 3) % 4, (lead + 2) % 4]
-
     if k == 3:
         skip = (cursor + bar + i) % 4
         return [l for l in range(4) if l != skip] + [skip]
-
     return [0, 1, 2, 3]
 
 
-def _break_trills_and_denim(rows_map: dict[int, list[list[int]]], times: list[int],
-                            min_gap: int) -> None:
-    """Hard post-pass:
-    - Cap alternating 2-lane single-note trills at 4 hits max.
-    - Cap alternating 2-chord denim loops at 3 chords max.
-    """
-    single_hist: list[int] = []  # recent single-note lanes
+def _break_trills_and_denim(rows_map: dict[int, list[list[int]]], times: list[int], min_gap: int) -> None:
+    single_hist = []
     trill_len = 0
-    chord_hist: list[tuple[int, int]] = []
+    chord_hist = []
     denim_len = 0
     lane_busy = [-10000] * 4
     lane_counts = [0, 0, 0, 0]
@@ -234,7 +233,6 @@ def _break_trills_and_denim(rows_map: dict[int, list[list[int]]], times: list[in
                 trill_len = max(3, trill_len + 1)
             else:
                 trill_len = 1 if len(single_hist) == 1 else 2
-
             if trill_len > 4:
                 pair = {single_hist[-1], single_hist[-2]}
                 alts = [l for l in range(4) if l not in pair and t >= lane_busy[l] + min_gap]
@@ -254,16 +252,13 @@ def _break_trills_and_denim(rows_map: dict[int, list[list[int]]], times: list[in
                 denim_len = max(3, denim_len + 1)
             else:
                 denim_len = 1 if len(chord_hist) == 1 else 2
-
             if denim_len > 3:
                 cur_a, cur_b = row[0][0], row[1][0]
                 others = [l for l in range(4) if l not in (cur_a, cur_b) and t >= lane_busy[l] + min_gap]
                 if others:
                     others.sort(key=lambda l: lane_counts[l])
-                    # Replace one lane to morph into a fresh balanced 2-hand jump
                     row[1][0] = others[0]
-                    new_pair = tuple(sorted((row[0][0], row[1][0])))
-                    chord_hist[-1] = new_pair
+                    chord_hist[-1] = tuple(sorted((row[0][0], row[1][0])))
                     denim_len = 1
             single_hist.clear()
             trill_len = 0
@@ -272,69 +267,58 @@ def _break_trills_and_denim(rows_map: dict[int, list[list[int]]], times: list[in
             trill_len = 0
             chord_hist.clear()
             denim_len = 0
-
         for lane, tail in row:
             lane_busy[lane] = max(t, tail)
             lane_counts[lane] += 1
 
 
 def cleanup_chart(notes: list[tuple[int, int, int]], beat_ms: float,
-                  allow_accent_jack: bool) -> tuple[list[tuple[int, int, int]], int]:
-    """Multi-pass pattern polish:
-    1) Remove same-hand LN conflicts (롱잡 중 같은 손 무리배치 제거)
-    2) Eliminate awkward minijacks / forced double-taps (억지 따닥이 제거)
-    3) Hard-cap alternating 2-lane trills (<=4) and 2-chord denim loops (<=3)
-    4) Guarantee strict per-lane non-overlap and clean hand balance.
-    """
+                  allow_accent_jack: bool, ln_mode: str) -> tuple[list[tuple[int, int, int]], int]:
     if not notes:
         return notes, 0
-
     rows_map: dict[int, list[list[int]]] = {}
     for t, lane, tail in sorted(notes):
         rows_map.setdefault(t, []).append([lane, tail])
     times = sorted(rows_map.keys())
-
-    jack_thresh = min(145.0, max(98.0, beat_ms * (0.24 if allow_accent_jack else 0.36)))
-    min_gap = 28
+    jack_thresh = min(130.0, max(88.0, beat_ms * (0.22 if allow_accent_jack else 0.34)))
+    min_gap = 26
 
     for _pass in range(2):
         lane_last_end = [-10000] * 4
         lane_last_start = [-10000] * 4
         lane_hold_until = [-10000] * 4
         lane_counts = [0, 0, 0, 0]
-
         for t in times:
             row = rows_map[t]
             used = set()
             row.sort(key=lambda item: (0 if item[1] > t else 1, item[0]))
-
             left_holding = any(lane_hold_until[l] > t for l in (0, 1))
             right_holding = any(lane_hold_until[l] > t for l in (2, 3))
-
             for item in row:
                 lane, tail = item[0], item[1]
                 is_ln = tail > t
                 needs_move = False
-
                 if lane in used or t < lane_last_end[lane] + min_gap:
                     needs_move = True
-                elif not is_ln and ((lane in (0, 1) and left_holding and not right_holding) or
-                                    (lane in (2, 3) and right_holding and not left_holding)):
+                elif ln_mode != "noodle" and not is_ln and (
+                    (lane in (0, 1) and left_holding and not right_holding) or
+                    (lane in (2, 3) and right_holding and not left_holding)
+                ):
                     needs_move = True
                 elif len(row) <= 2 and (t - lane_last_start[lane]) < jack_thresh:
                     needs_move = True
-
                 if needs_move:
                     candidates = [l for l in range(4) if l not in used and t >= lane_last_end[l] + min_gap]
                     if candidates:
-                        def score_lane(l: int) -> tuple:
-                            same_hand_ln = 1 if (not is_ln and ((l in (0, 1) and left_holding) or (l in (2, 3) and right_holding))) else 0
+                        def score_lane(l: int):
+                            same_hand_ln = 1 if (ln_mode != "noodle" and not is_ln and (
+                                (l in (0, 1) and left_holding) or (l in (2, 3) and right_holding)
+                            )) else 0
                             is_jack = 1 if (t - lane_last_start[l]) < jack_thresh else 0
                             return (same_hand_ln, is_jack, -(t - lane_last_start[l]), lane_counts[l])
                         candidates.sort(key=score_lane)
                         lane = candidates[0]
                         item[0] = lane
-
                 used.add(lane)
                 lane_last_start[lane] = t
                 lane_last_end[lane] = max(t, tail)
@@ -342,11 +326,9 @@ def cleanup_chart(notes: list[tuple[int, int, int]], beat_ms: float,
                     lane_hold_until[lane] = tail + 16
                 lane_counts[lane] += 1
 
-    # Hard anti-trill & anti-denim-loop pass
     _break_trills_and_denim(rows_map, times, min_gap)
 
-    # Flatten & strictly drop any residual impossible overlaps
-    cleaned: list[tuple[int, int, int]] = []
+    cleaned = []
     lane_busy = [-10000] * 4
     lane_prev_t = [-10000] * 4
     residual_jacks = 0
@@ -356,7 +338,7 @@ def cleanup_chart(notes: list[tuple[int, int, int]], beat_ms: float,
             if lane in seen or t <= lane_busy[lane] + 18:
                 continue
             seen.add(lane)
-            if t - lane_prev_t[lane] < 115:
+            if t - lane_prev_t[lane] < 110:
                 residual_jacks += 1
             cleaned.append((t, lane, tail))
             lane_prev_t[lane] = t
@@ -364,40 +346,94 @@ def cleanup_chart(notes: list[tuple[int, int, int]], beat_ms: float,
     return sorted(cleaned), residual_jacks
 
 
+def _build_noodle_notes(sid: str, track: dict, bar_slots: list, bar_energies: list[float],
+                        active_bars: list[int], sections: dict[int, str],
+                        beat: float, start: float, scale_mult: float):
+    """Build 가래떡 / Noodle LN-heavy chart (target >=75% long notes, ~14 NPS)."""
+    rng = random.Random(sid + "_noodle_v2")
+    notes = []
+    busy = [-1000] * 4
+    gap_ms = max(20, round(beat * 0.08))
+    cursor = 0
+    for bar in active_bars:
+        sec = sections.get(bar, "verse")
+        slots = bar_slots[bar]
+        if sec == "rest":
+            for i in (0, 8):
+                t0 = slots[i][1]
+                tail0 = t0 + round(beat * 1.5)
+                pair = (0, 3) if (bar + i) % 2 == 0 else (1, 2)
+                for l in pair:
+                    if t0 >= busy[l]:
+                        notes.append((t0, l, tail0))
+                        busy[l] = tail0 + gap_ms
+            continue
+
+        # Dense layered 가래떡 ribbons: staggered 8th/16th LNs across all 4 lanes (LN >= 75%, ~14 NPS)
+        step_slots = range(0, 16, 1) if sec in ("chorus", "build") else range(0, 16, 2)
+        for i in step_slots:
+            pos, t, flx, rms, pitch, kick, snare, mel, hat = slots[i]
+            free = [l for l in range(4) if t >= busy[l]]
+            if not free:
+                continue
+            if sec == "chorus":
+                chord_sz = 3 if (i % 4 == 0) else (2 if (i % 2 == 0 or mel > 0.45 or kick > 0.45) else 2)
+            elif sec == "build":
+                chord_sz = 2 if (i % 2 == 0) else 1
+            else:
+                chord_sz = 2 if (i % 2 == 0) else 1
+            base_l = _pitch_to_lane(pitch, cursor, bar)
+            order = [base_l, (base_l + 2) % 4, (base_l + 1) % 4, (base_l + 3) % 4]
+            chosen = [l for l in order if l in free][:chord_sz]
+            for l in chosen:
+                cursor = l
+                if rng.random() < 0.84:
+                    beats_len = 0.42 if sec == "chorus" else (0.55 if sec == "build" else 0.65)
+                    tail = t + max(85, round(beat * beats_len))
+                else:
+                    tail = t
+                notes.append((t, l, tail))
+                busy[l] = tail + gap_ms
+    return cleanup_chart(notes, beat, True, "noodle")
+
+
 def _build_notes_pass(sid: str, track: dict, bar_slots: list, bar_energies: list[float],
                       active_bars: list[int], sections: dict[int, str],
-                      beat: float, start: float, scale_mult: float) -> tuple[list[tuple[int, int, int]], int]:
-    rng = random.Random(sid + "_v3")
+                      beat: float, start: float, scale_mult: float):
     style = track["style"]
+    if style == "noodle_ln":
+        return _build_noodle_notes(sid, track, bar_slots, bar_energies, active_bars, sections, beat, start, scale_mult)
+
+    rng = random.Random(sid + "_v4")
     cfg = STYLE_CFG[style]
     max_k = cfg["max_k"]
     rest_bias = cfg["rest_bias"]
     ln_bias = cfg["ln_bias"]
+    ln_mode = cfg["ln_mode"]
 
     active_span_sec = ((active_bars[-1] - active_bars[0] + 1) * 4.0 * beat) / 1000.0
     total_target_notes = track["nps"] * active_span_sec * scale_mult
     bar_sec = (4.0 * beat) / 1000.0
-    max_bar_notes = min(16 * max_k, math.floor(track["peak"] * bar_sec))
-    min_bar_notes = max(2, math.floor(track["nps"] * bar_sec * 0.18))
-
-    sec_weight = {"quiet": 0.38, "verse": 0.85, "build": 1.10, "chorus": 1.45}
-    raw_weights = [sec_weight[sections.get(b, "verse")] * (0.65 + 0.70 * min(1.2, bar_energies[b])) for b in active_bars]
+    max_bar_notes = min(16 * max_k, max(4, math.floor(track["peak"] * bar_sec)))
+    # Consistent active difficulty: tighten variance between verse/build/chorus
+    sec_weight = {"rest": 0.30, "verse": 0.92, "build": 1.06, "chorus": 1.24}
+    raw_weights = [sec_weight[sections.get(b, "verse")] * (0.85 + 0.30 * min(1.0, bar_energies[b])) for b in active_bars]
     w_sum = sum(raw_weights) + 1e-9
 
     bar_budgets = {}
     for b, w in zip(active_bars, raw_weights):
         sec = sections.get(b, "verse")
-        cap = max_bar_notes
-        if sec == "quiet":
-            cap = min(cap, max(2, round(max_bar_notes * 0.55)))
-        elif sec == "verse":
-            cap = min(cap, max(3, round(max_bar_notes * 0.82)))
         budget = round(total_target_notes * (w / w_sum))
-        bar_budgets[b] = max(min_bar_notes, min(cap, budget))
+        if sec == "rest":
+            bar_budgets[b] = max(2, min(round(track["nps"] * bar_sec * 0.42), budget))
+        else:
+            lo_b = max(3, round(track["nps"] * bar_sec * 0.72))
+            hi_b = min(max_bar_notes, max(lo_b, round(track["nps"] * bar_sec * 1.28)))
+            bar_budgets[b] = max(lo_b, min(hi_b, budget))
 
     notes = []
     busy = [-1000] * 4
-    prev_centroid = 0.5
+    prev_pitch = 0.5
     lane_cursor = 1
     prev_lead = -1
 
@@ -406,26 +442,26 @@ def _build_notes_pass(sid: str, track: dict, bar_slots: list, bar_energies: list
         budget = bar_budgets[bar]
         bar_e = bar_energies[bar]
         sec = sections.get(bar, "verse")
+        sec_max_k = 1 if sec == "rest" else (min(2, max_k) if sec == "verse" else max_k)
 
-        sec_max_k = 1 if sec == "quiet" else (min(2, max_k) if sec in ("verse", "build") else max_k)
-        # Prioritize musical onset peaks + beat hierarchy cleanly
         scores = []
-        for i, (pos, t, flx, rms, cen, low, mid, high) in enumerate(slots):
-            if sec == "quiet":
-                beat_bonus = 0.45 if (i % 4 == 0) else (0.20 if (i % 2 == 0) else -0.35)
-            elif sec == "verse":
-                beat_bonus = 0.28 if (i % 4 == 0) else (0.14 if (i % 2 == 0) else -0.05)
+        for i, (pos, t, flx, rms, pitch, kick, snare, mel, hat) in enumerate(slots):
+            if sec == "rest":
+                beat_bonus = 0.55 if (i % 4 == 0) else (0.15 if (i % 2 == 0) else -0.45)
+            elif style in ("dan_gamma", "dan_delta", "dan_epsilon"):
+                # High-tier Dan charts emphasize crisp 16th stream + kick/snare chordjacks
+                beat_bonus = 0.30 if (i % 4 == 0) else (0.16 if (i % 2 == 0) else 0.05)
             else:
-                beat_bonus = 0.24 if (i % 4 == 0) else (0.12 if (i % 2 == 0) else 0.0)
-            score = flx * 0.65 + low * 0.55 + mid * 0.68 + high * 0.25 + rms * 0.25 + beat_bonus
+                beat_bonus = 0.28 if (i % 4 == 0) else (0.14 if (i % 2 == 0) else 0.0)
+            score = flx * 0.55 + kick * 0.65 + snare * 0.68 + mel * 0.85 + hat * 0.32 + rms * 0.20 + beat_bonus
             scores.append((score, i))
         scores.sort(reverse=True)
 
         chord_k = [0] * 16
-        if sec == "quiet":
-            max_slots = 8 if budget <= 8 else 12
+        if sec == "rest":
+            max_slots = min(6, budget)
         else:
-            max_slots = 16 if budget >= 14 else max(4, round(16 * (1.0 - rest_bias * (1.0 - min(1.0, bar_e)))))
+            max_slots = 16 if budget >= 12 else max(5, round(16 * (1.0 - rest_bias * (1.0 - min(1.0, bar_e)))))
         active_slot_cap = min(16, max(max_slots, math.ceil(budget / max(1, sec_max_k))))
 
         remaining = budget
@@ -434,8 +470,6 @@ def _build_notes_pass(sid: str, track: dict, bar_slots: list, bar_energies: list
                 break
             chord_k[idx] = 1
             remaining -= 1
-
-        # Stack chords onto the strongest musical transients only
         for cap_k in range(2, sec_max_k + 1):
             if remaining <= 0:
                 break
@@ -446,14 +480,12 @@ def _build_notes_pass(sid: str, track: dict, bar_slots: list, bar_energies: list
                     chord_k[idx] = cap_k
                     remaining -= 1
 
-        # Clean 4-lane roll fill on phrase transitions into chorus
-        beat4_high = max(slots[12][7], slots[13][7], slots[14][7], slots[15][7])
+        beat4_hat = max(slots[12][8], slots[13][8], slots[14][8], slots[15][8])
         do_fill = (
             sec in ("build", "chorus")
             and (bar % 4 == 3)
-            and (beat4_high > 0.65)
-            and (track["nps"] >= 6.0)
-            and (style in ("stairs", "roll", "delta", "epsilon", "handstream", "jumpstream"))
+            and (beat4_hat > 0.60)
+            and (track["nps"] >= 6.5)
         )
 
         for i in range(16):
@@ -462,41 +494,38 @@ def _build_notes_pass(sid: str, track: dict, bar_slots: list, bar_energies: list
             k = chord_k[i]
             if k <= 0:
                 continue
-            pos, t, flx, rms, cen, low, mid, high = slots[i]
+            pos, t, flx, rms, pitch, kick, snare, mel, hat = slots[i]
             free = [l for l in range(4) if t >= busy[l]]
             if not free:
                 continue
 
-            dc = cen - prev_centroid
-            if dc > 0.05:
+            dp = pitch - prev_pitch
+            if dp > 0.04:
                 lane_cursor = (lane_cursor + 1) % 4
-            elif dc < -0.05:
+            elif dp < -0.04:
                 lane_cursor = (lane_cursor - 1) % 4
-            elif style in ("stairs", "roll", "delta"):
-                lane_cursor = (lane_cursor + (1 if bar % 2 == 0 else -1)) % 4
-            prev_centroid = cen
+            prev_pitch = pitch
 
-            order = _pick_pattern_order(style, bar, i, k, lane_cursor, low, mid, high, sec, prev_lead)
+            order = _pick_pattern_order(style, bar, i, k, lane_cursor, pitch, kick, snare, mel, hat, sec, prev_lead)
             lanes = [l for l in order if l in free][:k]
             if not lanes:
                 continue
             if len(lanes) == 1:
                 prev_lead = lanes[0]
 
-            # Vocal/chord sustain -> musical Long Note (duration >= 1 beat for clarity and >350ms)
-            next_rms = slots[i + 1][3] if i + 1 < 16 else bar_e
-            next2_rms = slots[i + 2][3] if i + 2 < 16 else bar_e
-            sustained = (rms > 0.36) and (mid > 0.28) and (next_rms > rms * 0.72) and (next2_rms > rms * 0.58)
+            # Pure Rice on b09..b12 (ln_mode == "none")!
             hold_cnt = 0
-            if sustained and (i % 4 == 0) and rng.random() < ln_bias:
-                hold_cnt = 2 if (style in ("inverse", "epsilon") and sec == "chorus" and len(lanes) >= 2) else 1
+            if ln_mode != "none" and ln_bias > 0.0 and sec != "rest":
+                next_rms = slots[i + 1][3] if i + 1 < 16 else bar_e
+                next2_rms = slots[i + 2][3] if i + 2 < 16 else bar_e
+                sustained = (rms > 0.38) and (mel > 0.25) and (next_rms > rms * 0.72) and (next2_rms > rms * 0.56)
+                if sustained and (i % 4 == 0) and rng.random() < ln_bias:
+                    hold_cnt = 1
 
             for j, lane in enumerate(lanes):
-                tail = t
-                if j < hold_cnt:
-                    tail = t + round(beat * (1.0 if hold_cnt == 1 else 0.875))
+                tail = t + round(beat * 0.95) if j < hold_cnt else t
                 notes.append((t, lane, tail))
-                busy[lane] = tail + 32
+                busy[lane] = tail + 28
 
         if do_fill:
             sub = 8 if track["nps"] >= 14.0 else 4
@@ -511,12 +540,12 @@ def _build_notes_pass(sid: str, track: dict, bar_slots: list, bar_energies: list
                 if lane not in free:
                     lane = free[0]
                 notes.append((ft, lane, ft))
-                busy[lane] = ft + 28
+                busy[lane] = ft + 26
 
-    return cleanup_chart(notes, beat, cfg["allow_accent_jack"])
+    return cleanup_chart(notes, beat, cfg["allow_accent_jack"], ln_mode)
 
 
-def build_notes(sid: str, track: dict, duration: float, feat: dict) -> tuple[list[tuple[int, int, int]], int]:
+def build_notes(sid: str, track: dict, duration: float, feat: dict):
     beat = 60000.0 / track["bpm"]
     style = track["style"]
     start = track["offset"] + beat * 4.0
@@ -536,8 +565,8 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict) -> tuple[lis
             if style == "swing" and (bar % 2 == 1) and (i % 2 == 1):
                 pos += 1.0 / 12.0
             t = apply_adjust(round(start + (bar * 4.0 + pos) * beat), track)
-            flx, rms, cen, low, mid, high = sample_window(feat, t, half_win_ms=half_win)
-            slots.append((pos, t, flx, rms, cen, low, mid, high))
+            flx, rms, pitch, kick, snare, mel, hat = sample_window(feat, t, half_win_ms=half_win)
+            slots.append((pos, t, flx, rms, pitch, kick, snare, mel, hat))
             rms_sum += rms
         bar_slots.append(slots)
         bar_energies.append(rms_sum / 16.0)
@@ -546,9 +575,8 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict) -> tuple[lis
     if len(active_bars) < max(4, bars // 4):
         active_bars = list(range(bars))
 
-    # b01 (SCARLET ∞): prologue unwinnable boss chart targeting ~38 NPS with clean spiral streams
     if style == "overjoy":
-        rng = random.Random(sid + "_v3")
+        rng = random.Random(sid + "_v4")
         notes = []
         busy = [-1000] * 4
         for bar in active_bars:
@@ -574,14 +602,14 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict) -> tuple[lis
     target = float(track["nps"])
     scale_mult = 1.0
     notes, jacks = [], 0
-    for _ in range(4):
+    for _ in range(5):
         notes, jacks = _build_notes_pass(sid, track, bar_slots, bar_energies, active_bars, sections, beat, start, scale_mult)
         if not notes or notes[-1][0] <= notes[0][0]:
             break
         actual_nps = len(notes) * 1000.0 / (notes[-1][0] - notes[0][0])
-        if abs(actual_nps - target) <= 0.75:
+        if abs(actual_nps - target) <= 0.65:
             break
-        scale_mult = max(0.35, min(2.4, scale_mult * (target / max(0.5, actual_nps))))
+        scale_mult = max(0.35, min(2.6, scale_mult * (target / max(0.5, actual_nps))))
     return notes, jacks
 
 
@@ -624,12 +652,18 @@ def convert(path, out):
 def build(sid, tr, raw, out, tmp):
     path = out / "songs/story" / (sid + ".osz")
     ogg = tmp / "audio.ogg"
-    source = find_audio(raw, sid)
-    if source:
-        convert(source, ogg)
+    if sid == "b05" and (out / "music/showtime.ogg").exists():
+        # Preserve loudness-normalized Showtime audio
+        shutil.copyfile(out / "music/showtime.ogg", ogg)
+    elif tr.get("source_music"):
+        shutil.copyfile(out / "music" / tr["source_music"], ogg)
     else:
-        with zipfile.ZipFile(path) as z:
-            ogg.write_bytes(z.read("audio.ogg"))
+        source = find_audio(raw, sid)
+        if source:
+            convert(source, ogg)
+        else:
+            with zipfile.ZipFile(path) as z:
+                ogg.write_bytes(z.read("audio.ogg"))
     duration = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
                      "format=duration", "-of", "csv=p=0", ogg]))
     feat = analyze_audio(ogg)
@@ -639,11 +673,10 @@ def build(sid, tr, raw, out, tmp):
         z.writestr(zipfile.ZipInfo("audio.ogg"), ogg.read_bytes())
         z.writestr(zipfile.ZipInfo(sid + " [4K].osu"), osu_text(sid, tr, notes), zipfile.ZIP_DEFLATED)
     archive.replace(path)
-    if sid == "b05":
-        shutil.copyfile(ogg, out / "music/showtime.ogg")
     window = deque()
     peak = 0
     left_n = sum(1 for _, l, _ in notes if l < 2)
+    ln_n = sum(1 for t, _, tail in notes if tail > t)
     for t, _, _ in notes:
         while window and t - window[0] >= 1000:
             window.popleft()
@@ -651,14 +684,15 @@ def build(sid, tr, raw, out, tmp):
         peak = max(peak, len(window))
     avg = len(notes) * 1000 / max(1, (notes[-1][0] - notes[0][0]))
     bal = left_n * 100.0 / max(1, len(notes))
-    print(f"{sid} {tr['song']} [{tr['tier']}] {len(notes)} notes, {avg:.1f} NPS (target {tr['nps']}), peak {peak}, L={bal:.0f}%, fast_jacks={jacks}")
+    ln_pct = ln_n * 100.0 / max(1, len(notes))
+    print(f"{sid:9s} {tr['song']:15s} [{tr['tier']:9s}] {len(notes):4d} notes, {avg:4.1f} NPS (tgt {tr['nps']:4.1f}), peak {peak:2d}, LN={ln_pct:4.1f}%, L={bal:2.0f}%, jacks={jacks}")
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--raw", type=Path, default=ROOT / "raw_audio")
     cli.add_argument("--out", type=Path, default=ROOT)
-    cli.add_argument("--only", choices=TRACKS)
+    cli.add_argument("--only", choices=list(TRACKS) + ["luna_spar"])
     args = cli.parse_args()
     for folder in ("songs/story", "music"):
         (args.out / folder).mkdir(parents=True, exist_ok=True)
@@ -666,8 +700,12 @@ def main():
         for sid, tr in TRACKS.items():
             if args.only is None or args.only == sid:
                 build(sid, tr, args.raw, args.out, Path(work))
+        if args.only is None or args.only == "luna_spar":
+            build("luna_spar", LUNA_SPAR_DEF, args.raw, args.out, Path(work))
         if not args.only:
             for name in FIELD:
+                if name == "showtime":
+                    continue # keep normalized music/showtime.ogg intact
                 src = find_audio(args.raw, name)
                 if src:
                     temp = Path(work) / (name + ".ogg")

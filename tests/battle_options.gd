@@ -64,40 +64,43 @@ func _ready() -> void:
 	b = make("b02", ["heal", "onelife"])
 	b.player_hp = 50.0
 	b._on_judged("PERFECT", 1.0, 0)
-	check(b.player_hp == 51.0, "회복 리듬: PERFECT마다 HP 1")
+	check(is_equal_approx(b.player_hp, 50.2), "회복 리듬: PERFECT마다 HP 0.2")
 	b._on_judged("MISS", 0.0, 0)
 	check(b.player_hp == 0.0 and b._ended, "원라이프: MISS 한 번에 패배")
 	b.queue_free()
 
 	b = make("b10", [])
-	var sorted := Array(b.playfield.lane_map)
-	sorted.sort()
-	check(b.options.has("random") and sorted == [0, 1, 2, 3], "룰렛 마술사: 랜덤 강제")
+	check(not b.options.has("random") and b._gimmick_def.is_empty(), "Ramma(b10): 기믹 및 강제 랜덤 없음")
 	b.queue_free()
 
-	# 퍼센트 판정과 RUSH: 모두 100%면 RUSH가 오르고, MISS면 x1로 돌아간다
+	# 퍼센트 판정과 RUSH: 모두 100%면 RUSH가 오르고, MISS면 x1로 돌아가고 적 피격 연출도 초기화된다
 	b = make("b02", [])
 	for i in 30:
 		b._on_judged("PERFECT", 1.0, i % 4)
 	check(b.rush_level == 2 and b.judge_label.text == "100%", "RUSH x2, 100% 표시")
 	b._on_judged("MISS", 0.0, 0)
 	check(b.rush_level == 1 and b.rush_gauge == 0.0 and b.judge_label.text == "MISS", "MISS면 RUSH 초기화")
+	check(b._enemy_recoil == 0.0 and b._enemy_flash == 0.0 and b._enemy_hits.is_empty(), "MISS면 적 피격 연출 즉시 초기화")
 	check(b.rank_of(99.5) == "S+" and b.rank_of(94.0) == "A" and b.rank_of(50.0) == "D", "결과 등급")
 	b.queue_free()
 
-	# 최종전(적 HP 비율이 가장 높음)도 평균 80%로 치면 곡이 끝나기 전에 이긴다
-	for rate in [1.0, 0.8]:
+	# 목표 정확도 판정: 곡이 끝날 때 목표(b12=94%) 이상이면 승리, 미만이면 패배
+	for pair in [[1.0, true], [0.85, false]]:
+		var rate: float = pair[0]
+		var expect_win: bool = pair[1]
 		b = make("b12", [])
-		var n: int = b.playfield.get_max_judgments()
-		for i in n:
-			if b._ended:
-				break
-			b._on_judged("GREAT", rate, i % 4)
-		check(b._ended and b.enemy_hp <= 0.0, "b12: 모두 %d%%로 치면 승리" % int(rate * 100))
+		for i in 10:
+			b._on_judged("PERFECT" if rate >= 1.0 else "GREAT", rate, i % 4)
+		check(not b._ended, "b12: 곡 도중에는 정확도 달성해도 즉시 끝나지 않는다")
+		b._on_chart_finished()
+		var got_win: bool = b._ended and ((b.enemy_hp <= 0.0) == expect_win) and (b._blow_on_enemy == expect_win)
+		check(got_win, "b12: 곡 종료 시 %.0f%% -> %s" % [rate * 100.0, "승리" if expect_win else "패배"])
 		b.queue_free()
 
 	b = make("b01", [])
-	check(b.enemy_max_hp > b._perfect_damage(b.playfield.get_max_judgments()), "프롤로그: 만점이어도 이길 수 없다")
+	b._on_judged("PERFECT", 1.0, 0)
+	b._on_chart_finished()
+	check(b._ended and not b._blow_on_enemy and b.enemy_hp == 100.0, "프롤로그: 강제 패배 전투")
 	b.queue_free()
 
 	# 자유곡에는 장착 옵션이 붙지 않는다
@@ -139,7 +142,7 @@ func _ready() -> void:
 	b.queue_free()
 	GameState.equip_skin("note_classic", true)
 
-	# 키빔 OFF, 써클 노트 모양/스킨, 텍스트 패슬가이드 제거, 보스 기믹 발동·복구
+	# 키빔 OFF, 써클 노트 모양/스킨, 텍스트 패슬가이드 제거, 보스 기믹(b02~b08) 및 b09+ 무-기믹 확인
 	var saved_extra := [GameState.key_beam, GameState.note_shape, GameState.combo_y_offset, GameState.judge_y_offset, GameState.indicator_y_offset]
 	GameState.key_beam = false
 	GameState.note_shape = 1
@@ -161,17 +164,25 @@ func _ready() -> void:
 	b.queue_free()
 	GameState.equip_skin("note_classic", true)
 
-	for gid in ["b02", "b08", "b09", "b12"]:
+	for gid in ["b02", "b08"]:
 		b = make(gid, [])
 		var base_spd: float = b.playfield.scroll_speed
 		var base_fade: float = b.playfield.fade_in
 		var base_js: float = b.playfield.judge_scale
+		b._show_gimmick_warning(3.0)
+		check(b._gimmick_banner.visible and b._gimmick_banner.text.contains("후 기믹"), "%s KALPA 예고 배너 표시" % gid)
 		b._trigger_boss_gimmick()
 		var changed: bool = not is_equal_approx(b.playfield.scroll_speed, base_spd) or not is_equal_approx(b.playfield.fade_in, base_fade) or not is_equal_approx(b.playfield.judge_scale, base_js)
 		check(changed and b._gimmick_banner.visible, "%s 보스 기믹 발동 및 배너 표시" % gid)
 		b._end_boss_gimmick()
 		check(is_equal_approx(b.playfield.scroll_speed, base_spd) and is_equal_approx(b.playfield.fade_in, base_fade) and is_equal_approx(b.playfield.judge_scale, base_js) and not b._gimmick_banner.visible, "%s 보스 기믹 종료 후 원복" % gid)
 		b.queue_free()
+
+	for gid in ["b09", "b10", "b11", "b12", "b13"]:
+		b = make(gid, [])
+		check(b._gimmick_def.is_empty(), "%s Reta 이상: 기믹 없음" % gid)
+		b.queue_free()
+		await get_tree().process_frame
 
 	GameState.key_beam = saved_extra[0]
 	GameState.note_shape = saved_extra[1]

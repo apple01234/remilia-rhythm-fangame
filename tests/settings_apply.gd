@@ -5,8 +5,8 @@ extends Node
 const SETTINGS := preload("res://scenes/settings/settings.tscn")
 const METRONOME := preload("res://scenes/minigame/metronome.tscn")
 const CALIBRATION := preload("res://scenes/calibration/calibration.tscn")
-const KEY_ROW := 6
-const FX_ROW := 18
+const KEY_ROW := 11
+const FX_ROW := 23
 
 var fails := 0
 
@@ -155,12 +155,24 @@ func _ready() -> void:
 	check(field.ground.get_cell_atlas_coords(field.marks["}"][0]) == Tiles.terrain_atlas("C", 5), "성문 카펫이 문까지 이어진다")
 	check(field.tile_at(field.marks["}"][0]) == field.script_obj.base_tile(), "이동 판정에 쓰는 바닥은 바뀌지 않는다")
 
-	# 배속 1칸(0.1) 증감, DJMAX 기본 보정, 주사율 기본 240 FPS, 키빔·노트모양·HUD 위치, 스킨 장착, 신규 미니게임·상점 씬 로드 확인
+	# 배속 1칸(0.1) 증감, DJMAX 정확 공식(600/2722), 기본값(6.0, 240 FPS, 8000Hz, 1920x1080 전체화면, 타격음 50%), 신규 씬 로드 확인
 	check(GameState.max_fps == 240, "기본 최대 주사율 240 FPS")
-	check(is_equal_approx(GameState.SPEED_PX_PER_UNIT, 0.28) and is_equal_approx(GameState.display_speed(), 5.0), "DJMAX 배속 기준 보정 (기본 5.0 = 1.40 px/ms)")
+	check(GameState.polling_rate_hz == 8000, "기본 폴링 레이트 8000 Hz")
+	check(GameState.resolution_index == 2 and GameState.window_mode == 0, "기본 해상도 1920x1080 전체화면")
+	check(is_equal_approx(GameState.keysound_volume, 0.50), "기본 타격음 볼륨 50%")
+	check(is_equal_approx(GameState.DEFAULT_DISPLAY_SPEED, 6.0) and is_equal_approx(GameState.SPEED_PX_PER_UNIT, 600.0 / 2722.0), "DJMAX 배속 정확 공식 (기본 6.0 = %.4f px/ms)" % (GameState.DEFAULT_DISPLAY_SPEED * GameState.SPEED_PX_PER_UNIT))
+	GameState.scroll_speed = GameState.DEFAULT_DISPLAY_SPEED * GameState.SPEED_PX_PER_UNIT
+	check(is_equal_approx(GameState.display_speed(), 6.0), "DJMAX 기본 표시 배속 6.0")
 	GameState.scroll_speed = 7.1 * GameState.SPEED_PX_PER_UNIT
-	check(is_equal_approx(GameState.display_speed(), 7.1), "DJMAX 배속 7.1 = %.3f px/ms" % GameState.scroll_speed)
-	check(GameState.key_beam and GameState.note_shape == 0 and GameState.show_hit_error and not GameState.show_fast_slow, "키빔·바형 인디케이터 기본값 확인")
+	check(is_equal_approx(GameState.display_speed(), 7.1), "DJMAX 배속 7.1 = %.4f px/ms" % GameState.scroll_speed)
+	check(GameState.key_beam and GameState.note_shape == 0 and GameState.show_hit_error and not GameState.show_fast_slow, "키빔·바형 노트·바형 인디케이터 기본값 확인")
+	var s_chk := SETTINGS.instantiate()
+	add_child(s_chk)
+	await get_tree().process_frame
+	check(String(s_chk.DESCRIPTIONS[s_chk.ROW_KEYSOUND]).contains("(싱크 조정 시 타격음 볼륨을 0%로 해주세요!!)"), "타격음 볼륨 설명에 싱크 조정 안내 문구 포함")
+	check(s_chk._preview != null, "설정 화면 우측 실시간 미리보기 존재")
+	s_chk.queue_free()
+	await get_tree().process_frame
 	GameState.scroll_speed = 0.9
 	var spd_before := GameState.display_speed()
 	var spd_after := GameState.step_scroll_speed(1)
@@ -180,7 +192,7 @@ func _ready() -> void:
 	GameState.equip_skin("char_lion", false)
 	check(GameState.equipped_char_skin == "char_lion" and Skins.get_player_frame("down_0", "char_lion") != null, "캐릭터 스킨 재채색 캐시 생성")
 	GameState.equip_skin("char_default", false)
-	for path in ["res://scenes/shop/skin_shop.tscn", "res://scenes/minigame/fishing.tscn", "res://scenes/minigame/dodge_dash.tscn"]:
+	for path in ["res://scenes/shop/skin_shop.tscn", "res://scenes/minigame/fishing.tscn", "res://scenes/minigame/dodge_dash.tscn", "res://scenes/playtest/playtest.tscn"]:
 		var sc: Node = load(path).instantiate()
 		add_child(sc)
 		await get_tree().process_frame

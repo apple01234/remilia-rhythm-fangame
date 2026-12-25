@@ -39,8 +39,39 @@ FmodKeysounds::~FmodKeysounds() {
 	stop();
 }
 
+PackedStringArray FmodKeysounds::list_output_drivers(int p_output_mode) {
+	PackedStringArray out;
+	out.push_back(String::utf8("시스템 기본 장치"));
+	FMOD_SYSTEM *tmp = nullptr;
+	if (FMOD_System_Create(&tmp, FMOD_VERSION) != FMOD_OK || tmp == nullptr) {
+		return out;
+	}
+	if (p_output_mode == OUTPUT_ASIO) {
+		if (FMOD_System_SetOutput(tmp, FMOD_OUTPUTTYPE_ASIO) != FMOD_OK) {
+			FMOD_System_SetOutput(tmp, FMOD_OUTPUTTYPE_WASAPI);
+		}
+	} else if (p_output_mode == OUTPUT_WASAPI) {
+		FMOD_System_SetOutput(tmp, FMOD_OUTPUTTYPE_WASAPI);
+	}
+	int num_drivers = 0;
+	if (FMOD_System_GetNumDrivers(tmp, &num_drivers) == FMOD_OK) {
+		for (int i = 0; i < num_drivers; i++) {
+			char name_buf[256] = {};
+			if (FMOD_System_GetDriverInfo(tmp, i, name_buf, (int)sizeof(name_buf), nullptr, nullptr, nullptr, nullptr) == FMOD_OK) {
+				String dname = String::utf8(name_buf).strip_edges();
+				if (!dname.is_empty() && !out.has(dname)) {
+					out.push_back(dname);
+				}
+			}
+		}
+	}
+	FMOD_System_Release(tmp);
+	return out;
+}
+
 bool FmodKeysounds::init_system() {
 	const unsigned int req_buf = std::clamp(dsp_buffer_length, 32u, 1024u);
+	const String default_label = String::utf8("시스템 기본 장치");
 	auto try_init = [&](FMOD_OUTPUTTYPE p_out) -> FMOD_RESULT {
 		if (system != nullptr) {
 			FMOD_System_Release(system);
@@ -57,6 +88,20 @@ bool FmodKeysounds::init_system() {
 				FMOD_System_Release(system);
 				system = nullptr;
 				return res;
+			}
+		}
+		if (!preferred_device.is_empty() && preferred_device != default_label) {
+			int num_drivers = 0;
+			if (FMOD_System_GetNumDrivers(system, &num_drivers) == FMOD_OK) {
+				for (int i = 0; i < num_drivers; i++) {
+					char name_buf[256] = {};
+					if (FMOD_System_GetDriverInfo(system, i, name_buf, (int)sizeof(name_buf), nullptr, nullptr, nullptr, nullptr) == FMOD_OK) {
+						if (String::utf8(name_buf).strip_edges() == preferred_device) {
+							FMOD_System_SetDriver(system, i);
+							break;
+						}
+					}
+				}
 			}
 		}
 		FMOD_System_SetDSPBufferSize(system, req_buf, DSP_BUFFER_COUNT);

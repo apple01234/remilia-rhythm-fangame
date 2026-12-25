@@ -4,8 +4,8 @@ extends MapScript
 
 func layout() -> Array:
 	return [
-		"####################",
-		"#ccccc#cccccc#ccccc#",
+		"###D################",
+		"#cc(cc#cccccc#ccccc#",
 		"#c1ccc#ccc2cc#cc3cc#",
 		"#ccccc#cccccc#ccccc#",
 		"#ccccc#cccccc#ccccc#",
@@ -32,13 +32,14 @@ func bgm() -> String:
 func setup() -> void:
 	GameState.set_var("toggle", 0)
 	place_gate()
+	door(Vector2i(3, 0), "noodle_temple", "@", Vector2i.UP)
 	crystal(at("1"))
 	crystal(at("2"))
 	block(at("&"), "red")
 	block(at("?"), "blue")
 	chest(at("3"), "cave1_chest", {"option": "fast"})
 	chest(at("5"), "cave1_chest_b", {"points": 120})
-	sign_post(at("6"), ["수정 스위치를 치면 빨강과 파랑 블록이 서로 바뀐다.", "내려간 블록 위에서는 스위치를 칠 수 없다."])
+	sign_post(at("6"), ["수정 스위치를 치면 빨강과 파랑 블록이 서로 바뀐다.", "내려간 블록 위에서는 스위치를 칠 수 없다.", "입구 북쪽 문은 롱노트 성지 '가래떡 신전'으로 이어진다."])
 	person("spelunker", at("4"), talk_spelunker, Vector2i.DOWN, not has_item("lamp"))
 	trigger(at(">"), func():
 		if not has_item("lamp"):

@@ -13,7 +13,7 @@ layer = 10
 [node name="EnemyName" type="Label" parent="UI" unique_id=1358934077]
 offset_left = 676.0
 offset_top = 439.0
-offset_right = 1012.0
+offset_right = 908.0
 offset_bottom = 477.0
 vertical_alignment = 1
 

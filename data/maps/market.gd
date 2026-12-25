@@ -67,7 +67,10 @@ func trader(look: String, cell: Vector2i, need: String, give: String, lines: Arr
 	a.on_interact = func():
 		a.facing = -field.player.facing
 		if flag("traded_" + give):
-			await say(look, ["좋은 거래였어!"])
+			if GameState.won("b07"):
+				await say(look, ["조합장님까지 꺾은 단골 {player} 아니야? 다음엔 서비스 팍팍 챙겨 줄게!"])
+			else:
+				await say(look, ["좋은 거래였어!"])
 		elif need == "" or has_item(need):
 			await say(look, lines)
 			if need != "":

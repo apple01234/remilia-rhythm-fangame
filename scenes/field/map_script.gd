@@ -250,7 +250,14 @@ func flag(id: String) -> bool:
 
 
 func set_flag(id: String, value := true) -> void:
+	var was := bool(GameState.flags.get(id, false))
 	GameState.flags[id] = value
+	if value and not was and field != null:
+		for a in field.actors.get_children():
+			if a is Actor and a.kind == "gate" and String(a.data.get("flag", "")) == id:
+				Game.play_sfx("gate_open", -3.0)
+				_redraw_all()
+				break
 
 
 func has_item(id: String) -> bool:
@@ -293,7 +300,7 @@ func battle(id: String) -> bool:
 			return true
 		if Battles.get_def(id).get("forced_loss", false):
 			return false
-		var choice := await ask("lion", "폭사. 바로 다시 붙을까?", ["바로 다시 도전", "옵션 바꾸고 올게"])
+		var choice: int = await Dialogue.choose(Cast.name_of("lion"), "폭사! 크하하, 바로 다시 붙을까?", ["바로 다시 도전", "옵션 바꾸고 올게"], Cast.color_of("lion"), "lion", "showtime")
 		if choice == 1:
 			return false
 	return false

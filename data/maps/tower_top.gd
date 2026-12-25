@@ -37,11 +37,11 @@ func setup() -> void:
 
 func talk_keeper() -> void:
 	if GameState.won("b11"):
-		await say("keeper", ["스칼렛 성은 래더 게이트로 갈 수 있다. 그 열쇠로 정문을 열어라."])
+		await say("keeper", ["{player}, 네가 그 문턱을 넘을 줄은 몰랐다.", "스칼렛 성은 래더 게이트로 가면 된다. 열쇠로 정문을 열어라."])
 		return
 	await say("keeper", [
-		"이 문 너머엔 스칼렛 성이 있다. 네 손끝이 버틸지 여기서 확인하겠다.",
-		"Master 승급전에서 날 이기면 REMILIA가 왜 길을 막았는지 알려 주마.",
+		"이 문 너머엔 스칼렛 성이 있다. 기믹도 꼼수도 없는 Relta 승부다.",
+		"목표 정확도 92%. 네 손끝이 버틸지 여기서 직접 보겠다.",
 	])
 	if await ask("keeper", "승급전을 시작할까?", ["시작!", "준비하고 올게요"]) != 0:
 		return

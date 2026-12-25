@@ -11,6 +11,7 @@ const REGIONS := [
 	["황금 시장 (Gold)", "market", "b06"],
 	["백금 설원 (Platinum)", "snowfield_1", "b08"],
 	["다이아 동굴 (Diamond)", "cave_1", "b09"],
+	["가래떡 신전 (Reta LN)", "noodle_temple", "b09"],
 	["마스터의 탑 (Master)", "tower_1", "b10"],
 	["스칼렛 성 (Grand Master)", "castle_gate", "b11"],
 ]

@@ -24,6 +24,13 @@ var _showtime := AudioStreamPlayer.new()
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx := 0
 var _sfx_cache: Dictionary = {}
+var _autosave_layer: CanvasLayer = null
+var _autosave_panel: Panel = null
+var _autosave_spin: Control = null
+var _autosave_label: Label = null
+var _autosave_angle := 0.0
+var _autosave_phase := 0 # 0=hidden, 1=saving, 2=done
+var _autosave_timer := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +42,48 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_sfx_pool.append(p)
+	_build_autosave_hud()
+
+
+func _build_autosave_hud() -> void:
+	_autosave_layer = CanvasLayer.new()
+	_autosave_layer.layer = 90
+	_autosave_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_autosave_layer)
+
+	_autosave_panel = Panel.new()
+	_autosave_panel.position = Vector2(1018, 650)
+	_autosave_panel.size = Vector2(238, 46)
+	_autosave_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_autosave_panel.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box(Color(0.08, 0.05, 0.12, 0.94)))
+	_autosave_panel.visible = false
+	_autosave_layer.add_child(_autosave_panel)
+
+	_autosave_spin = Control.new()
+	_autosave_spin.position = Vector2(10, 7)
+	_autosave_spin.size = Vector2(32, 32)
+	_autosave_spin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_autosave_spin.draw.connect(_draw_autosave_spinner)
+	_autosave_panel.add_child(_autosave_spin)
+
+	_autosave_label = Label.new()
+	_autosave_label.position = Vector2(48, 8)
+	_autosave_label.size = Vector2(180, 30)
+	_autosave_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_autosave_label.add_theme_font_size_override("font_size", 17)
+	_autosave_label.add_theme_color_override("font_color", ArcadeTheme.GOLD)
+	_autosave_label.text = "자동 저장 중..."
+	_autosave_panel.add_child(_autosave_label)
+
+
+func _draw_autosave_spinner() -> void:
+	var c := Vector2(16, 16)
+	if _autosave_phase == 1:
+		_autosave_spin.draw_arc(c, 11.0, 0.0, TAU, 24, Color(0.28, 0.20, 0.36, 0.8), 3.0, true)
+		_autosave_spin.draw_arc(c, 11.0, _autosave_angle, _autosave_angle + 1.85, 16, ArcadeTheme.GOLD, 3.5, true)
+	elif _autosave_phase == 2:
+		_autosave_spin.draw_circle(c, 11.0, Color(0.18, 0.65, 0.42, 0.95))
+		_autosave_spin.draw_polyline(PackedVector2Array([Vector2(10, 16.5), Vector2(14.5, 21), Vector2(22.5, 11.5)]), Color.WHITE, 2.8, true)
 
 
 func _exit_tree() -> void:
@@ -51,6 +100,24 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _in_game:
 		GameState.playtime += delta
+	if _autosave_phase == 1:
+		_autosave_angle = wrapf(_autosave_angle + delta * 6.5, 0.0, TAU)
+		_autosave_timer -= delta
+		_autosave_spin.queue_redraw()
+		if _autosave_timer <= 0.0:
+			_autosave_phase = 2
+			_autosave_timer = 1.15
+			_autosave_label.text = "✓ 자동 저장 완료"
+			_autosave_label.add_theme_color_override("font_color", Color(0.45, 0.98, 0.72))
+			_autosave_spin.queue_redraw()
+	elif _autosave_phase == 2:
+		_autosave_timer -= delta
+		if _autosave_timer <= 0.0:
+			_autosave_phase = 0
+			_autosave_panel.visible = false
+			_autosave_panel.modulate.a = 1.0
+		elif _autosave_timer < 0.35:
+			_autosave_panel.modulate.a = clampf(_autosave_timer / 0.35, 0.0, 1.0)
 
 
 ## 이벤트 하나를 실행한다. 이미 다른 이벤트가 돌고 있으면 무시한다.
@@ -132,6 +199,21 @@ func save() -> bool:
 	return GameState.save_game()
 
 
+## 챕터 클리어 자동 저장 + 우측 하단 회전 로딩 표시
+func autosave() -> bool:
+	_autosave_phase = 1
+	_autosave_timer = 0.65
+	_autosave_panel.modulate.a = 1.0
+	_autosave_panel.visible = true
+	_autosave_label.text = "자동 저장 중..."
+	_autosave_label.add_theme_color_override("font_color", ArcadeTheme.GOLD)
+	_autosave_spin.queue_redraw()
+	var ok := save()
+	if ok:
+		play_sfx("autosave", -5.0)
+	return ok
+
+
 func open_menu() -> void:
 	run_event(func():
 		var menu := MENU_SCENE.instantiate()
@@ -172,6 +254,8 @@ func start_battle(what) -> String:
 	if field:
 		play_bgm(field.script_obj.bgm())
 	await Transition.fade_in()
+	if result == "win" and def.has("id") and String(def["id"]).begins_with("b"):
+		autosave()
 	return result
 
 
@@ -190,16 +274,24 @@ func record_win(def: Dictionary, accuracy: float) -> int:
 	return pts
 
 
+## 대사 오디오 모드: "normal"(필드 BGM), "silence"(무음), "showtime"(쇼타임)
+func set_dialogue_audio(mode: String) -> void:
+	match mode:
+		"showtime":
+			_bgm.stream_paused = true
+			if not _showtime.playing:
+				_showtime.play()
+		"silence":
+			_showtime.stop()
+			_bgm.stream_paused = true
+		_:
+			_showtime.stop()
+			_bgm.stream_paused = false
+
+
 ## 필드 음악의 재생 위치를 유지하고, 같은 화자가 이어서 말할 때는 곡을 계속 재생한다.
 func set_showtime(active: bool) -> void:
-	if active == _showtime.playing:
-		return
-	if active:
-		_bgm.stream_paused = true
-		_showtime.play()
-	else:
-		_showtime.stop()
-		_bgm.stream_paused = false
+	set_dialogue_audio("showtime" if active else "normal")
 
 
 ## 싱크 보정과 무음 챌린지에서는 화면을 닫을 때까지 반주를 멈춘다.
@@ -209,7 +301,7 @@ func pause_music_for(screen: Node) -> void:
 
 
 func play_bgm(id: String) -> void:
-	set_showtime(false)
+	set_dialogue_audio("normal")
 	if id == _bgm_id:
 		return
 	_bgm_id = id
@@ -226,7 +318,7 @@ func play_bgm(id: String) -> void:
 
 
 func stop_bgm() -> void:
-	set_showtime(false)
+	set_dialogue_audio("normal")
 	_bgm_id = ""
 	_bgm.stop()
 

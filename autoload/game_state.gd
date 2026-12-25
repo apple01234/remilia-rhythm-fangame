@@ -11,9 +11,19 @@ const TIERS := ["Beginner", "Iron", "Bronze", "Silver", "Gold", "Platinum", "Dia
 const MAX_EQUIPPED := 2
 const AUDIO_MODES := ["자동 (기본)", "WASAPI (저지연)", "ASIO (초저지연)"]
 const DSP_BUFFERS := [32, 64, 128, 256, 512]
+const POLLING_RATES := [1000, 2000, 4000, 8000]
 const FPS_LIMITS := [60, 120, 144, 165, 240, 360, 0]
+const RESOLUTIONS := [
+	Vector2i(1280, 720),
+	Vector2i(1600, 900),
+	Vector2i(1920, 1080),
+	Vector2i(2560, 1440),
+]
+const WINDOW_MODES := ["전체화면", "테두리 없는 창", "창 모드"]
 const NOTE_SHAPES := ["바형 (BAR)", "써클 (CIRCLE)"]
-const SPEED_PX_PER_UNIT := 0.28 # DJMAX Respect V 감각: 5.0 = 1.40 px/ms, 7.1 = 1.99 px/ms
+const SPEED_SCALE_VER := 2
+const SPEED_PX_PER_UNIT := 600.0 / 2722.0 # DJMAX Respect V 정확 공식 (5.444 ≈ 500ms, 6.0 ≈ 453.7ms)
+const DEFAULT_DISPLAY_SPEED := 6.0
 const POST_FX_MODES := ["표준", "아케이드 CRT", "끄기"]
 const POST_FX_CRT := 1
 const POST_FX_OFF := 2
@@ -53,15 +63,23 @@ var playtime := 0.0 # 초
 var audio_offset_ms: float = 0.0
 ## 시각 판정 보정값(ms). 노트 표시 위치만 미세 조정한다.
 var visual_offset_ms: float = 0.0
-var scroll_speed: float = 1.40 # 표시 배속 5.0 (DJMAX 기준 보정)
+var scroll_speed: float = DEFAULT_DISPLAY_SPEED * SPEED_PX_PER_UNIT # 기본 표시 배속 6.0
 var volume: float = 0.8
-var keysound_volume: float = 0.85
+var keysound_volume: float = 0.50
 ## 0 = 자동, 1 = WASAPI, 2 = ASIO
 var audio_output_mode: int = 0
+## 실제 오디오 출력 장치 이름 (빈 문자열이면 시스템 기본 장치)
+var audio_device: String = ""
 ## 오디오 버퍼 길이 (32 / 64 / 128 / 256 / 512)
 var dsp_buffer_size: int = 256
+## 입력 폴링 레이트 Hz (1000 / 2000 / 4000 / 8000)
+var polling_rate_hz: int = 8000
 ## 최대 주사율 (60 / 120 / 144 / 165 / 240 / 360 / 0=무제한)
 var max_fps: int = 240
+## 해상도 인덱스 (기본 2 = 1920 x 1080)
+var resolution_index: int = 2
+## 창 모드 (0 = 전체화면, 1 = 테두리 없는 창, 2 = 창 모드)
+var window_mode: int = 0
 ## 배경 어둡기 (BGA Dim, 0.0 ~ 0.95)
 var bga_dim: float = 0.65
 ## 레인 커버 (SUDDEN+, 0.0 ~ 0.50)
@@ -126,19 +144,28 @@ func _ready() -> void:
 		audio_offset_ms = cfg.get_value("audio", "offset_ms", 0.0)
 		visual_offset_ms = cfg.get_value("audio", "visual_offset_ms", 0.0)
 		volume = cfg.get_value("audio", "volume", 0.8)
-		keysound_volume = cfg.get_value("audio", "keysound_volume", 0.85)
+		keysound_volume = clampf(float(cfg.get_value("audio", "keysound_volume", 0.50)), 0.0, 1.0)
 		audio_output_mode = clampi(int(cfg.get_value("audio", "output_mode", 0)), 0, AUDIO_MODES.size() - 1)
+		audio_device = String(cfg.get_value("audio", "device", ""))
 		var saved_buf := int(cfg.get_value("audio", "dsp_buffer_size", 256))
 		dsp_buffer_size = saved_buf if saved_buf in DSP_BUFFERS else 256
+		var saved_poll := int(cfg.get_value("input", "polling_rate_hz", 8000))
+		polling_rate_hz = saved_poll if saved_poll in POLLING_RATES else 8000
 		var saved_fps := int(cfg.get_value("display", "max_fps", 240))
 		max_fps = saved_fps if saved_fps in FPS_LIMITS else 240
-		scroll_speed = clampf(float(cfg.get_value("play", "scroll_speed", 1.40)), 0.28, 3.36)
+		resolution_index = clampi(int(cfg.get_value("display", "resolution_index", 2)), 0, RESOLUTIONS.size() - 1)
+		window_mode = clampi(int(cfg.get_value("display", "window_mode", 0)), 0, WINDOW_MODES.size() - 1)
+		var speed_ver := int(cfg.get_value("play", "speed_scale_ver", 1))
+		if speed_ver < SPEED_SCALE_VER:
+			scroll_speed = DEFAULT_DISPLAY_SPEED * SPEED_PX_PER_UNIT
+		else:
+			scroll_speed = clampf(float(cfg.get_value("play", "scroll_speed", DEFAULT_DISPLAY_SPEED * SPEED_PX_PER_UNIT)), SPEED_PX_PER_UNIT, 12.0 * SPEED_PX_PER_UNIT)
 		bga_dim = clampf(float(cfg.get_value("play", "bga_dim", 0.65)), 0.0, 0.95)
 		lane_cover = clampf(float(cfg.get_value("play", "lane_cover", 0.0)), 0.0, 0.50)
 		judge_line_offset = clampf(float(cfg.get_value("play", "judge_line_offset", 0.0)), -60.0, 40.0)
 		combo_y_offset = clampf(float(cfg.get_value("play", "combo_y_offset", 0.0)), -120.0, 200.0)
 		judge_y_offset = clampf(float(cfg.get_value("play", "judge_y_offset", 0.0)), -200.0, 140.0)
-		indicator_y_offset = clampf(float(cfg.get_value("play", "indicator_y_offset", 0.0)), -260.0, 60.0)
+		indicator_y_offset = clampf(float(cfg.get_value("play", "indicator_y_offset", 0.0)), -160.0, 400.0)
 		key_beam = bool(cfg.get_value("play", "key_beam", true))
 		note_shape = clampi(int(cfg.get_value("play", "note_shape", 0)), 0, NOTE_SHAPES.size() - 1)
 		show_fast_slow = false
@@ -149,7 +176,9 @@ func _ready() -> void:
 			custom_4k_keys = PackedInt32Array([int(saved_keys[0]), int(saved_keys[1]), int(saved_keys[2]), int(saved_keys[3])])
 		post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", 0)), 0, POST_FX_MODES.size() - 1)
 	apply_volume()
+	apply_audio_device()
 	apply_fps()
+	apply_display()
 
 
 func save_settings() -> void:
@@ -160,8 +189,13 @@ func save_settings() -> void:
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "keysound_volume", keysound_volume)
 	cfg.set_value("audio", "output_mode", audio_output_mode)
+	cfg.set_value("audio", "device", audio_device)
 	cfg.set_value("audio", "dsp_buffer_size", dsp_buffer_size)
+	cfg.set_value("input", "polling_rate_hz", polling_rate_hz)
 	cfg.set_value("display", "max_fps", max_fps)
+	cfg.set_value("display", "resolution_index", resolution_index)
+	cfg.set_value("display", "window_mode", window_mode)
+	cfg.set_value("play", "speed_scale_ver", SPEED_SCALE_VER)
 	cfg.set_value("play", "scroll_speed", scroll_speed)
 	cfg.set_value("play", "bga_dim", bga_dim)
 	cfg.set_value("play", "lane_cover", lane_cover)
@@ -178,7 +212,9 @@ func save_settings() -> void:
 	cfg.set_value("play", "post_fx_mode", post_fx_mode)
 	cfg.save(SETTINGS_PATH)
 	apply_volume()
+	apply_audio_device()
 	apply_fps()
+	apply_display()
 
 
 func apply_fps() -> void:
@@ -186,6 +222,37 @@ func apply_fps() -> void:
 	if DisplayServer.get_name() != "headless":
 		var mode := DisplayServer.VSYNC_ENABLED if max_fps == 60 else DisplayServer.VSYNC_DISABLED
 		DisplayServer.window_set_vsync_mode(mode)
+
+
+func apply_display() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var target_size: Vector2i = RESOLUTIONS[clampi(resolution_index, 0, RESOLUTIONS.size() - 1)]
+	match window_mode:
+		0:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		1:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			var screen_rect := DisplayServer.screen_get_usable_rect()
+			DisplayServer.window_set_size(target_size)
+			DisplayServer.window_set_position(screen_rect.position + (screen_rect.size - target_size) / 2)
+		_:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(target_size)
+			var s_rect := DisplayServer.screen_get_usable_rect()
+			DisplayServer.window_set_position(s_rect.position + (s_rect.size - target_size) / 2)
+
+
+func apply_audio_device() -> void:
+	var target := "Default" if audio_device.is_empty() else audio_device
+	var list := AudioServer.get_output_device_list()
+	if target in list:
+		AudioServer.output_device = target
+	elif "Default" in list:
+		AudioServer.output_device = "Default"
 
 
 static func key_short_name(code: int) -> String:
@@ -205,7 +272,7 @@ func set_custom_4k_keys(codes: PackedInt32Array) -> void:
 		key_preset_changed.emit()
 
 
-## 표시 배속(1.0 ~ 12.0)을 정확히 0.1(1칸) 단위로 조정한다 (DJMAX Respect V 속도 보정: 1.0 = 0.28 px/ms)
+## 표시 배속(1.0 ~ 12.0)을 정확히 0.1(1칸) 단위로 조정한다 (DJMAX Respect V 정확 공식: 600 / 2722 px/ms)
 func display_speed() -> float:
 	return snappedf(scroll_speed / SPEED_PX_PER_UNIT, 0.1)
 

@@ -37,7 +37,11 @@ func _ready() -> void:
 	_playfield.set_process_input(false)
 	# 출력 방식과 버퍼 크기에 따라 지연이 달라지므로 전투와 같은 값으로 잰다
 	_playfield.audio_output_mode = GameState.audio_output_mode
+	if "audio_device" in _playfield:
+		_playfield.set("audio_device", GameState.audio_device)
 	_playfield.dsp_buffer_size = GameState.dsp_buffer_size
+	if "polling_rate_hz" in _playfield:
+		_playfield.set("polling_rate_hz", GameState.polling_rate_hz)
 	_playfield.chart_finished.connect(_on_chart_finished)
 	_build_key_icons()
 	_start()

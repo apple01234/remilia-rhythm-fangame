@@ -46,6 +46,9 @@ func setup() -> void:
 
 
 func talk_cocoa() -> void:
+	if GameState.won("b09"):
+		await say("snow", ["{player}! 빙결 DJ를 꺾고도 멀쩡하네? 이 설원이 갑자기 따뜻한 것 같아."])
+		return
 	if has_item("hot_cocoa") or flag("snow_pass"):
 		await say("snow", ["몸 녹였어? 빙결 DJ 무대는 북쪽 얼음 들판 너머야."])
 		return

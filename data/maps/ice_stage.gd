@@ -36,20 +36,22 @@ func setup() -> void:
 
 func talk_dj() -> void:
 	if GameState.won("b09"):
-		await say("icedj", ["다이아 동굴은 래더 게이트로. 거기 마술사는 운까지 실력이라고 우기는 녀석이지."])
+		await say("icedj", [
+			"아직도 손끝에 열기 안 식었네, {player}.",
+			"다이아 동굴 입구 북쪽에 '가래떡 신전'도 열렸어. 롱노트 땡기면 거기도 들러 봐!",
+		])
 		return
 	await say("icedj", [
-		"손 굳기 전에 리듬 타. 174 BPM, 쉴 틈 없을 거야.",
-		"Platinum 승급전, Cold Brew 간다!",
+		"손 굳기 전에 리듬 타. 174 BPM, 여기부턴 기믹 없이 순수 실력 승부야.",
+		"Reta 승급전, Cold Brew! 목표 정확도 88% 넘겨 봐.",
 	])
-	if await ask("icedj", "승급전을 시작할까?", ["시작!", "준비하고 올게요"]) != 0:
+	if await ask("icedj", "바로 붙어 볼까?", ["시작!", "좀 있다가"]) != 0:
 		return
 	if not await battle("b09"):
 		return
 	set_tier(5)
 	await say("icedj", [
-		"끝까지 안 식네. 손끝에서 열이 다 난다.",
-		"REMILIA가 기다리는 게 너 같은 사람일지도 몰라.",
-		"다이아 동굴로 가는 게이트를 열어 둘게.",
+		"끝까지 안 식네. 솔직히 좀 놀랐다.",
+		"다이아 동굴이랑 가래떡 신전 게이트 열어 뒀어. 편할 때 가 봐.",
 	])
 	unmark("icedj")

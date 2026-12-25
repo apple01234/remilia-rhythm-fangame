@@ -1,16 +1,30 @@
 #include "rhythm_playfield.h"
 
+#include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 using namespace godot;
 
@@ -44,9 +58,52 @@ std::vector<Key> default_keys(int p_count) {
 	}
 }
 
+#ifdef _WIN32
+int godot_key_to_vk(Key p_key) {
+	const int64_t code = (int64_t)p_key;
+	if (code >= (int64_t)KEY_A && code <= (int64_t)KEY_Z) {
+		return (int)('A' + (code - (int64_t)KEY_A));
+	}
+	if (code >= (int64_t)KEY_0 && code <= (int64_t)KEY_9) {
+		return (int)('0' + (code - (int64_t)KEY_0));
+	}
+	switch (p_key) {
+		case KEY_SPACE: return VK_SPACE;
+		case KEY_SHIFT: return VK_SHIFT;
+		case KEY_CTRL: return VK_CONTROL;
+		case KEY_ALT: return VK_MENU;
+		case KEY_SEMICOLON: return VK_OEM_1;
+		case KEY_EQUAL: return VK_OEM_PLUS;
+		case KEY_COMMA: return VK_OEM_COMMA;
+		case KEY_MINUS: return VK_OEM_MINUS;
+		case KEY_PERIOD: return VK_OEM_PERIOD;
+		case KEY_SLASH: return VK_OEM_2;
+		case KEY_QUOTELEFT: return VK_OEM_3;
+		case KEY_BRACKETLEFT: return VK_OEM_4;
+		case KEY_BACKSLASH: return VK_OEM_5;
+		case KEY_BRACKETRIGHT: return VK_OEM_6;
+		case KEY_APOSTROPHE: return VK_OEM_7;
+		case KEY_LEFT: return VK_LEFT;
+		case KEY_RIGHT: return VK_RIGHT;
+		case KEY_UP: return VK_UP;
+		case KEY_DOWN: return VK_DOWN;
+		default: return 0;
+	}
+}
+#endif
+
 } // namespace
 
+RhythmPlayfield::~RhythmPlayfield() {
+	stop_poll_thread();
+}
+
+PackedStringArray RhythmPlayfield::get_audio_drivers(int p_output_mode) {
+	return FmodKeysounds::list_output_drivers(p_output_mode);
+}
+
 void RhythmPlayfield::_bind_methods() {
+	ClassDB::bind_static_method("RhythmPlayfield", D_METHOD("get_audio_drivers", "output_mode"), &RhythmPlayfield::get_audio_drivers, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("start", "chart"), &RhythmPlayfield::start);
 	ClassDB::bind_method(D_METHOD("stop"), &RhythmPlayfield::stop);
 	ClassDB::bind_method(D_METHOD("set_paused", "paused"), &RhythmPlayfield::set_paused);
@@ -94,8 +151,12 @@ void RhythmPlayfield::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "volume"), "set_volume", "get_volume");
 	ClassDB::bind_method(D_METHOD("set_audio_output_mode", "value"), &RhythmPlayfield::set_audio_output_mode);
 	ClassDB::bind_method(D_METHOD("get_audio_output_mode"), &RhythmPlayfield::get_audio_output_mode);
+	ClassDB::bind_method(D_METHOD("set_audio_device", "value"), &RhythmPlayfield::set_audio_device);
+	ClassDB::bind_method(D_METHOD("get_audio_device"), &RhythmPlayfield::get_audio_device);
 	ClassDB::bind_method(D_METHOD("set_dsp_buffer_size", "value"), &RhythmPlayfield::set_dsp_buffer_size);
 	ClassDB::bind_method(D_METHOD("get_dsp_buffer_size"), &RhythmPlayfield::get_dsp_buffer_size);
+	ClassDB::bind_method(D_METHOD("set_polling_rate_hz", "value"), &RhythmPlayfield::set_polling_rate_hz);
+	ClassDB::bind_method(D_METHOD("get_polling_rate_hz"), &RhythmPlayfield::get_polling_rate_hz);
 	ClassDB::bind_method(D_METHOD("set_visual_offset_ms", "value"), &RhythmPlayfield::set_visual_offset_ms);
 	ClassDB::bind_method(D_METHOD("get_visual_offset_ms"), &RhythmPlayfield::get_visual_offset_ms);
 	ClassDB::bind_method(D_METHOD("set_custom_keys", "value"), &RhythmPlayfield::set_custom_keys);
@@ -107,7 +168,9 @@ void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_note_shape", "value"), &RhythmPlayfield::set_note_shape);
 	ClassDB::bind_method(D_METHOD("get_note_shape"), &RhythmPlayfield::get_note_shape);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "audio_output_mode"), "set_audio_output_mode", "get_audio_output_mode");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "audio_device"), "set_audio_device", "get_audio_device");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "dsp_buffer_size"), "set_dsp_buffer_size", "get_dsp_buffer_size");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "polling_rate_hz"), "set_polling_rate_hz", "get_polling_rate_hz");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "visual_offset_ms"), "set_visual_offset_ms", "get_visual_offset_ms");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "custom_keys"), "set_custom_keys", "get_custom_keys");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "note_skin"), "set_note_skin", "get_note_skin");
@@ -116,6 +179,15 @@ void RhythmPlayfield::_bind_methods() {
 
 	ADD_SIGNAL(MethodInfo("judged", PropertyInfo(Variant::STRING, "judge"), PropertyInfo(Variant::FLOAT, "accuracy"), PropertyInfo(Variant::INT, "lane")));
 	ADD_SIGNAL(MethodInfo("chart_finished"));
+}
+
+// 기호 키는 "Semicolon" 대신 ";"처럼 글자 그대로 보여 준다
+static String key_label(Key p_key) {
+	const int64_t code = (int64_t)p_key;
+	if (code > 32 && code < 127) {
+		return String::chr(code);
+	}
+	return OS::get_singleton()->get_keycode_string(p_key);
 }
 
 bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
@@ -132,6 +204,10 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 		for (int i = 0; i < key_count; i++) {
 			keys[i] = (Key)custom_keys[i];
 		}
+	}
+	cached_key_labels.resize(key_count);
+	for (int i = 0; i < key_count; i++) {
+		cached_key_labels[i] = key_label(keys[i]);
 	}
 	held.assign(key_count, false);
 	glow.assign(key_count, 0.0);
@@ -150,6 +226,7 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	}
 
 	audio.set_output_mode(audio_output_mode);
+	audio.set_output_device(audio_device);
 	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 32, 1024));
 	audio.set_volume((float)volume);
 	failed_sounds = audio.start(chart, lead_in_ms);
@@ -158,15 +235,15 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 		return false;
 	}
 	last_time_ms = -1e18;
+	frame_time_ms = -lead_in_ms;
 	finished_emitted = false;
 	running = true;
+	start_poll_thread();
 	return true;
 }
 
 void RhythmPlayfield::set_volume(double p_v) {
 	volume = std::clamp(p_v, 0.0, 1.0);
-	audio.set_output_mode(audio_output_mode);
-	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 32, 1024));
 	audio.set_volume((float)volume);
 }
 
@@ -176,9 +253,124 @@ void RhythmPlayfield::set_note_skin(int p_v) {
 	queue_redraw();
 }
 
+void RhythmPlayfield::start_poll_thread() {
+	stop_poll_thread();
+#ifdef _WIN32
+	if (DisplayServer::get_singleton()->get_name() == "headless" || key_count <= 0) {
+		return;
+	}
+	std::vector<int> vks;
+	vks.reserve(key_count);
+	bool any_valid = false;
+	for (int i = 0; i < key_count; i++) {
+		int vk = godot_key_to_vk(keys[i]);
+		vks.push_back(vk);
+		any_valid = any_valid || (vk != 0);
+	}
+	if (!any_valid) {
+		return;
+	}
+	const int hz = std::clamp(polling_rate_hz, 1000, 8000);
+	const double interval_sec = 1.0 / (double)hz;
+	{
+		std::lock_guard<std::mutex> lock(poll_mutex);
+		poll_events.clear();
+	}
+	poll_active.store(true, std::memory_order_release);
+	poll_thread = std::thread([this, vks, interval_sec]() {
+		timeBeginPeriod(1);
+		std::vector<bool> prev(vks.size(), false);
+		LARGE_INTEGER freq = {};
+		QueryPerformanceFrequency(&freq);
+		const double inv_freq = freq.QuadPart > 0 ? 1.0 / (double)freq.QuadPart : 0.0;
+		LARGE_INTEGER next_t = {};
+		QueryPerformanceCounter(&next_t);
+		const LONGLONG step_ticks = (LONGLONG)std::max(1.0, (double)freq.QuadPart * interval_sec);
+		while (poll_active.load(std::memory_order_acquire)) {
+			LARGE_INTEGER now = {};
+			QueryPerformanceCounter(&now);
+			HWND fg = GetForegroundWindow();
+			DWORD fg_pid = 0;
+			if (fg) {
+				GetWindowThreadProcessId(fg, &fg_pid);
+			}
+			const bool focused = (fg != nullptr && fg_pid == GetCurrentProcessId());
+			if (focused) {
+				const uint64_t now_usec = Time::get_singleton()->get_ticks_usec();
+				for (size_t i = 0; i < vks.size(); i++) {
+					if (vks[i] == 0) {
+						continue;
+					}
+					const bool down = (GetAsyncKeyState(vks[i]) & 0x8000) != 0;
+					if (down != prev[i]) {
+						prev[i] = down;
+						std::lock_guard<std::mutex> lock(poll_mutex);
+						poll_events.push_back({ (int)i, down, now_usec });
+					}
+				}
+			}
+			next_t.QuadPart += step_ticks;
+			QueryPerformanceCounter(&now);
+			if (now.QuadPart < next_t.QuadPart) {
+				const double remain_ms = (double)(next_t.QuadPart - now.QuadPart) * inv_freq * 1000.0;
+				if (remain_ms > 2.0) {
+					std::this_thread::sleep_for(std::chrono::milliseconds(1));
+				} else {
+					std::this_thread::yield();
+				}
+			} else {
+				next_t = now;
+			}
+		}
+		timeEndPeriod(1);
+	});
+#endif
+}
+
+void RhythmPlayfield::stop_poll_thread() {
+	poll_active.store(false, std::memory_order_release);
+	if (poll_thread.joinable()) {
+		poll_thread.join();
+	}
+	std::lock_guard<std::mutex> lock(poll_mutex);
+	poll_events.clear();
+}
+
+void RhythmPlayfield::drain_poll_events(double p_now_song_ms) {
+#ifdef _WIN32
+	std::vector<PollEvent> local;
+	{
+		std::lock_guard<std::mutex> lock(poll_mutex);
+		if (poll_events.empty()) {
+			return;
+		}
+		local.swap(poll_events);
+	}
+	const uint64_t now_usec = Time::get_singleton()->get_ticks_usec();
+	for (const PollEvent &ev : local) {
+		if (!running || paused || ev.lane < 0 || ev.lane >= key_count) {
+			continue;
+		}
+		const double age_ms = std::clamp((double)(now_usec - ev.usec) / 1000.0, 0.0, 40.0);
+		const double ev_time_ms = p_now_song_ms - age_ms;
+		if (ev.pressed && !held[ev.lane]) {
+			held[ev.lane] = true;
+			press(ev.lane, ev_time_ms);
+		} else if (!ev.pressed && held[ev.lane]) {
+			held[ev.lane] = false;
+			release(ev.lane, ev_time_ms);
+		}
+	}
+#else
+	(void)p_now_song_ms;
+#endif
+}
+
 void RhythmPlayfield::stop() {
+	stop_poll_thread();
 	running = false;
 	paused = false;
+	frame_time_ms = NAN;
 	audio.stop();
 }
 
@@ -187,6 +379,9 @@ void RhythmPlayfield::set_paused(bool p_paused) {
 		return;
 	}
 	paused = p_paused;
+	if (paused) {
+		stop_poll_thread();
+	}
 	audio.set_paused(p_paused);
 	if (paused) {
 		return;
@@ -201,6 +396,7 @@ void RhythmPlayfield::set_paused(bool p_paused) {
 			release(lane, t);
 		}
 	}
+	start_poll_thread();
 }
 
 bool RhythmPlayfield::is_lane_holding(int p_lane) const {
@@ -228,15 +424,6 @@ int RhythmPlayfield::get_max_judgments() const {
 		count += n.end_ms > n.time_ms ? 2 : 1;
 	}
 	return count;
-}
-
-// 기호 키는 "Semicolon" 대신 ";"처럼 글자 그대로 보여 준다
-static String key_label(Key p_key) {
-	const int64_t code = (int64_t)p_key;
-	if (code > 32 && code < 127) {
-		return String::chr(code);
-	}
-	return OS::get_singleton()->get_keycode_string(p_key);
 }
 
 PackedStringArray RhythmPlayfield::get_key_names() const {
@@ -351,9 +538,14 @@ void RhythmPlayfield::_process(double p_delta) {
 		}
 		return;
 	}
+	frame_time_ms = get_song_time_ms();
+	drain_poll_events(frame_time_ms);
+	if (!running) {
+		return;
+	}
 	queue_redraw();
 	audio.update();
-	double t = get_song_time_ms();
+	const double t = frame_time_ms;
 	bool all_done = true;
 	for (int lane = 0; lane < key_count; lane++) {
 		const std::vector<int> &ids = lane_notes[lane];
@@ -410,8 +602,17 @@ Color RhythmPlayfield::lane_color(int p_lane) const {
 
 void RhythmPlayfield::rebuild_lane_colors() {
 	cached_lane_colors.resize(key_count);
+	cached_lane_hi.resize(key_count);
+	cached_lane_lo.resize(key_count);
+	cached_hold_act.resize(key_count);
+	cached_hold_idle.resize(key_count);
 	for (int lane = 0; lane < key_count; lane++) {
-		cached_lane_colors[lane] = lane_color(lane);
+		const Color c = lane_color(lane);
+		cached_lane_colors[lane] = c;
+		cached_lane_hi[lane] = c.lightened(0.6);
+		cached_lane_lo[lane] = c.darkened(0.35);
+		cached_hold_act[lane] = Color(c.lightened(0.25), 0.85);
+		cached_hold_idle[lane] = Color(c, 0.52);
 	}
 }
 
@@ -419,26 +620,26 @@ void RhythmPlayfield::_draw() {
 	if (key_count == 0) {
 		return;
 	}
-	if ((int)cached_lane_colors.size() != key_count) {
+	if ((int)cached_lane_colors.size() != key_count || (int)cached_lane_hi.size() != key_count) {
 		rebuild_lane_colors();
 	}
 	const double w = lane_width();
 	const double x0 = field_center_x - w * key_count / 2.0;
 	const double bottom = judge_y + 120.0;
 	const Color line_color(0.3, 0.2, 0.25);
+	const Color bg_idle(0.12, 0.08, 0.1);
+	const Color bg_lit(0.24, 0.1, 0.16);
+	const Color c_outline(0.07, 0.04, 0.11, 0.95);
 	const bool is_circle = (note_shape == 1);
 	const double circ_r = std::min(w * 0.36, 32.0);
 
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
 		const Color &lc = cached_lane_colors[lane];
-		const Color lane_bg = key_beam
-				? Color(0.12, 0.08, 0.1).lerp(Color(0.24, 0.1, 0.16), glow[lane])
-				: Color(0.12, 0.08, 0.1);
+		const Color lane_bg = key_beam ? bg_idle.lerp(bg_lit, glow[lane]) : bg_idle;
 		draw_rect(Rect2(x, 0, w, bottom), lane_bg);
-		// 누른 레인의 빛줄기 (키빔 설정 ON일 때만 6단계 경량화 표시)
-		if (key_beam) {
-			for (int i = 0; i < 6 && glow[lane] > 0.0; i++) {
+		if (key_beam && glow[lane] > 0.004) {
+			for (int i = 0; i < 6; i++) {
 				const double fade = 1.0 - i / 6.0;
 				draw_rect(Rect2(x, judge_y - (i + 1) * 36, w, 36), Color(lc, 0.34 * fade * fade * glow[lane]));
 			}
@@ -458,43 +659,49 @@ void RhythmPlayfield::_draw() {
 			draw_arc(rc, circ_r, 0.0, Math_TAU, 32, lc.lerp(Color(1, 1, 1), g * 0.45), 3.0, true);
 		}
 	} else {
-		draw_rect(Rect2(x0, judge_y - 4, w * key_count, 8), judge_col);
+		// BAR 스킨: 판정선의 상단 엣지를 정확히 y = judge_y 에 맞춘다.
+		draw_rect(Rect2(x0, judge_y, w * key_count, 6.0), judge_col);
+		draw_rect(Rect2(x0, judge_y, w * key_count, 2.0), Color(1, 1, 1, 0.88));
 	}
 
-	const double t = get_song_time_ms() - visual_offset_ms; // +면 노트가 늦게 보인다
+	const double now_ms = std::isnan(frame_time_ms) ? get_song_time_ms() : frame_time_ms;
+	const double t = now_ms - visual_offset_ms; // +면 노트가 늦게 보인다
 	const double hide_y = judge_y * fade_in; // 이 위로는 노트를 그리지 않는다
 	for (int lane = 0; lane < key_count; lane++) {
 		const double x = x0 + lane * w;
 		const double cx = x + w * 0.5;
 		const Color &c = cached_lane_colors[lane];
-		const Color c_hi = c.lightened(0.6);
-		const Color c_lo = c.darkened(0.35);
-		const Color c_outline(0.07, 0.04, 0.11, 0.95);
-		const Color c_hold_act = Color(c.lightened(0.25), 0.85);
-		const Color c_hold_idle = Color(c, 0.52);
+		const Color &c_hi = cached_lane_hi[lane];
+		const Color &c_lo = cached_lane_lo[lane];
+		const Color &c_hold_act = cached_hold_act[lane];
+		const Color &c_hold_idle = cached_hold_idle[lane];
 		const std::vector<int> &ids = lane_notes[lane];
 		for (size_t k = lane_cursor[lane]; k < ids.size(); k++) {
 			const Note &n = notes[ids[k]];
-			double head_y = judge_y - (n.time_ms - t) * scroll_speed;
+			if (n.state == DONE) {
+				continue;
+			}
+			const double head_y = judge_y - (n.time_ms - t) * scroll_speed;
 			if (head_y < -48.0) {
 				break; // 이 뒤 노트는 화면 위쪽 밖
 			}
-			if (n.state == DONE) {
+			if (head_y > bottom + 48.0 && n.state != HOLDING) {
 				continue;
 			}
 			if (n.end_ms > n.time_ms) {
 				double tail_y = judge_y - (n.end_ms - t) * scroll_speed;
-				double body_bottom = n.state == HOLDING ? judge_y : head_y;
+				const double body_bottom = n.state == HOLDING ? judge_y : head_y;
 				tail_y = std::max(tail_y, hide_y);
 				if (body_bottom > tail_y) {
+					const Color &hc = n.state == HOLDING ? c_hold_act : c_hold_idle;
 					if (is_circle) {
 						const double bw = circ_r * 1.15;
 						const double cap_r = bw * 0.5;
-						draw_rect(Rect2(cx - cap_r, tail_y, bw, body_bottom - tail_y), n.state == HOLDING ? c_hold_act : c_hold_idle);
-						draw_circle(Vector2(cx, tail_y), cap_r, n.state == HOLDING ? c_hold_act : c_hold_idle);
+						draw_rect(Rect2(cx - cap_r, tail_y, bw, body_bottom - tail_y), hc);
+						draw_circle(Vector2(cx, tail_y), cap_r, hc);
 						draw_arc(Vector2(cx, tail_y), cap_r, 0.0, Math_TAU, 24, c_hi, 2.0, true);
 					} else {
-						draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), n.state == HOLDING ? c_hold_act : c_hold_idle);
+						draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), hc);
 					}
 				}
 			}
@@ -508,9 +715,11 @@ void RhythmPlayfield::_draw() {
 					draw_circle(nc + Vector2(-circ_r * 0.22, -circ_r * 0.22), circ_r * 0.16, Color(1, 1, 1, 0.85));
 					draw_arc(nc, circ_r * 0.90, 0.0, Math_TAU, 28, c_hi, 1.8, true);
 				} else {
-					draw_rect(Rect2(x + 4, head_y - 10, w - 8, 20), c);
-					draw_rect(Rect2(x + 4, head_y - 10, w - 8, 4), c_hi);
-					draw_rect(Rect2(x + 4, head_y + 6, w - 8, 4), c_lo);
+					// 노트 하단 엣지를 정확히 head_y 에 맞춰 배속이 변해도 판정선과 싱크가 어긋나지 않게 한다.
+					draw_rect(Rect2(x + 4, head_y - 14.0, w - 8, 14.0), c);
+					draw_rect(Rect2(x + 4, head_y - 14.0, w - 8, 3.0), c_hi);
+					draw_rect(Rect2(x + 4, head_y - 3.0, w - 8, 3.0), Color(1, 1, 1, 0.85));
+					draw_rect(Rect2(x + 4, head_y - 6.0, w - 8, 3.0), c_lo);
 				}
 			}
 		}
@@ -526,7 +735,8 @@ void RhythmPlayfield::_draw() {
 		const Color cap = Color(0.2, 0.14, 0.2).lerp(cached_lane_colors[lane], glow[lane]);
 		draw_rect(Rect2(x + 10, judge_y + 38, w - 20, 26), line_color);
 		draw_rect(Rect2(x + 10, y, w - 20, 24), cap);
-		draw_string(cached_font, Vector2(x, y + 18), key_label(keys[lane]), HORIZONTAL_ALIGNMENT_CENTER, w, 16,
+		const String label = lane < (int)cached_key_labels.size() ? cached_key_labels[lane] : key_label(keys[lane]);
+		draw_string(cached_font, Vector2(x, y + 18), label, HORIZONTAL_ALIGNMENT_CENTER, w, 16,
 				glow[lane] > 0.5 ? Color(0.08, 0.05, 0.1) : Color(1, 1, 1));
 	}
 }

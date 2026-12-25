@@ -77,10 +77,10 @@ func ending() -> void:
 		"이렇게 웃으면서 친 게 얼마 만이야. 이제 래더도 다시 열어야지.",
 		"축하해, {player}. 오늘부터 Grand Master야!",
 	])
-	await say("lion", [
-		"{player}! 해냈구나! 사돌단 다 같이 봤어!",
-		"REMILIA도 웃고, 너도 웃고... 이게 우리가 원하던 래더야.",
-	])
+	await Dialogue.show_lines(Cast.name_of("lion"), [
+		"{player}! 해냈구나... 사돌단 애들도 다 보고 있었어.",
+		"REMILIA도 웃고, 너도 웃고... 그래, 이게 우리가 찾던 래더였지.",
+	], Cast.color_of("lion"), "lion", "silence")
 	await say("remilia", ["다음엔 내가 저격하러 갈게. 각오해!"])
 	await narrate([
 		"그날 이후, 래더에는 다시 웃음소리가 돌아왔다.",
@@ -89,6 +89,6 @@ func ending() -> void:
 	])
 	set_flag("cleared")
 	await open_screen("res://scenes/ending/credits.tscn")
-	if await ask("system", "클리어 기록을 저장할까요? 이어하기를 선택하면 왕좌에서 시작해요.", ["저장하고 타이틀로", "저장하지 않고 타이틀로"]) == 0:
+	if await ask("system", "클리어 기록을 저장하고 타이틀로 갈까?", ["저장하고 타이틀로", "저장 안 하고 타이틀로"]) == 0:
 		Game.save()
 	await Game.to_title()

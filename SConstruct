@@ -13,7 +13,7 @@ sources = Glob("src/*.cpp")
 if env["platform"] == "windows":
     fmod_runtime = "extern/fmod/lib/windows/fmod.dll"
     # C API만 쓰므로 MSVC용 가져오기 라이브러리를 MinGW에서도 그대로 링크할 수 있다
-    env.Append(LIBS=[File("extern/fmod/lib/windows/fmod_vc.lib")])
+    env.Append(LIBS=[File("extern/fmod/lib/windows/fmod_vc.lib"), "winmm"])
 elif env["platform"] == "linux":
     fmod_runtime = "extern/fmod/lib/linux/libfmod.so.15"
     env.Append(LIBS=[File(fmod_runtime)])

@@ -169,20 +169,23 @@ func _ready() -> void:
 	check(is_equal_approx(b.playfield.fade_in, 0.0), "10초 만료 후 페이드인 원복")
 
 	# 4-3. 10,000원: 보스 회복 & 엄격 판정 (strict, 10초, 보스 +8%, judge_scale 0.80)
-	b.enemy_hp = b.enemy_max_hp * 0.5
+	b._judged_count = 1
+	b._accuracy_sum = 1.0
+	b._enemy_hp_penalty = 0.0
+	b._update_stats()
 	Audience.receive_donation(10000)
-	check(is_equal_approx(b.enemy_hp, b.enemy_max_hp * 0.58) and is_equal_approx(b.playfield.judge_scale, 0.80), "10,000원: 보스 HP +8% 및 판정 x0.80")
-	b.enemy_hp = b.enemy_max_hp * 0.98
+	check(is_equal_approx(b._enemy_hp_penalty, 8.0) and is_equal_approx(b.enemy_hp, 8.0) and is_equal_approx(b.playfield.judge_scale, 0.80), "10,000원: 보스 HP +8% 및 판정 x0.80")
+	b._enemy_hp_penalty = 98.0
 	Audience.receive_donation(10000)
-	check(is_equal_approx(b.enemy_hp, b.enemy_max_hp), "10,000원: 보스 HP 최대치 상한 클램프")
+	check(is_equal_approx(b.enemy_hp, 100.0), "10,000원: 보스 HP 최대치 상한 클램프")
 	b._tick_support(10.0)
 	check(is_equal_approx(b.playfield.judge_scale, 1.0), "10초 만료 후 판정 원복")
 
 	# 4-4. 30,000원: 스칼렛 저주 (curse, 12초, 보스 +15%, x1.35, fade 0.48, judge 0.78, HP -15)
-	b.enemy_hp = b.enemy_max_hp * 0.5
+	b._enemy_hp_penalty = 0.0
 	b.player_hp = 80.0
 	Audience.receive_donation(30000)
-	check(is_equal_approx(b.enemy_hp, b.enemy_max_hp * 0.65), "30,000원: 보스 HP +15%")
+	check(is_equal_approx(b._enemy_hp_penalty, 15.0) and is_equal_approx(b.enemy_hp, 15.0), "30,000원: 보스 HP +15%")
 	check(is_equal_approx(b.playfield.scroll_speed, 1.35) and is_equal_approx(b.playfield.fade_in, 0.48) and is_equal_approx(b.playfield.judge_scale, 0.78), "30,000원: x1.35 / 페이드 0.48 / 판정 0.78")
 	check(is_equal_approx(b.player_hp, 65.0), "30,000원: 플레이어 HP -15")
 	# 비즉사 클램프 (HP 1 유지, 원라이프 포함)
@@ -194,11 +197,11 @@ func _ready() -> void:
 	check(is_equal_approx(b.playfield.scroll_speed, 1.0) and is_equal_approx(b.playfield.fade_in, 0.0) and is_equal_approx(b.playfield.judge_scale, 1.0), "12초 만료 후 저주 전체 원복")
 
 	# 4-5. 50,000원: 진홍의 심판 (judgment, 15초, 보스 +25%, x1.45, fade 0.55, judge 0.72, 러시 0, HP -25)
-	b.enemy_hp = b.enemy_max_hp * 0.4
+	b._enemy_hp_penalty = 0.0
 	b.rush_gauge = 85.0
 	b.player_hp = 50.0
 	Audience.receive_donation(50000)
-	check(is_equal_approx(b.enemy_hp, b.enemy_max_hp * 0.65), "50,000원: 보스 HP +25%")
+	check(is_equal_approx(b._enemy_hp_penalty, 25.0) and is_equal_approx(b.enemy_hp, 25.0), "50,000원: 보스 HP +25%")
 	check(is_equal_approx(b.playfield.scroll_speed, 1.45) and is_equal_approx(b.playfield.fade_in, 0.55) and is_equal_approx(b.playfield.judge_scale, 0.72), "50,000원: x1.45 / 페이드 0.55 / 판정 0.72")
 	check(is_equal_approx(b.rush_gauge, 0.0) and is_equal_approx(b.player_hp, 25.0), "50,000원: 러시 게이지 0 초기화 + 플레이어 HP -25")
 	b.player_hp = 12.0

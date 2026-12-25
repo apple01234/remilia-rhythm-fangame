@@ -307,11 +307,12 @@ func _can_push(boulder: Actor, dir: Vector2i) -> bool:
 
 
 func _push(boulder: Actor, dir: Vector2i) -> void:
+	facing = dir
 	var to := boulder.cell + dir
 	field.spawn_vfx("step_dust", boulder.position + Vector2(0, 12), 0.6, 1.15, 0.30, dir)
 	Game.play_sfx("push", -5.0)
 	var tween := create_tween()
-	tween.tween_property(boulder, "position", Field.cell_to_pos(to), MOVE_TIME)
+	tween.tween_property(boulder, "position", Field.cell_to_pos(to), MOVE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await _start_move(position, MOVE_TIME, "push")
 	tween.kill()
 	boulder.cell = to
@@ -329,10 +330,23 @@ func _frame_info() -> Array:
 	# [frame_key, flip_h]
 	match _anim_state:
 		"interact":
+			if facing == Vector2i.UP:
+				return ["up_0", false]
+			if facing == Vector2i.DOWN:
+				return ["down_0", false]
 			return ["interact", facing == Vector2i.LEFT]
 		"push":
+			var push_step := 1 if _step_parity == 0 else 3
+			if facing == Vector2i.UP:
+				return ["up_%d" % push_step, false]
+			if facing == Vector2i.DOWN:
+				return ["down_%d" % push_step, false]
 			return ["push", facing == Vector2i.LEFT]
 		"slide":
+			if facing == Vector2i.UP:
+				return ["up_0", false]
+			if facing == Vector2i.DOWN:
+				return ["down_0", false]
 			return ["slide", facing == Vector2i.LEFT]
 		"hurt":
 			return ["hurt", false]
@@ -350,16 +364,20 @@ func _frame_info() -> Array:
 func _draw() -> void:
 	var info := _frame_info()
 	var bob := 0.0
+	var lean := Vector2.ZERO
 	if moving and _anim_state == "walk":
 		var u := clampf(_move_clock / maxf(_move_time, 0.001), 0.0, 1.0)
 		bob = sin(u * PI) * 2.0
+	elif _anim_state == "push":
+		var pu := sin(clampf(_move_clock / maxf(_move_time, 0.001), 0.0, 1.0) * PI)
+		lean = Vector2(facing) * (3.5 * pu)
 	var tex := Skins.get_player_frame(String(info[0]), GameState.equipped_char_skin)
 	if tex != null:
 		ArcadeTheme.draw_pixel_shadow(self)
-		var rect := Rect2(-24, -28 - bob, 48, 48)
+		var rect := Rect2(-24 + lean.x, -28 - bob + lean.y, 48, 48)
 		if bool(info[1]):
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))
-			draw_texture_rect(tex, rect, false)
+			draw_texture_rect(tex, Rect2(-24 - lean.x, -28 - bob + lean.y, 48, 48), false)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			draw_texture_rect(tex, rect, false)

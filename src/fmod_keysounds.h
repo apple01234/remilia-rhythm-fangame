@@ -40,10 +40,13 @@ public:
 	void set_volume(float p_volume);
 	void set_output_mode(int p_mode) { output_mode = p_mode; }
 	int get_output_mode() const { return output_mode; }
+	void set_output_device(const String &p_name) { preferred_device = p_name; }
+	String get_output_device() const { return preferred_device; }
 	void set_dsp_buffer_length(unsigned int p_len) { dsp_buffer_length = p_len; }
 	unsigned int get_dsp_buffer_length() const { return dsp_buffer_length; }
 	String get_active_output_name() const { return active_output_name; }
 	String get_error() const { return error; }
+	static PackedStringArray list_output_drivers(int p_output_mode);
 
 private:
 	struct Scheduled {
@@ -69,6 +72,7 @@ private:
 	unsigned int block = 256; // DSP 버퍼 한 블록의 샘플 수
 	unsigned int dsp_buffer_length = 256;
 	int output_mode = OUTPUT_AUTO;
+	String preferred_device;
 	String active_output_name = "AUTO";
 	double latency_sec = 0.0;
 	String error;
