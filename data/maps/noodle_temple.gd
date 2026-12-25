@@ -63,11 +63,14 @@ func talk_master() -> void:
 		if await ask("noodle_master", "가래떡 한 판 더 뽑아 볼까?", ["좋아, 다시!", "오늘은 그만"]) == 0:
 			await battle("b13")
 		return
-	await say("noodle_master", [
-		"어이, 거기 Reta 맛 좀 본 신입.",
-		"쌀노트만 두드리다 보면 손끝이 뻣뻣해진다. 진짜 4키의 멋은 '길게 끄는 맛'이지.",
-		"내가 뽑은 쫄깃한 가래떡 보따리(LN 75%↑), 끝까지 안 끊고 버텨 봐라!",
-	])
+	if not Cutscene.is_seen("noodle_temple"):
+		await Cutscene.play("noodle_temple")
+	else:
+		await say("noodle_master", [
+			"어이, 거기 Reta 맛 좀 본 신입.",
+			"쌀노트만 두드리다 보면 손끝이 뻣뻣해진다. 진짜 4키의 멋은 '길게 끄는 맛'이지.",
+			"내가 뽑은 쫄깃한 가래떡 보따리(LN 75%↑), 끝까지 안 끊고 버텨 봐라!",
+		])
 	if await ask("noodle_master", "가래떡 신전 시험(b13 · Reta LN), 받아 볼래?", ["덤벼!", "손 좀 풀고 올게"]) != 0:
 		return
 	if not await battle("b13"):

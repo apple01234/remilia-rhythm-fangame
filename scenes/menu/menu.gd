@@ -4,7 +4,8 @@ extends CanvasLayer
 signal closed
 
 const SETTINGS := preload("res://scenes/settings/settings.tscn")
-const PAGES := ["상태", "옵션 장착", "스킨 장착", "수집 도감", "아이템", "설정", "저장", "타이틀로", "닫기"]
+const LIVE2D_STUDIO := preload("res://scenes/live2d/live2d_studio.tscn")
+const PAGES := ["상태", "옵션 장착", "스킨 장착", "수집 도감", "아이템", "Live2D 시어터", "설정", "저장", "타이틀로", "닫기"]
 
 var _menu: ItemList
 var _sub: ItemList
@@ -80,6 +81,8 @@ func _preview() -> void:
 			if GameState.items.is_empty():
 				_sub.visible = false
 				_detail.text = "가진 아이템이 없어요."
+		"Live2D 시어터":
+			_detail.text = "Live2D 캐릭터 교감, 컷씬 갤러리, 리듬 라이브 콘서트를 즐깁니다."
 		"설정":
 			_detail.text = "키 배치, 오디오 버퍼, 배속, 싱크 보정, 화면 효과를 바꿉니다."
 		"저장":
@@ -180,6 +183,16 @@ func _open_page() -> void:
 		"옵션 장착", "스킨 장착", "아이템":
 			if _sub.visible and _sub.item_count > 0:
 				_sub.grab_focus()
+		"Live2D 시어터":
+			_busy = true
+			var studio := LIVE2D_STUDIO.instantiate()
+			add_child(studio)
+			if studio is CanvasLayer:
+				Ui.push_layer(studio, 40)
+			await studio.closed
+			studio.queue_free()
+			_busy = false
+			_menu.grab_focus()
 		"설정":
 			_busy = true
 			var s := SETTINGS.instantiate()

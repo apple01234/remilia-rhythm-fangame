@@ -20,6 +20,17 @@ const COMBO_MILESTONE := 50
 const BLOW_TIME := 0.7
 const RESUME_COUNT := 3.0
 const HIT_FLASH := preload("res://scenes/fx/hit_flash.gdshader")
+const LIVE2D_ACTOR := preload("res://scenes/live2d/live2d_actor.tscn")
+const LIVE2D_REGISTRY := preload("res://data/live2d_registry.gd")
+
+var _cutin_root: Control = null
+var _cutin_actor_mount: Node2D = null
+var _cutin_actor: Node2D = null
+var _cutin_actor_id := ""
+var _cutin_title: Label = null
+var _cutin_sub: Label = null
+var _cutin_flash: ColorRect = null
+var _cutin_tween: Tween = null
 
 var _lane_x := 140.0
 var _lane_width := 400.0
@@ -266,6 +277,7 @@ func _ready() -> void:
 		_build_support()
 	_post_fx = PluginBridge.setup_post_process(self, _battle_post_fx_profile(bg_name), GameState.post_fx_mode)
 	_setup_rush_liquid()
+	_setup_live2d_cutin()
 	_update_stats()
 
 
@@ -504,6 +516,86 @@ func _trigger_boss_gimmick() -> void:
 	var col := Color(String(_gimmick_def.get("color", "#ffd74b")))
 	_set_banner("⚡ %s — %s" % [String(_gimmick_def.get("name", "")), String(_gimmick_def.get("desc", ""))], col)
 	Game.play_sfx("rush_up", -5.0)
+	_play_live2d_cutin(String(def.get("enemy", "remilia")), "battle", "GIMMICK!", String(_gimmick_def.get("name", "")), col)
+
+
+func _setup_live2d_cutin() -> void:
+	if not GameState.live2d_battle_cutin or DisplayServer.get_name() == "headless":
+		return
+	var panel := Panel.new()
+	panel.name = "Live2DCutIn"
+	panel.position = Vector2(1290, 34)
+	panel.size = Vector2(540, 126)
+	panel.clip_contents = true
+	panel.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", A.make_pixel_box(Color(0.08, 0.04, 0.14, 0.94), A.GOLD, 3))
+	$UI.add_child(panel)
+	_cutin_root = panel
+
+	_cutin_actor_mount = Node2D.new()
+	_cutin_actor_mount.position = Vector2(430, 290)
+	panel.add_child(_cutin_actor_mount)
+
+	_cutin_flash = ColorRect.new()
+	_cutin_flash.color = Color(1.0, 0.85, 0.45, 0.0)
+	_cutin_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cutin_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(_cutin_flash)
+
+	_cutin_title = A.text(panel, "", Rect2(18, 22, 330, 42), 26, A.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	_cutin_title.add_theme_constant_override("outline_size", 6)
+	_cutin_title.add_theme_color_override("font_outline_color", A.BG_SHADOW)
+	_cutin_sub = A.text(panel, "", Rect2(20, 68, 330, 32), 16, A.INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_cutin_sub.add_theme_constant_override("outline_size", 4)
+	_cutin_sub.add_theme_color_override("font_outline_color", A.BG_SHADOW)
+
+
+func _play_live2d_cutin(char_id: String, expr: String, title_txt: String, sub_txt: String, accent := A.GOLD) -> void:
+	if _cutin_root == null or not is_instance_valid(_cutin_root) or not GameState.live2d_battle_cutin:
+		return
+	var target_id := char_id if LIVE2D_REGISTRY.has_actor(char_id) else "remilia"
+	if _cutin_actor == null or not is_instance_valid(_cutin_actor) or _cutin_actor_id != target_id:
+		if _cutin_actor != null and is_instance_valid(_cutin_actor):
+			_cutin_actor.queue_free()
+		_cutin_actor_id = target_id
+		_cutin_actor = LIVE2D_ACTOR.instantiate() as Node2D
+		_cutin_actor_mount.add_child(_cutin_actor)
+		_cutin_actor.call("setup_character", target_id, "", 320.0, -1)
+	_cutin_actor.call("set_expression", expr)
+	_cutin_actor.call("play_motion", "cheer" if expr == "cheer" else "attack", false)
+	_cutin_title.text = title_txt
+	_cutin_title.add_theme_color_override("font_color", accent)
+	_cutin_sub.text = sub_txt
+	_cutin_root.add_theme_stylebox_override("panel", A.make_pixel_box(Color(0.08, 0.04, 0.14, 0.94), accent, 3))
+	if _cutin_tween != null:
+		_cutin_tween.kill()
+	_cutin_root.visible = true
+	_cutin_root.position = Vector2(1290, 34)
+	_cutin_root.modulate.a = 1.0
+	_cutin_flash.color = Color(accent.r, accent.g, accent.b, 0.55)
+	_cutin_tween = create_tween()
+	_cutin_tween.tween_property(_cutin_root, "position:x", 686.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_cutin_tween.parallel().tween_property(_cutin_flash, "color:a", 0.0, 0.28)
+	_cutin_tween.tween_interval(0.72)
+	_cutin_tween.tween_property(_cutin_root, "position:x", 1290.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_cutin_tween.tween_callback(func():
+		if is_instance_valid(_cutin_root):
+			_cutin_root.visible = false
+	)
+
+
+func _clear_live2d_cutin() -> void:
+	if _cutin_tween != null:
+		_cutin_tween.kill()
+		_cutin_tween = null
+	if _cutin_actor != null and is_instance_valid(_cutin_actor):
+		_cutin_actor.queue_free()
+	_cutin_actor = null
+	_cutin_actor_id = ""
+	if _cutin_root != null and is_instance_valid(_cutin_root):
+		_cutin_root.queue_free()
+	_cutin_root = null
 
 
 func _end_boss_gimmick() -> void:
@@ -651,6 +743,7 @@ func _tick_support(seconds: float) -> void:
 
 
 func _exit_tree() -> void:
+	_clear_live2d_cutin()
 	_close_pause()
 	_end_boss_gimmick()
 	_disconnect_audience()
@@ -980,6 +1073,8 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 				_pop(_rush, 1.7, 0.22)
 				Game.play_sfx("rush_up", -3.0)
 				PluginBridge.splash_liquid(_rush_liquid, 0.5, -9.0)
+				if rush_level == RUSH_MAX:
+					_play_live2d_cutin("remilia", "cheer", "RUSH x5!", "OVERDRIVE BURST!", A.GOLD)
 		if judge == "PERFECT":
 			PluginBridge.splash_liquid(_rush_liquid, randf_range(0.25, 0.75), -4.0)
 		_hit_enemy(vfx_key, accuracy)
@@ -1119,6 +1214,8 @@ func _finish(result: String) -> void:
 		_blow_on_enemy = result == "win"
 		_blow = 0.001
 		Game.play_sfx("finish_blow" if _blow_on_enemy else "damage", -1.0)
+		if _blow_on_enemy:
+			_play_live2d_cutin("remilia", "cheer", "FINISH BLOW!", "STAGE CLEAR!", A.CRIMSON)
 		await get_tree().create_timer(BLOW_TIME).timeout
 	Game.play_sfx("battle_win" if result == "win" else "battle_lose", -2.0)
 	result_label.show()

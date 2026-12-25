@@ -79,13 +79,16 @@ func talk_champ() -> void:
 	if not flag("arena_entered"):
 		await say("champ", ["참가권도 없이 결승 무대까지 올라오려고?"])
 		return
-	await say("champ", ["함성 소리 들리지? 다들 오늘 결승만 기다렸다고.", "이 속도, 끝까지 버틸 수 있겠어?"])
+	if not Cutscene.is_seen("arena_champ"):
+		await Cutscene.play("arena_champ")
+	else:
+		await say("champ", ["함성 소리 들리지? 다들 오늘 결승만 기다렸다고.", "이 속도, 끝까지 버틸 수 있겠어?"])
 	if await ask("champ", "준비됐어?", ["결승 시작!", "잠깐만"]) != 0:
 		return
 	if not await battle("b08"):
 		return
 	take_item("arena_ticket")
-	await say("champ", ["대박이다... 나도 이런 판 진짜 오랜만이었어.", "이 트로피는 네 거야, {player}. 그리고 이것도 챙겨."])
+	await Cutscene.play("arena_victory")
 	await _give_reward({"option": "tough"})
 	await say("arena_host", ["새 챔피언 탄생! 백금 설원으로 가는 래더 게이트가 열렸습니다!"])
 	Dialogue.toast("래더 게이트에 백금 설원이 열렸다!")

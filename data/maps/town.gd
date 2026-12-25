@@ -56,6 +56,7 @@ func setup() -> void:
 	person("metronome", at("6"), talk_metronome, Vector2i.DOWN)
 	person("watcher", at("7"), talk_watcher, Vector2i.DOWN)
 	person("luna", Vector2i(13, 12), talk_luna, Vector2i.DOWN, not flag("luna_met"))
+	person("librarian", Vector2i(20, 12), talk_live2d_director, Vector2i.DOWN)
 	place_gate()
 	person("lion", at("_"), talk_lion, Vector2i.DOWN, GameState.won("b04") and not GameState.won("b05"))
 	sign_post(at(";"), ["사돌 마을", "북쪽: 사돌이네 집, 룰렛 상점, 트기장   동쪽: 고철 광산", "광장의 래더 게이트로 열린 지역에 바로 갈 수 있다."])
@@ -251,6 +252,12 @@ func talk_luna() -> void:
 	if pick != 0:
 		await say("luna", ["알겠어! 손 풀고 싶으면 언제든 말 걸어."])
 		return
+	if not flag("luna_cutscene_seen"):
+		set_flag("luna_cutscene_seen")
+		if field != null:
+			var cs: Node = field.get_node_or_null("/root/Cutscene")
+			if cs != null and cs.has_method("play"):
+				await cs.call("play", "luna_rival", -1)
 	var spar := {
 		"enemy": "luna",
 		"bg": "arena",
@@ -266,3 +273,12 @@ func talk_luna() -> void:
 		await say("luna", ["으악, 집중했는데 졌네! 손 진짜 빠르다, {player}."])
 	else:
 		await say("luna", ["후훗, 여우 귀는 못 속이지! 다음엔 꼭 이겨 봐."])
+
+
+func talk_live2d_director() -> void:
+	await say("librarian", [
+		"안녕하세요! 저는 Live2D 백스테이지 스튜디오 디렉터예요.",
+		"이곳에서는 Cubism 5 캐릭터와의 교감, 컷씬 시어터, 리듬 라이브 콘서트를 즐길 수 있어요!",
+	])
+	if await ask("librarian", "Live2D 백스테이지 스튜디오에 입장할까요?", ["스튜디오 입장", "다음에 올게요"]) == 0:
+		await open_screen("res://scenes/live2d/live2d_studio.tscn")

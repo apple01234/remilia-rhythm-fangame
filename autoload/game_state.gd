@@ -57,6 +57,22 @@ var map_id := ""
 var cell := Vector2i.ZERO
 var facing := Vector2i.DOWN
 var playtime := 0.0 # 초
+## Live2D 캐릭터 교감도 (char_id -> {"level": int, "xp": int})
+var live2d_bonds: Dictionary = {}
+## 시청한 Live2D 컷씬 id 목록
+var cutscenes_seen: Array = []
+
+# Live2D 설정
+## 0 = 하이브리드 (스토리 리그 우선), 1 = 전체 Cubism .moc3
+var live2d_cast_mode: int = 0
+## 대화창 우측 Live2D 스탠딩 버스트업 표시
+var live2d_dialogue_bust: bool = true
+## 전투 RUSH x5 / 보스 기믹 / 피니시 Live2D 컷인 배너 표시
+var live2d_battle_cutin: bool = true
+## 사용자 커스텀 Live2D 매핑 (char_id -> .model3.json 경로)
+var live2d_custom_map: Dictionary = {}
+## 타이틀 화면 파트너 Live2D 모델 id
+var live2d_title_model: String = "mao"
 
 # 리듬게임 설정 (DJMAX Respect V / EZ2ON Reboot:R 필수 옵션)
 ## 오디오 싱크 보정값(ms). 양수면 노트가 더 늦게 내려온다.
@@ -139,6 +155,10 @@ func _import_old_save() -> void:
 
 func _ready() -> void:
 	_import_old_save()
+	load_settings()
+
+
+func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		audio_offset_ms = cfg.get_value("audio", "offset_ms", 0.0)
@@ -175,6 +195,11 @@ func _ready() -> void:
 		if typeof(saved_keys) == TYPE_ARRAY and saved_keys.size() == 4:
 			custom_4k_keys = PackedInt32Array([int(saved_keys[0]), int(saved_keys[1]), int(saved_keys[2]), int(saved_keys[3])])
 		post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", 0)), 0, POST_FX_MODES.size() - 1)
+		live2d_cast_mode = clampi(int(cfg.get_value("live2d", "cast_mode", 0)), 0, 1)
+		live2d_dialogue_bust = bool(cfg.get_value("live2d", "dialogue_bust", true))
+		live2d_battle_cutin = bool(cfg.get_value("live2d", "battle_cutin", true))
+		var tm := String(cfg.get_value("live2d", "title_model", "mao")).strip_edges()
+		live2d_title_model = tm if not tm.is_empty() else "mao"
 	apply_volume()
 	apply_audio_device()
 	apply_fps()
@@ -210,6 +235,10 @@ func save_settings() -> void:
 	cfg.set_value("play", "key_preset", key_preset)
 	cfg.set_value("play", "custom_4k_keys", Array(custom_4k_keys))
 	cfg.set_value("play", "post_fx_mode", post_fx_mode)
+	cfg.set_value("live2d", "cast_mode", live2d_cast_mode)
+	cfg.set_value("live2d", "dialogue_bust", live2d_dialogue_bust)
+	cfg.set_value("live2d", "battle_cutin", live2d_battle_cutin)
+	cfg.set_value("live2d", "title_model", live2d_title_model)
 	cfg.save(SETTINGS_PATH)
 	apply_volume()
 	apply_audio_device()
@@ -356,6 +385,48 @@ func reset() -> void:
 	cell = Vector2i.ZERO
 	facing = Vector2i.DOWN
 	playtime = 0.0
+	live2d_bonds = {}
+	cutscenes_seen = []
+
+
+func mark_cutscene_seen(id: String) -> void:
+	if id.is_empty():
+		return
+	if not id in cutscenes_seen:
+		cutscenes_seen.append(id)
+
+
+func has_seen_cutscene(id: String) -> bool:
+	return id in cutscenes_seen
+
+
+func get_bond(char_id: String) -> Dictionary:
+	var raw = live2d_bonds.get(char_id, null)
+	var level := 1
+	var xp := 0
+	if typeof(raw) == TYPE_DICTIONARY:
+		level = clampi(int(raw.get("level", 1)), 1, 10)
+		xp = maxi(0, int(raw.get("xp", 0)))
+	var next_xp := level * 100
+	if level >= 10:
+		xp = mini(xp, next_xp)
+	return {"level": level, "xp": xp, "next_xp": next_xp}
+
+
+func add_bond_xp(char_id: String, gain_xp: int) -> Dictionary:
+	var cur := get_bond(char_id)
+	var level := int(cur["level"])
+	var xp := int(cur["xp"]) + maxi(0, gain_xp)
+	var leveled_up := false
+	while level < 10 and xp >= level * 100:
+		xp -= level * 100
+		level += 1
+		leveled_up = true
+	var next_xp := level * 100
+	if level >= 10:
+		xp = mini(xp, next_xp)
+	live2d_bonds[char_id] = {"level": level, "xp": xp}
+	return {"level": level, "xp": xp, "next_xp": next_xp, "leveled_up": leveled_up}
 
 
 func flag(id: String) -> bool:
@@ -405,6 +476,8 @@ func save_game() -> bool:
 		"tier": tier, "records": records, "nickname": nickname, "varchive": varchive,
 		"map_id": map_id, "cell": [cell.x, cell.y], "facing": [facing.x, facing.y],
 		"playtime": playtime,
+		"live2d_bonds": live2d_bonds,
+		"cutscenes_seen": cutscenes_seen,
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -446,6 +519,21 @@ func load_game() -> bool:
 	var d: Array = data.get("facing", [0, 1])
 	facing = Vector2i(int(d[0]), int(d[1]))
 	playtime = float(data.get("playtime", 0.0))
+	var raw_bonds = data.get("live2d_bonds", {})
+	if typeof(raw_bonds) == TYPE_DICTIONARY:
+		for k in raw_bonds.keys():
+			var bv = raw_bonds[k]
+			if typeof(bv) == TYPE_DICTIONARY:
+				live2d_bonds[String(k)] = {
+					"level": clampi(int(bv.get("level", 1)), 1, 10),
+					"xp": maxi(0, int(bv.get("xp", 0))),
+				}
+	var raw_seen = data.get("cutscenes_seen", [])
+	if typeof(raw_seen) == TYPE_ARRAY:
+		for cs in raw_seen:
+			var cid := String(cs)
+			if not cid.is_empty() and not cid in cutscenes_seen:
+				cutscenes_seen.append(cid)
 	return true
 
 

@@ -40,6 +40,8 @@ const LINES := [
 	["", 0],
 	["- 플러그인 -", 26],
 	["Lit · Dialogue Manager · Controller Icons · Liquid2D · ScalableVectorShape2D", 18],
+	["Live2D Cubism 5 SDK (Live2D Inc.)", 20],
+	["GDCubism v0.10.0 (MizunagiKB, MIT License)", 20],
 	["", 0],
 	["", 0],
 	["플레이해 주셔서 감사합니다!", 30],

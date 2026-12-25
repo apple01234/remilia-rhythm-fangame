@@ -41,10 +41,13 @@ func talk_dj() -> void:
 			"다이아 동굴 입구 북쪽에 '가래떡 신전'도 열렸어. 롱노트 땡기면 거기도 들러 봐!",
 		])
 		return
-	await say("icedj", [
-		"손 굳기 전에 리듬 타. 174 BPM, 여기부턴 기믹 없이 순수 실력 승부야.",
-		"Reta 승급전, Cold Brew! 목표 정확도 88% 넘겨 봐.",
-	])
+	if not Cutscene.is_seen("ice_drop"):
+		await Cutscene.play("ice_drop")
+	else:
+		await say("icedj", [
+			"손 굳기 전에 리듬 타. 174 BPM, 여기부턴 기믹 없이 순수 실력 승부야.",
+			"Reta 승급전, Cold Brew! 목표 정확도 88% 넘겨 봐.",
+		])
 	if await ask("icedj", "바로 붙어 볼까?", ["시작!", "좀 있다가"]) != 0:
 		return
 	if not await battle("b09"):

@@ -42,13 +42,7 @@ func on_enter() -> void:
 	if flag("met_lion"):
 		return
 	await wait(0.4)
-	await narrate(["...", "따뜻한 이불 냄새가 난다."])
-	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"이제 좀 정신 들어? 래더 입구에 쓰러져 있길래 업고 왔어.",
-		"난 사돌이야. 다들 모여서 래더 돌리는 맛에 사는데, 요즘은 영 조용하네.",
-		"첫판 상대가 REMILIA였지? 여기선 그걸 ‘교통사고’라고 해.",
-		"요새 누가 올라가든 그렇게 돌려보내거든. 왜 그러는지는 아무도 몰라.",
-	], Cast.color_of("lion"), "lion", "silence")
+	await Cutscene.play("sadol_wake")
 	var i := await Dialogue.choose(Cast.name_of("lion"), "다시 올라가 볼 거지?", ["당연하지", "...조금 무서운데"], Cast.color_of("lion"), "lion", "silence")
 	if i == 0:
 		await Dialogue.show_lines(Cast.name_of("lion"), ["좋아! 그럼 나도 같이 갈래."], Cast.color_of("lion"), "lion", "showtime")

@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/live2d/cutscene_player.gd" id="1_player"]
+
+[node name="CutscenePlayer" type="CanvasLayer"]
+layer = 60
+process_mode = 3
+script = ExtResource("1_player")

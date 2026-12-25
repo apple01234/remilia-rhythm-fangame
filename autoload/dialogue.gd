@@ -8,6 +8,8 @@ signal _advanced
 signal _chosen(index: int)
 
 const CHARS_PER_SEC := 40.0
+const LIVE2D_ACTOR := preload("res://scenes/live2d/live2d_actor.tscn")
+const LIVE2D_REGISTRY := preload("res://data/live2d_registry.gd")
 
 var is_open := false
 ## 테스트용: 대사를 바로 넘긴다
@@ -20,6 +22,10 @@ var _prev_visible_chars := 0
 var _choice_panel := PanelContainer.new()
 var _choice_list := VBoxContainer.new()
 var _toast_box := VBoxContainer.new()
+var _bust_mount: Node2D = null
+var _bust_actor: Node2D = null
+var _bust_speaker_id := ""
+var _bust_lip := 0.0
 
 @onready var _box: Control = $Box
 @onready var _face: Panel = $Box/Face
@@ -59,11 +65,21 @@ func _ready() -> void:
 	_choice_list.add_theme_constant_override("separation", 6)
 	_choice_panel.add_child(_choice_list)
 	add_child(_choice_panel)
+	_bust_mount = Node2D.new()
+	_bust_mount.name = "Live2DBustMount"
+	_bust_mount.position = Vector2(1070, 560)
+	_bust_mount.visible = false
+	add_child(_bust_mount)
+	move_child(_bust_mount, 0)
 	_toast_box.position = Vector2(0, 16)
 	_toast_box.size = Vector2(1280, 0)
 	_toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast_box)
+
+
+func _exit_tree() -> void:
+	_clear_live2d_bust()
 
 
 func _expressive_portrait(speaker_id: String, text: String) -> Texture2D:
@@ -97,6 +113,7 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 		if expr != null:
 			_portrait = expr
 			_face.queue_redraw()
+		_update_live2d_bust_expr(line_str, mood)
 		_arrow.hide()
 		if _arrow_icon:
 			_arrow_icon.hide()
@@ -109,6 +126,7 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 		else:
 			await _advanced
 	_box.hide()
+	_hide_live2d_bust()
 	# 대화를 닫은 키 입력이 같은 프레임에 다시 조사로 처리되지 않도록 한 프레임 쉰다.
 	_release_active_field()
 	await get_tree().process_frame
@@ -128,6 +146,7 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	if expr != null:
 		_portrait = expr
 		_face.queue_redraw()
+	_update_live2d_bust_expr(question, mood)
 	_box.show()
 	_text.text = question
 	_text.visible_ratio = 1.0
@@ -160,6 +179,7 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	_choices = []
 	_choice_panel.hide()
 	_box.hide()
+	_hide_live2d_bust()
 	_release_active_field()
 	await get_tree().process_frame
 	is_open = false
@@ -213,6 +233,69 @@ func _set_speaker(speaker: String, face_color: Color, id: String, mood := "") ->
 	_look = Cast.get_person(id) if id != "" else {"body": face_color}
 	_face.queue_redraw()
 	_text.offset_left = 166.0 if _face.visible else 32.0
+	_show_live2d_bust(id, mood)
+
+
+func _show_live2d_bust(speaker_id: String, mood := "") -> void:
+	if _bust_mount == null:
+		return
+	if auto_advance or not GameState.live2d_dialogue_bust or speaker_id.is_empty() or not LIVE2D_REGISTRY.has_actor(speaker_id):
+		_hide_live2d_bust()
+		return
+	if _bust_actor == null or not is_instance_valid(_bust_actor) or _bust_speaker_id != speaker_id:
+		_clear_live2d_bust()
+		_bust_speaker_id = speaker_id
+		_bust_actor = LIVE2D_ACTOR.instantiate() as Node2D
+		_bust_mount.add_child(_bust_actor)
+		_bust_actor.call("setup_character", speaker_id, "", 420.0, -1)
+	_bust_mount.visible = true
+	_bust_mount.modulate.a = 1.0
+	_bust_lip = 0.0
+	_update_live2d_bust_expr("", mood)
+
+
+func _update_live2d_bust_expr(text: String, mood := "") -> void:
+	if _bust_actor == null or not is_instance_valid(_bust_actor) or not _bust_mount.visible:
+		return
+	var expr := "normal"
+	match mood.to_lower():
+		"showtime", "cheer": expr = "cheer"
+		"angry", "battle": expr = "angry"
+		"shock": expr = "shock"
+		"sad": expr = "sad"
+		"blush": expr = "blush"
+		"smug": expr = "smug"
+		"smile": expr = "smile"
+		_:
+			if text.contains("화났") or text.contains("각오") or text.contains("덤벼"):
+				expr = "angry"
+			elif text.contains("?") and text.contains("!"):
+				expr = "shock"
+			elif text.contains("고마워") or text.contains("반가워") or text.contains("최고") or text.contains("축하"):
+				expr = "smile"
+			elif text.contains("쇼타임") or text.contains("월척") or text.contains("승급"):
+				expr = "cheer"
+			elif text.contains("미안") or text.contains("아쉽") or text.contains("슬프"):
+				expr = "sad"
+	_bust_actor.call("set_expression", expr)
+
+
+func _hide_live2d_bust() -> void:
+	_bust_lip = 0.0
+	if _bust_actor != null and is_instance_valid(_bust_actor):
+		_bust_actor.call("set_lip_sync", 0.0)
+		_bust_actor.call("set_speaking", false)
+	if _bust_mount != null:
+		_bust_mount.visible = false
+
+
+func _clear_live2d_bust() -> void:
+	if _bust_actor != null and is_instance_valid(_bust_actor):
+		_bust_actor.queue_free()
+	_bust_actor = null
+	_bust_speaker_id = ""
+	if _bust_mount != null:
+		_bust_mount.visible = false
 
 
 func _draw_face() -> void:
@@ -232,6 +315,9 @@ func _refresh_choices() -> void:
 
 
 func _process(delta: float) -> void:
+	if _bust_actor != null and is_instance_valid(_bust_actor) and _bust_mount != null and _bust_mount.visible:
+		_bust_lip = move_toward(_bust_lip, 0.0, delta * 5.2)
+		_bust_actor.call("set_lip_sync", _bust_lip)
 	if not _box.visible or not _choices.is_empty():
 		return
 	_blip_cooldown = maxf(0.0, _blip_cooldown - delta)
@@ -241,6 +327,7 @@ func _process(delta: float) -> void:
 		var shown := int(floor(_text.visible_ratio * total))
 		if shown > _prev_visible_chars:
 			_prev_visible_chars = shown
+			_bust_lip = clampf(0.42 + 0.48 * absf(sin(float(shown) * 1.4)), 0.0, 0.95)
 			if _blip_cooldown <= 0.0 and not auto_advance:
 				Game.play_sfx("dialogue_blip", -8.0, randf_range(0.95, 1.07))
 				_blip_cooldown = 0.055

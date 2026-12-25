@@ -44,17 +44,9 @@ func on_enter() -> void:
 
 func meet_remilia() -> void:
 	turn(field.player, Vector2i.UP)
-	await say("remilia", [
-		"첫판부터 나랑 잡혔네?",
-		"아직 손도 덜 풀린 것 같은데. 맛보기로 한 판만 버텨 봐.",
-	])
+	await Cutscene.play("prologue_intro")
 	await battle("b01")
-	await narrate(["...", "눈앞이 하얘졌다.", "판정선을 뒤덮은 붉은 노트만 어렴풋이 기억난다."])
-	await say("remilia", [
-		"어라, 벌써 끝났네.",
-		"손 풀고 다시 올라와. 기다릴게.",
-	])
-	await narrate(["바닥에 떨어진 블랙박스에 녹화 표시가 깜빡인다."])
+	await Cutscene.play("prologue_after")
 	await go("lion_house", "@", Vector2i.DOWN)
 
 
