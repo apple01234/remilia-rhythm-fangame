@@ -57,4 +57,4 @@ func talk_dj() -> void:
 		"끝까지 안 식네. 솔직히 좀 놀랐다.",
 		"다이아 동굴이랑 가래떡 신전 게이트 열어 뒀어. 편할 때 가 봐.",
 	])
-	unmark("icedj")
+	await return_after_win("snowfield_1")

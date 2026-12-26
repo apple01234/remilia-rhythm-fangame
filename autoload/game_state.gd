@@ -508,6 +508,9 @@ func load_game() -> bool:
 	reset()
 	flags = data.get("flags", {})
 	items = _int_values(data.get("items", {}))
+	# 예전 세이브에는 우편 보상으로 포인트만 지급됐다.
+	if flag("mail_reward") and not items.has("mail_thanks"):
+		items["mail_thanks"] = 1
 	vars = _int_values(data.get("vars", {}))
 	points = int(data.get("points", 0))
 	options_owned = data.get("options_owned", [])

@@ -71,5 +71,6 @@ func ending() -> void:
 	set_flag("cleared")
 	await open_screen("res://scenes/ending/credits.tscn")
 	if await ask("system", "클리어 기록을 저장하고 타이틀로 갈까?", ["저장하고 타이틀로", "저장 안 하고 타이틀로"]) == 0:
+		await go("castle_gate", "+")
 		Game.save()
 	await Game.to_title()

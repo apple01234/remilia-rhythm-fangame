@@ -959,8 +959,9 @@ void RhythmPlayfield::_draw() {
 					draw_clipped_circle(this, cx, head_y, circ_r, clip_y, c);
 				} else if (head_y >= hide_y) {
 					// 노트 하단 엣지를 정확히 head_y 에 맞춰 배속이 변해도 판정선과 싱크가 어긋나지 않게 한다.
-					draw_rect(Rect2(x + 4, head_y - 14.0, w - 8, 14.0), c);
-					draw_rect(Rect2(x + 4, head_y - 14.0, w - 8, 3.0), c_hi);
+					constexpr double bar_height = 22.0;
+					draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, bar_height), c);
+					draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, 3.0), c_hi);
 					draw_rect(Rect2(x + 4, head_y - 3.0, w - 8, 3.0), Color(1, 1, 1, 0.85));
 					draw_rect(Rect2(x + 4, head_y - 6.0, w - 8, 3.0), c_lo);
 				}

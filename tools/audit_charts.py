@@ -240,17 +240,17 @@ def audit_all() -> int:
 
             if tr["tier"].startswith(("STEP", "GROOVE")):
                 last_press = [-10000] * 4
-                hand_end = [-1, -1]
+                hand_ready = [-1, -1]
                 jumps = 0
                 prev_t = -1
                 for t, lane, tail in notes:
                     if t - last_press[lane] < bac.STEP_GROOVE_REPEAT_MS:
                         errs.append(f"Rapid repeat on lane {lane + 1} at {t}ms")
-                    if t < hand_end[lane // 2] or t == last_press[lane ^ 1]:
-                        errs.append(f"Same-hand chord or tap during hold at {t}ms")
+                    if t < hand_ready[lane // 2]:
+                        errs.append(f"Same-hand chord or tap during hold/release at {t}ms")
                     jumps += t == prev_t
                     prev_t = last_press[lane] = t
-                    hand_end[lane // 2] = tail
+                    hand_ready[lane // 2] = tail + (bac.LN_RELEASE_GAP_MS if tail > t else 1)
                 if tr["tier"] == "STEP 1" and jumps:
                     errs.append("STEP 1 should use only single notes")
                 elif tr["tier"] != "STEP 1" and not jumps:

@@ -160,6 +160,14 @@ func expect_map(id: String) -> void:
 	check(field().map_id == id, "맵 %s (지금 %s)" % [id, field().map_id])
 
 
+func expect_return(region: String) -> void:
+	await expect_map(region)
+	check(me() == mark("+"), "%s 게이트 앞에 도착" % region)
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.SAVE_PATH))
+	check(saved != null and saved.map_id == region and Vector2i(int(saved.cell[0]), int(saved.cell[1])) == me()
+		and int(saved.tier) == GameState.tier and GameState._int_values(saved.items) == GameState.items, "귀환 위치와 보상 저장")
+
+
 ## 래더 게이트로 이동
 func gate_to(region_map: String) -> void:
 	var names := []
@@ -205,6 +213,7 @@ func run() -> void:
 	await talk_mark("&")
 	await talk_mark("9") # 광산 수습생
 	check(GameState.won("b02"), "b02 광산 수습생")
+	await expect_return("town")
 	await step_on(mark(">"))
 	await expect_map("mine_entrance")
 
@@ -242,9 +251,7 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b03") and GameState.tier == 1, "b03 광산 반장, Iron 승급")
-	for i in 4:
-		await step_on(mark("<"))
-	await expect_map("mine_entrance")
+	await expect_return("mine_entrance")
 	await talk_mark("1")
 	check(GameState.flag("lunch_done"), "도시락 퀘스트")
 	await gate_to("town")
@@ -273,12 +280,11 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b04") and GameState.tier == 2, "b04 렉카 기사, Bronze 승급")
-	for i in 3:
-		await step_on(mark("<"))
-	await expect_map("highway_1")
+	await expect_return("highway_1")
 	await gate_to("town")
 	await talk_mark("_")
 	check(GameState.won("b05"), "b05 사돌이")
+	await expect_return("town")
 
 	# Silver
 	await gate_to("lake_shore")
@@ -307,9 +313,7 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b06") and GameState.tier == 3, "b06 낚시꾼, Silver 승급")
-	for i in 3:
-		await step_on(mark("<"))
-	await expect_map("lake_shore")
+	await expect_return("lake_shore")
 
 	# Gold
 	await gate_to("market")
@@ -339,16 +343,14 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b07") and GameState.tier == 4 and GameState.items.has("arena_ticket"), "b07 상인 조합장, Gold 승급, 참가권")
-	await step_on(Vector2i(7, 7))
-	await expect_map("market")
+	await expect_return("market")
 	await gate_to("town")
 	await step_on(Vector2i(22, 4))
 	await expect_map("arena")
 	await talk_mark("4")
 	await talk_mark("1")
 	check(GameState.won("b08"), "b08 트기장 챔피언")
-	await step_on(Vector2i(7, 9))
-	await expect_map("town")
+	await expect_return("town")
 
 	# Platinum
 	await gate_to("snowfield_1")
@@ -370,12 +372,12 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b09") and GameState.tier == 5, "b09 빙결 DJ, Platinum 승급")
-	await step_on(mark("<"))
-	await expect_map("snow_cave")
-	await step_on(mark("<"))
-	await expect_map("snowfield_2")
-	await step_on(mark("<"))
-	await expect_map("snowfield_1")
+	await expect_return("snowfield_1")
+
+	await gate_to("noodle_temple")
+	await talk_mark("1")
+	check(GameState.won("b13"), "b13 가래떡 신전")
+	await expect_return("noodle_temple")
 
 	# Diamond
 	await gate_to("cave_1")
@@ -404,18 +406,7 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b10") and GameState.tier == 6 and GameState.items.has("tower_pass"), "b10 룰렛 마술사, Diamond 승급")
-	await step_on(mark("<"))
-	await expect_map("cave_3")
-	await hit(Vector2i(13, 4), Vector2i(13, 5))
-	await hit(Vector2i(9, 5), Vector2i(9, 6))
-	await hit(Vector2i(5, 1), Vector2i(6, 1))
-	await step_on(mark("<"))
-	await expect_map("cave_2")
-	await pad_to("9", "3")
-	await pad_to("7", "1")
-	await step_on(mark("<"))
-	await expect_map("cave_1")
-	await talk_mark("2")
+	await expect_return("cave_1")
 
 	# Master
 	await gate_to("tower_1")
@@ -453,6 +444,7 @@ func run() -> void:
 	await talk_mark("2")
 	await talk_mark("1")
 	check(GameState.won("b11") and GameState.tier == 7 and GameState.items.has("scarlet_key"), "b11 탑 관리자, Master 승급")
+	await expect_return("tower_1")
 
 	# Grand Master
 	await gate_to("castle_gate")
@@ -490,7 +482,7 @@ func run() -> void:
 	var won := 0
 	for id in Battles.ALL:
 		won += 1 if GameState.won(id) else 0
-	check(won == 11 and not GameState.won("b01"), "이긴 전투 11판 + 프롤로그 강제 패배 = 12판")
+	check(won == 12 and not GameState.won("b01"), "스토리 11승과 가래떡 신전 클리어, 프롤로그 강제 패배")
 	# 이 테스트는 마을 미니게임(느긋한 판정, 콤보 부스터)과 룰렛(랜덤)을 건너뛴다
 	var expected := ["tough", "mirror", "fade", "fast", "heal", "onelife"]
 	var missing := expected.filter(func(o): return not GameState.options_owned.has(o))
@@ -502,17 +494,20 @@ func run() -> void:
 	GameState.reset()
 	await Game.continue_game()
 	await idle()
-	check(field().map_id == "throne" and GameState.flag("cleared") and GameState.points == saved_points and GameState.tier == 8, "클리어 세이브 이어하기")
+	check(field().map_id == "castle_gate" and me() == mark("+") and GameState.flag("cleared") and GameState.points == saved_points and GameState.tier == 8, "클리어 세이브 이어하기")
 
-	# 클리어 뒤: 걸어서 성을 나가 우편과 아기 사자 보상을 받는다
+	# 클리어 뒤: 성 입구에서 마을로 돌아가 우편과 아기 사자 보상을 받는다
 	check(MapScript.cubs_found() == MapScript.CUBS.size() and MapScript.mail_done() == MapScript.MAIL.size(), "아기 사자 %d마리, 편지 %d통" % [MapScript.cubs_found(), MapScript.mail_done()])
-	for m in ["castle_library", "castle_gallery", "castle_hall", "castle_gate"]:
-		await step_on(mark("<"))
-		await expect_map(m)
 	await gate_to("town")
 	var before := GameState.points
 	await talk_mark("0")
 	check(GameState.flag("mail_reward") and GameState.points == before + 200 and not GameState.items.has("letters"), "우편 배달 보상 200 P")
+	check(GameState.items.get("mail_thanks") == 1, "감사의 표시 지급")
+	await talk_mark("0")
+	check(GameState.points == before + 200 and GameState.items.get("mail_thanks") == 1, "우편 보상 중복 방지")
+	GameState.items.erase("mail_thanks")
+	check(Game.save() and GameState.load_game() and GameState.items.get("mail_thanks") == 1
+		and GameState.points == before + 200, "구버전 세이브에 누락된 감사의 표시만 복구")
 	await step_on(Vector2i(4, 4))
 	await expect_map("lion_house")
 	before = GameState.points

@@ -306,6 +306,12 @@ func battle(id: String) -> bool:
 	return false
 
 
+## 승리 대사와 보상 지급이 끝난 뒤 지역 입구에서 저장한다.
+func return_after_win(region: String) -> void:
+	await go(region, "+")
+	Game.autosave()
+
+
 func go(map: String, to: Variant, facing := Vector2i.DOWN) -> void:
 	await Game.change_map(map, to, facing)
 

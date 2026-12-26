@@ -57,4 +57,4 @@ func talk_wrecker() -> void:
 		"REMILIA가 왜 문을 닫았는지, 위에 가면 알 수 있겠지.",
 		"아, 사돌이가 널 찾더라. 마을에 가 봐.",
 	])
-	unmark("wrecker")
+	await return_after_win("highway_1")

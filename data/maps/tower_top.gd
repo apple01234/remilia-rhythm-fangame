@@ -60,6 +60,5 @@ func talk_keeper() -> void:
 		"이 열쇠로 스칼렛 성 정문을 열어라. 가서 못다 한 승부를 끝내고 와.",
 	])
 	give_item("scarlet_key")
-	unmark("keeper")
-	place_gate()
+	await return_after_win("tower_1")
 	Dialogue.toast("래더 게이트에 스칼렛 성이 열렸다!")

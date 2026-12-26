@@ -128,7 +128,7 @@ func talk_postman() -> void:
 	set_flag("mail_reward")
 	unmark("postman")
 	take_item("letters")
-	give_points(200)
+	await _give_reward({"points": 200, "item": "mail_thanks"})
 
 
 func calibration_terminal() -> void:
@@ -170,9 +170,8 @@ func talk_trainee() -> void:
 	if not await battle("b02"):
 		return
 	await say("trainee", ["와, 손 진짜 빠르시네요.", "약속대로 길 열어 둘게요. 반장님도 만만치 않으니 조심하세요!"])
+	await return_after_win("town")
 	Dialogue.toast("고철 광산으로 가는 길이 열렸다!")
-	for a in field.actors_at(at("9")):
-		remove(a)
 
 
 func talk_elder() -> void:
@@ -269,8 +268,8 @@ func lion_battle() -> void:
 		"크, 손맛 제대로네! 몸 좀 풀렸지?",
 		"게이트에 은빛 호수 열렸어. 어서 가자!",
 	], Cast.color_of("lion"), "lion", "showtime")
+	await return_after_win("town")
 	Dialogue.toast("래더 게이트에 은빛 호수가 열렸다!")
-	unmark("lion")
 
 
 func talk_luna() -> void:

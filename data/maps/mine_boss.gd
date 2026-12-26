@@ -56,5 +56,5 @@ func talk_foreman() -> void:
 		"어쩌다 그 녀석이 직접 길까지 막게 됐을까.",
 		"구릿빛 고속도로로 가는 래더 게이트를 열어 두마.",
 	])
+	await return_after_win("mine_entrance")
 	Dialogue.toast("래더 게이트에 구릿빛 고속도로가 열렸다!")
-	unmark("foreman")

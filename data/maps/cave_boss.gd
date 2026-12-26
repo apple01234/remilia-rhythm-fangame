@@ -52,4 +52,4 @@ func talk_magician() -> void:
 		"이건 마스터의 탑 출입증이야. 래더가 왜 막혔는지는 탑 관리자한테 직접 들어 봐.",
 	])
 	give_item("tower_pass")
-	unmark("magician")
+	await return_after_win("cave_1")

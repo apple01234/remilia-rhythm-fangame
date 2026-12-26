@@ -61,4 +61,4 @@ func talk_guild() -> void:
 		"래더가 막히고 장사도 영 시원찮았는데, 이제 좀 북적이겠어.",
 		"트기장 챔피언을 이기면 백금 설원 길이 열릴 거다.",
 	])
-	unmark("guild")
+	await return_after_win("market")

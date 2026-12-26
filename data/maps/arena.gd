@@ -91,6 +91,7 @@ func talk_champ() -> void:
 	await Cutscene.play("arena_victory")
 	await _give_reward({"option": "tough"})
 	await say("arena_host", ["새 챔피언 탄생! 백금 설원으로 가는 래더 게이트가 열렸습니다!"])
+	await return_after_win("town")
 	Dialogue.toast("래더 게이트에 백금 설원이 열렸다!")
 
 

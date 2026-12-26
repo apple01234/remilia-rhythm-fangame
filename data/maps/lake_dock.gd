@@ -58,4 +58,4 @@ func talk_fisher() -> void:
 		"그때 그러더군. 지는 건 괜찮은데, 재미없는 판이 제일 싫다고.",
 		"황금 시장으로 가는 래더 게이트를 열어 두마.",
 	])
-	unmark("fisher")
+	await return_after_win("lake_shore")
