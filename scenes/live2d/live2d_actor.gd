@@ -98,28 +98,22 @@ func _clear_actor() -> void:
 	_last_hit_area_id = ""
 
 
-func setup_character(char_id: String, force_cubism_id: String = "", target_height: float = 540.0, cast_mode_override: int = -1) -> bool:
+func setup_character(char_id: String, force_cubism_id: String = "", target_height: float = 540.0, _cast_mode_override: int = -1) -> bool:
 	_clear_actor()
 	_char_id = char_id
 	_target_height = maxf(64.0, target_height)
 
-	var cast_mode := cast_mode_override
 	var custom_map := {}
 	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
 	if gs != null:
-		if cast_mode < 0:
-			var raw_mode = gs.get("live2d_cast_mode")
-			cast_mode = int(raw_mode) if raw_mode != null else 0
 		var raw_map = gs.get("live2d_custom_map")
 		if typeof(raw_map) == TYPE_DICTIONARY:
 			custom_map = raw_map
-	if cast_mode < 0:
-		cast_mode = 0
 
 	var lookup_id := force_cubism_id if force_cubism_id != "" else char_id
-	_entry = _REGISTRY.resolve_entry(lookup_id, cast_mode, custom_map)
+	_entry = _REGISTRY.resolve_entry(lookup_id, 0, custom_map)
 
-	# Preserve story metadata when forcing a specific Cubism model for a story character
+	# Preserve story metadata when forcing a specific custom Cubism model for a story character
 	if force_cubism_id != "" and char_id != force_cubism_id and _REGISTRY.STORY_CAST.has(char_id):
 		var story_meta: Dictionary = _REGISTRY.STORY_CAST[char_id]
 		_entry["story_id"] = char_id
@@ -132,7 +126,7 @@ func setup_character(char_id: String, force_cubism_id: String = "", target_heigh
 	if str(_entry.get("mode", "rig")) == "cubism" and ClassDB.class_exists("GDCubismUserModel"):
 		ok = _setup_cubism_model(str(_entry.get("model3", "")))
 		if not ok:
-			# Fallback gracefully to 2.5D rig if a custom/native model fails to initialize
+			# Fallback gracefully to 2.5D rig if a custom model fails to initialize
 			_clear_actor()
 			var fallback_tex := _REGISTRY.resolve_rig_texture(char_id)
 			if fallback_tex != "":
@@ -141,14 +135,8 @@ func setup_character(char_id: String, force_cubism_id: String = "", target_heigh
 		var tex_path := str(_entry.get("rig_texture", ""))
 		if tex_path == "":
 			tex_path = _REGISTRY.resolve_rig_texture(char_id)
-		ok = _setup_mesh_rig(tex_path)
-		if not ok and ClassDB.class_exists("GDCubismUserModel"):
-			var fb_id := str(_entry.get("cubism_fallback", "mao"))
-			var fb_entry: Dictionary = _REGISTRY.CUBISM_MODELS.get(fb_id, _REGISTRY.CUBISM_MODELS["mao"])
-			_entry["model3"] = fb_entry.get("model3", "")
-			_entry["expression_map"] = fb_entry.get("expression_map", {})
-			_entry["motion_map"] = fb_entry.get("motion_map", {})
-			ok = _setup_cubism_model(str(_entry["model3"]))
+		if tex_path != "":
+			ok = _setup_mesh_rig(tex_path)
 
 	if ok:
 		set_expression("normal")

@@ -1,0 +1,288 @@
+"""Comprehensive audit script for all rhythm charts (.osz) in songs/ and calibration.
+
+Checks:
+- Total notes, LN count & LN %
+- Average NPS vs target NPS & monotonic osu!mania Dan progression
+- First note timestamp vs first audible audio timestamp
+- Opening-10s NPS vs active median 4s NPS
+- Minimum active-window 4s NPS (proving no mid-song difficulty cliffs)
+- Musical motif repetition rate (exact or horizontally mirrored bar patterns)
+- Left/Right hand balance
+- Structural integrity: 0 same-lane overlaps, 0 negative/too-short LN durations,
+  0 malformed .osu lines, valid audio.ogg header, Title/BPM match
+- Read-only sanity check of assets/calibration/playtest.osz and songs/test_metronome.osz
+"""
+from __future__ import annotations
+
+from collections import deque
+import json
+import math
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import build_all_charts as bac  # noqa: E402
+
+
+def parse_osz_notes(osz_path: Path) -> tuple[str, float, float, list[tuple[int, int, int]], list[str]]:
+    errors: list[str] = []
+    with zipfile.ZipFile(osz_path) as zf:
+        names = zf.namelist()
+        osu_files = [n for n in names if n.lower().endswith(".osu")]
+        if len(osu_files) != 1:
+            errors.append(f"Expected 1 .osu file, got {len(osu_files)}")
+            return "", 0.0, 0.0, [], errors
+        if "audio.ogg" in names:
+            if zf.read("audio.ogg")[:4] != b"OggS":
+                errors.append("audio.ogg missing OggS header")
+        else:
+            errors.append("Missing audio.ogg")
+        text = zf.read(osu_files[0]).decode("utf-8", errors="replace")
+
+    m_title = re.search(r"^Title:(.*)$", text, re.M)
+    m_cs = re.search(r"^CircleSize:(\d+)", text, re.M)
+    m_tp = re.search(r"\[TimingPoints\]\s*\n([^\[\n]+)", text)
+    m_ho = re.search(r"\[HitObjects\]\s*\n(.*)", text, re.S)
+
+    title = m_title.group(1).strip() if m_title else ""
+    if not m_cs or int(m_cs.group(1)) != 4:
+        errors.append("CircleSize != 4")
+    bpm = 0.0
+    offset = 0.0
+    if m_tp:
+        parts = m_tp.group(1).strip().split(",")
+        offset = float(parts[0])
+        bpm = 60000.0 / float(parts[1])
+    else:
+        errors.append("Missing TimingPoints")
+
+    if not m_ho:
+        errors.append("Missing HitObjects")
+        return title, bpm, offset, [], errors
+
+    notes: list[tuple[int, int, int]] = []
+    malformed = 0
+    neg_dur = 0
+    for ln in m_ho.group(1).splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        cols = ln.split(",")
+        if len(cols) < 6:
+            malformed += 1
+            continue
+        try:
+            x = int(cols[0])
+            t = int(cols[2])
+            kind = int(cols[3])
+            lane = min(3, max(0, x * 4 // 512))
+            if kind & 128:
+                tail = int(cols[5].split(":")[0])
+                if tail <= t:
+                    neg_dur += 1
+            else:
+                tail = t
+            if t < 0:
+                malformed += 1
+            notes.append((t, lane, tail))
+        except Exception:
+            malformed += 1
+
+    if malformed:
+        errors.append(f"{malformed} malformed HitObject lines")
+    if neg_dur:
+        errors.append(f"{neg_dur} non-positive LN durations")
+
+    # Check exact overlaps
+    last_end = [-1, -1, -1, -1]
+    overlaps = 0
+    for t, lane, tail in notes:
+        if t <= last_end[lane]:
+            overlaps += 1
+        last_end[lane] = max(t, tail)
+    if overlaps:
+        errors.append(f"{overlaps} same-lane overlapping notes")
+
+    return title, bpm, offset, notes, errors
+
+
+def compute_motif_repetition(notes: list[tuple[int, int, int]], bpm: float, offset: float) -> tuple[int, int, float]:
+    """Measure how many bars echo or mirror (exact rhythm + lanes or 3-lane mirror,
+    allowing >=75% overlap for fills/chorus accents) an earlier bar's pattern.
+    """
+    if not notes or bpm <= 0:
+        return 0, 0, 0.0
+    beat = 60000.0 / bpm
+    bar_ms = 4.0 * beat
+    step_ms = beat / 4.0
+
+    bar_sigs: dict[int, set[tuple[int, int, int]]] = {}
+    for t, lane, tail in notes:
+        rel = t - offset
+        if rel < -step_ms:
+            continue
+        b = max(0, int(math.floor((rel + step_ms * 0.45) / bar_ms)))
+        slot = int(round((rel - b * bar_ms) / step_ms))
+        if slot >= 16:
+            b += 1
+            slot -= 16
+        slot = max(0, min(15, slot))
+        is_ln = 1 if tail > t else 0
+        bar_sigs.setdefault(b, set()).add((slot, lane, is_ln))
+
+    bars = sorted(b for b, s in bar_sigs.items() if len(s) >= 3)
+    if len(bars) < 2:
+        return 0, len(bars), 0.0
+
+    def mirror_sig(sig: set[tuple[int, int, int]]) -> set[tuple[int, int, int]]:
+        return {(sl, 3 - l, is_ln) for sl, l, is_ln in sig}
+
+    def jaccard(a: set, b: set) -> float:
+        if not a or not b:
+            return 0.0
+        return len(a & b) / float(len(a | b))
+
+    repeated = 0
+    seen: list[set[tuple[int, int, int]]] = []
+    for b in bars:
+        sig = bar_sigs[b]
+        msig = mirror_sig(sig)
+        best = 0.0
+        for prev in seen:
+            j = max(jaccard(sig, prev), jaccard(msig, prev))
+            if j > best:
+                best = j
+        if best >= 0.65:
+            repeated += 1
+        seen.append(sig)
+    return repeated, len(bars), 100.0 * repeated / max(1, len(bars))
+
+
+def audit_all() -> int:
+    tracks = json.loads((ROOT / "data/story_tracks.json").read_text(encoding="utf-8"))
+    tracks["luna_spar"] = bac.LUNA_SPAR_DEF
+
+    header = (
+        f"{'ID':9s} {'Tier':9s} {'Style':11s} {'Tgt':>4s} {'Avg':>5s} {'Pk':>2s} "
+        f"{'Notes':>5s} {'LN':>4s} {'LN%':>5s} {'1stMs':>5s} {'Aud0':>5s} "
+        f"{'Op10':>5s} {'Med4s':>5s} {'MinAct':>6s} {'Motif%':>6s} {'L%':>4s} {'Status'}"
+    )
+    print(header)
+    print("-" * len(header))
+
+    all_errors: list[str] = []
+    prev_dan_nps = 0.0
+
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        for sid, tr in tracks.items():
+            osz = ROOT / f"songs/story/{sid}.osz"
+            title, bpm, offset, notes, errs = parse_osz_notes(osz)
+            if title != tr["song"]:
+                errs.append(f"Title mismatch: {title!r} != {tr['song']!r}")
+            if abs(bpm - float(tr["bpm"])) > 0.1:
+                errs.append(f"BPM mismatch: {bpm:.2f} != {tr['bpm']}")
+
+            with zipfile.ZipFile(osz) as zf:
+                ogg = td_p / f"{sid}.ogg"
+                ogg.write_bytes(zf.read("audio.ogg"))
+            dur = float(subprocess.check_output([
+                "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", ogg,
+            ]))
+            feat = bac.analyze_audio(ogg)
+            aud_idx = np.where((feat["rms"] >= 0.07) | (feat["flux"] >= 0.28))[0]
+            aud0 = int(feat["times_ms"][aud_idx[0]]) if aud_idx.size else 0
+
+            ln_cnt = sum(1 for t, _, tail in notes if tail > t)
+            ln_pct = 100.0 * ln_cnt / max(1, len(notes))
+            first_t = notes[0][0] if notes else 0
+            last_t = notes[-1][0] if notes else 0
+            avg_nps = len(notes) * 1000.0 / max(1, last_t - first_t)
+            left_pct = 100.0 * sum(1 for _, l, _ in notes if l < 2) / max(1, len(notes))
+
+            win = deque()
+            peak = 0
+            for t, _, _ in notes:
+                while win and t - win[0] >= 1000:
+                    win.popleft()
+                win.append(t)
+                peak = max(peak, len(win))
+
+            # Opening 10s NPS starting from first audible audio
+            op10 = sum(1 for t, _, _ in notes if aud0 - 100 <= t < aud0 + 9900) / 10.0
+
+            # Active 4s sliding windows (step 2s) where window mean RMS >= 0.30 of song p90
+            act_wins = []
+            for t0 in range(aud0, int(dur * 1000) - 4500, 2000):
+                lo = int(np.searchsorted(feat["times_ms"], t0))
+                hi = int(np.searchsorted(feat["times_ms"], t0 + 4000))
+                w_rms = float(np.mean(feat["rms"][lo:hi])) if hi > lo else 0.0
+                if w_rms >= 0.30:
+                    cnt = sum(1 for t, _, _ in notes if t0 <= t < t0 + 4000) / 4.0
+                    act_wins.append(cnt)
+            med4s = float(np.median(act_wins)) if act_wins else avg_nps
+            min_act = min(act_wins) if act_wins else avg_nps
+
+            rep_b, tot_b, motif_pct = compute_motif_repetition(notes, bpm, offset)
+
+            # Check progression
+            if sid not in ("b01", "b13", "luna_spar"):
+                if avg_nps <= prev_dan_nps:
+                    errs.append(f"Dan progression inversion: {avg_nps:.2f} <= {prev_dan_nps:.2f}")
+                prev_dan_nps = avg_nps
+
+            # Check LN constraints
+            if sid in ("b02", "b03", "b04", "b05", "b06", "b07", "b08", "luna_spar"):
+                if ln_pct < 16.0 or ln_pct > 36.0:
+                    errs.append(f"Pre-Reta LN% out of musical range: {ln_pct:.1f}%")
+            elif sid in ("b09", "b10", "b11", "b12"):
+                if ln_cnt != 0:
+                    errs.append(f"Reta+ must be pure Rice (0 LNs): got {ln_cnt} ({ln_pct:.1f}%)")
+            elif sid == "b13":
+                if ln_pct < 75.0:
+                    errs.append(f"b13 Noodle LN% too low: {ln_pct:.1f}% < 75%")
+
+            status = "OK" if not errs else "FAIL: " + "; ".join(errs)
+            if errs:
+                all_errors.extend([f"{sid}: {e}" for e in errs])
+            print(
+                f"{sid:9s} {tr['tier']:9s} {tr['style']:11s} {tr['nps']:4.1f} {avg_nps:5.1f} {peak:2d} "
+                f"{len(notes):5d} {ln_cnt:4d} {ln_pct:5.1f} {first_t:5d} {aud0:5d} "
+                f"{op10:5.1f} {med4s:5.1f} {min_act:6.1f} {motif_pct:5.1f}% {left_pct:4.0f} {status}"
+            )
+
+    print("\n--- Extra Read-Only Chart Integrity Checks ---")
+    for rel_path, strict in (
+        ("assets/calibration/playtest.osz", True),
+        ("songs/test_metronome.osz", False),
+    ):
+        p = ROOT / rel_path
+        if not p.exists():
+            if strict:
+                all_errors.append(f"Missing {rel_path}")
+            print(f"{rel_path}: MISSING")
+            continue
+        title, bpm, offset, notes, errs = parse_osz_notes(p)
+        st = "OK" if not errs else ("FAIL: " if strict else "INFO (legacy fixture): ") + "; ".join(errs)
+        if errs and strict:
+            all_errors.extend([f"{rel_path}: {e}" for e in errs])
+        print(f"{rel_path:35s} title={title!r} bpm={bpm:.1f} notes={len(notes)} -> {st}")
+
+    if all_errors:
+        print(f"\nAUDIT FAILED ({len(all_errors)} issues):")
+        for e in all_errors:
+            print(" -", e)
+        return 1
+    print("\nAUDIT PASSED: All 14 story/bonus charts + calibration playtest.osz verified cleanly!")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(audit_all())

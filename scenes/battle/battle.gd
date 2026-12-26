@@ -19,6 +19,7 @@ const COMBO_MILESTONE := 50
 ## 승패를 가른 일격 뒤, 결과창이 뜨기까지 보여 주는 시간(초)
 const BLOW_TIME := 0.7
 const RESUME_COUNT := 3.0
+const PERFECT_WINDOW_MS := 48.0
 const HIT_FLASH := preload("res://scenes/fx/hit_flash.gdshader")
 const LIVE2D_ACTOR := preload("res://scenes/live2d/live2d_actor.tscn")
 const LIVE2D_REGISTRY := preload("res://data/live2d_registry.gd")
@@ -128,6 +129,7 @@ var _active_gimmick: Dictionary = {}
 var _gimmick_time_left := 0.0
 var _gimmick_flash := 0.0
 var _clear_acc := 80.0
+var _total_judgements := 1
 var _settings_dirty := false
 var _cached_banner_style: StyleBoxFlat = null
 var _enemy_hp_penalty := 0.0
@@ -265,6 +267,7 @@ func _ready() -> void:
 	if not playfield.start(chart):
 		_show_error("오디오(FMOD)를 시작하지 못했어요. 출력 창의 오류를 확인해 주세요.")
 		return
+	_total_judgements = maxi(1, playfield.get_max_judgments())
 	if playfield.get_failed_sound_count() > 0:
 		push_warning("소리 파일 %d개를 읽지 못했습니다: %s" % [playfield.get_failed_sound_count(), path])
 	enemy_max_hp = 100.0
@@ -433,9 +436,9 @@ func _recompute_enemy_hp() -> void:
 	if _judged_count <= 0:
 		enemy_hp = 100.0
 		return
-	var acc := get_accuracy()
-	var ratio := clampf(acc / maxf(_clear_acc, 1.0), 0.0, 1.0)
-	enemy_hp = clampf((1.0 - ratio) * 100.0 + _enemy_hp_penalty, 0.0, 100.0)
+	var target_sum := maxf(1.0, float(_total_judgements) * (_clear_acc / 100.0))
+	var progress := clampf(_accuracy_sum / target_sum, 0.0, 1.0)
+	enemy_hp = clampf((1.0 - progress) * 100.0 + _enemy_hp_penalty, 0.0, 100.0)
 
 
 func _update_stats() -> void:
@@ -1342,8 +1345,9 @@ func _draw_fx() -> void:
 		# 외곽 프레임 및 배경 트랙
 		_fx.draw_rect(Rect2(bar_x - 2, bar_y - 2, bar_w + 4, bar_h + 4), Color(0.05, 0.03, 0.09, 0.92))
 		_fx.draw_rect(Rect2(bar_x, bar_y, bar_w, bar_h), Color(0.11, 0.08, 0.17, 0.90))
-		# 색상 구간 (좌 FAST 청록 / 중앙 ±41.67ms PERFECT 금색 / 우 SLOW 진홍)
-		var sweet_half := (41.67 / 120.0) * (bar_w * 0.5)
+		# 색상 구간 (좌 FAST 청록 / 중앙 ±48ms PERFECT 금색 / 우 SLOW 진홍)
+		var perfect_ms := PERFECT_WINDOW_MS * playfield.judge_scale
+		var sweet_half := clampf((perfect_ms / 120.0) * (bar_w * 0.5), 4.0, bar_w * 0.45)
 		var mid_x := bar_x + bar_w * 0.5
 		_fx.draw_rect(Rect2(bar_x, bar_y + bar_h - 3.0, mid_x - sweet_half - bar_x, 3.0), Color(0.35, 0.85, 1.0, 0.65))
 		_fx.draw_rect(Rect2(mid_x - sweet_half, bar_y + bar_h - 3.0, sweet_half * 2.0, 3.0), Color(A.GOLD, 0.85))
@@ -1354,7 +1358,7 @@ func _draw_fx() -> void:
 			var err: float = clampf(raw_err / 120.0, -1.0, 1.0)
 			var alpha: float = clampf(1.0 - float(e[1]) / 2.2, 0.0, 1.0)
 			var mx := mid_x + err * (bar_w * 0.5)
-			var col := A.GOLD if absf(raw_err) <= 41.67 else (Color(0.45, 0.88, 1.0) if raw_err < 0.0 else A.RED)
+			var col := A.GOLD if absf(raw_err) <= perfect_ms else (Color(0.45, 0.88, 1.0) if raw_err < 0.0 else A.RED)
 			_fx.draw_rect(Rect2(mx - 1.5, bar_y - 1.0, 3.0, bar_h + 2.0), Color(col, alpha * 0.9))
 		# 중앙 기준선
 		_fx.draw_rect(Rect2(mid_x - 1.0, bar_y - 4.0, 2.0, bar_h + 8.0), Color(1.0, 0.95, 0.8, 0.95))
@@ -1362,7 +1366,7 @@ func _draw_fx() -> void:
 		if not _hit_errors.is_empty():
 			var ema_norm := clampf(_indicator_ema / 120.0, -1.0, 1.0)
 			var px := mid_x + ema_norm * (bar_w * 0.5)
-			var pcol := A.GOLD if absf(_indicator_ema) <= 41.67 else (Color(0.45, 0.90, 1.0) if _indicator_ema < 0.0 else A.RED)
+			var pcol := A.GOLD if absf(_indicator_ema) <= perfect_ms else (Color(0.45, 0.90, 1.0) if _indicator_ema < 0.0 else A.RED)
 			_fx.draw_colored_polygon(PackedVector2Array([
 				Vector2(px, bar_y - 1.0),
 				Vector2(px - 5.0, bar_y - 8.0),

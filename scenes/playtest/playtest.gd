@@ -21,6 +21,8 @@ var _rec_speed := GameState.DEFAULT_DISPLAY_SPEED
 var _rec_buffer := 256
 var _rec_shape := 0
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
+var _saved_bgm_id := ""
+var _saved_bgm_pos := 0.0
 
 var _title: Label
 var _status: Label
@@ -35,7 +37,9 @@ var _hud_info: Label
 
 
 func _ready() -> void:
-	Game.pause_music_for(self)
+	_saved_bgm_id = String(Game._bgm_id)
+	_saved_bgm_pos = Game._bgm.get_playback_position() if Game._bgm.playing else 0.0
+	Game.stop_bgm()
 	_saved_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_intro_shape = GameState.note_shape
@@ -100,7 +104,13 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_playfield):
+		_playfield.stop()
 	DisplayServer.window_set_vsync_mode(_saved_vsync)
+	if not _saved_bgm_id.is_empty():
+		Game.play_bgm(_saved_bgm_id)
+		if _saved_bgm_pos > 0.0 and Game._bgm.playing:
+			Game._bgm.seek(_saved_bgm_pos)
 
 
 func _refresh_intro_status() -> void:
@@ -119,6 +129,8 @@ func _process(delta: float) -> void:
 
 
 func _start_play() -> void:
+	if Game._bgm.playing or Game._showtime.playing:
+		Game.stop_bgm()
 	_phase = Phase.PLAYING
 	_errors.clear()
 	_frame_dts.clear()

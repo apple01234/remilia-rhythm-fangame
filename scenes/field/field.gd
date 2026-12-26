@@ -1007,18 +1007,29 @@ class _FieldAtmosphere extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		# 가장자리 비네트 (상·하·좌·우 계단형 프레임)
+		# 가장자리 비네트 (계단형 사각형 대신 부드러운 선형 그라디언트로 처리해 캐릭터 이마 위 줄무늬 방지)
 		if _vignette > 0.01:
-			var steps := 4
-			for i in steps:
-				var frac := float(steps - i) / float(steps)
-				var alpha := _vignette * frac * 0.42
-				var col := Color(0.04, 0.02, 0.08, alpha)
-				var t := 22.0 * (i + 1)
-				draw_rect(Rect2(0, 0, 1280, t * 0.45), col)
-				draw_rect(Rect2(0, 720 - t * 0.45, 1280, t * 0.45), col)
-				draw_rect(Rect2(0, 0, t * 0.55, 720), col)
-				draw_rect(Rect2(1280 - t * 0.55, 0, t * 0.55, 720), col)
+			var edge_a := clampf(_vignette * 0.34, 0.0, 0.35)
+			var c_edge := Color(0.04, 0.02, 0.08, edge_a)
+			var c_zero := Color(0.04, 0.02, 0.08, 0.0)
+			var vy := 36.0
+			var vx := 44.0
+			draw_polygon(
+				PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, vy), Vector2(0, vy)]),
+				PackedColorArray([c_edge, c_edge, c_zero, c_zero])
+			)
+			draw_polygon(
+				PackedVector2Array([Vector2(0, 720 - vy), Vector2(1280, 720 - vy), Vector2(1280, 720), Vector2(0, 720)]),
+				PackedColorArray([c_zero, c_zero, c_edge, c_edge])
+			)
+			draw_polygon(
+				PackedVector2Array([Vector2(0, 0), Vector2(vx, 0), Vector2(vx, 720), Vector2(0, 720)]),
+				PackedColorArray([c_edge, c_zero, c_zero, c_edge])
+			)
+			draw_polygon(
+				PackedVector2Array([Vector2(1280 - vx, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(1280 - vx, 720)]),
+				PackedColorArray([c_zero, c_edge, c_edge, c_zero])
+			)
 
 		if _fx == "spotlight":
 			var pulse := 0.045 + 0.025 * sin(_time * 2.2)

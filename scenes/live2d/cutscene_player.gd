@@ -690,19 +690,25 @@ func _trigger_fx(fx: String) -> void:
 
 func _update_cast_mode_badge() -> void:
 	var any_cubism := false
+	var any_layered := false
 	for s_key in _slots.keys():
 		var actor: Node2D = _slots[s_key]
-		if actor != null and is_instance_valid(actor) and bool(actor.call("is_cubism_native")):
-			any_cubism = true
-			break
-	if not any_cubism and _force_cast_mode == 1:
-		any_cubism = true
+		if actor != null and is_instance_valid(actor):
+			if bool(actor.call("is_cubism_native")):
+				any_cubism = true
+				break
+			var info: Dictionary = actor.call("get_model_info")
+			if bool(info.get("is_layered_rig", false)):
+				any_layered = true
 	if any_cubism:
-		_mode_badge.text = "Cubism 5 .moc3"
+		_mode_badge.text = "Custom Live2D"
 		_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(Color("#2a6f97")))
-	else:
-		_mode_badge.text = "Live2D Rig"
+	elif any_layered:
+		_mode_badge.text = "Live2D"
 		_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(_accent.darkened(0.18)))
+	else:
+		_mode_badge.text = "Story Stage"
+		_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(_accent.darkened(0.28)))
 
 
 func _set_backdrop(path: String) -> void:

@@ -2,13 +2,8 @@ extends CanvasLayer
 
 const SETTINGS := preload("res://scenes/settings/settings.tscn")
 const CREDITS := preload("res://scenes/ending/credits.tscn")
-const LIVE2D_STUDIO := preload("res://scenes/live2d/live2d_studio.tscn")
-const LIVE2D_ACTOR := preload("res://scenes/live2d/live2d_actor.tscn")
-const LIVE2D_REGISTRY := preload("res://data/live2d_registry.gd")
 const BACKGROUND := preload("res://assets/ui/title_bg.png")
 const A = preload("res://scenes/ui/arcade_theme.gd")
-
-const TITLE_PARTNERS := ["mao", "hiyori", "natori", "rice", "remilia", "luna"]
 
 var _buttons: Array[Button] = []
 var _busy := false
@@ -17,13 +12,6 @@ var _summary: Label
 var _has_save := false
 var _ready_done := false
 var _post_fx: Dictionary = {}
-var _actor_mount: Node2D = null
-var _actor: Node2D = null
-var _actor_id := "mao"
-var _partner_chip: Button = null
-var _speech_label: Label = null
-var _speech_timer := 0.0
-var _sway_time := 0.0
 
 
 func _ready() -> void:
@@ -36,7 +24,6 @@ func _ready() -> void:
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	add_child(bg)
 	_setup_vector_accents()
-	_setup_title_live2d()
 	_apply_post_fx()
 	GameState.post_fx_changed.connect(_apply_post_fx)
 	_has_save = GameState.has_save()
@@ -59,7 +46,7 @@ func _ready() -> void:
 	sub.add_theme_constant_override("shadow_offset_x", 2)
 	sub.add_theme_constant_override("shadow_offset_y", 2)
 
-	var btn_count := 7 if _has_save else 6
+	var btn_count := 6 if _has_save else 5
 	var panel := PanelContainer.new()
 	panel.position = Vector2(76, 636 - btn_count * 41 - 14)
 	panel.custom_minimum_size.x = 294
@@ -80,7 +67,6 @@ func _ready() -> void:
 	if _has_save:
 		_add("이어하기", _continue)
 	_add("시작하기", _new_game)
-	_add("Live2D 스튜디오", _live2d_studio)
 	_add("시청자 참여", _audience)
 	_add("설정", _settings)
 	_add("크레딧", _credits)
@@ -106,101 +92,9 @@ func _ready() -> void:
 	hint_bg.add_child(hint)
 
 
-func _setup_title_live2d() -> void:
-	_actor_mount = Node2D.new()
-	_actor_mount.position = Vector2(960, 620)
-	add_child(_actor_mount)
-	var saved_model := GameState.live2d_title_model
-	_actor_id = saved_model if LIVE2D_REGISTRY.has_actor(saved_model) else "mao"
-	_mount_title_actor(_actor_id)
-
-	_speech_label = A.text(self, "", Rect2(760, 56, 460, 54), 16, A.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_speech_label.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.11, 0.07, 0.18, 0.90), A.GOLD, 2))
-	_speech_label.visible = false
-
-	_partner_chip = Button.new()
-	_partner_chip.position = Vector2(944, 656)
-	_partner_chip.size = Vector2(304, 38)
-	_partner_chip.focus_mode = Control.FOCUS_NONE
-	_partner_chip.add_theme_font_size_override("font_size", 15)
-	_partner_chip.add_theme_color_override("font_color", A.GOLD)
-	_partner_chip.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.10, 0.06, 0.16, 0.90), A.CRIMSON, 2))
-	_partner_chip.add_theme_stylebox_override("hover", A.make_pixel_box(A.CRIMSON.darkened(0.35), A.GOLD, 2))
-	_partner_chip.add_theme_stylebox_override("pressed", A.make_pixel_box(A.CRIMSON, A.GOLD, 2))
-	_partner_chip.pressed.connect(_cycle_title_partner)
-	add_child(_partner_chip)
-	_update_partner_chip()
-
-
-func _mount_title_actor(char_id: String) -> void:
-	if _actor != null and is_instance_valid(_actor):
-		_actor.queue_free()
-		_actor = null
-	_actor_id = char_id
-	_actor = LIVE2D_ACTOR.instantiate() as Node2D
-	_actor_mount.add_child(_actor)
-	_actor.call("setup_character", _actor_id, "", 540.0, -1)
-	_actor.call("set_expression", "smile")
-	_actor.call("play_motion", "idle", true)
-	_update_partner_chip()
-
-
-func _partner_display_name(char_id: String) -> String:
-	if LIVE2D_REGISTRY.CUBISM_MODELS.has(char_id):
-		return String(LIVE2D_REGISTRY.CUBISM_MODELS[char_id]["name"]).split(" (")[0]
-	if LIVE2D_REGISTRY.STORY_CAST.has(char_id):
-		return String(LIVE2D_REGISTRY.STORY_CAST[char_id]["name"])
-	return char_id
-
-
-func _update_partner_chip() -> void:
-	if _partner_chip:
-		_partner_chip.text = "[Live2D: %s ⇄]" % _partner_display_name(_actor_id)
-
-
-func _cycle_title_partner() -> void:
-	var idx := TITLE_PARTNERS.find(_actor_id)
-	var next_id: String = TITLE_PARTNERS[(idx + 1) % TITLE_PARTNERS.size()]
-	GameState.live2d_title_model = next_id
-	GameState.save_settings()
-	_mount_title_actor(next_id)
-	_actor.call("play_motion", "greet", false)
-	_show_title_speech("안녕! %s(이)가 타이틀 파트너로 교대했어!" % _partner_display_name(next_id), 2.4)
-	Game.play_sfx("cursor", -5.0)
-
-
-func _show_title_speech(msg: String, dur := 2.4) -> void:
-	if _speech_label == null:
-		return
-	_speech_label.text = msg
-	_speech_label.visible = true
-	_speech_timer = dur
-	if _actor != null and is_instance_valid(_actor):
-		_actor.call("set_speaking", true)
-
-
-func _process(delta: float) -> void:
-	if _busy:
-		return
-	_sway_time += delta
-	if _actor_mount != null and is_instance_valid(_actor_mount):
-		_actor_mount.position.x = 960.0 + sin(_sway_time * 0.9) * 8.0
-		_actor_mount.position.y = 620.0 + sin(_sway_time * 1.4) * 3.0
-	if _speech_timer > 0.0:
-		_speech_timer -= delta
-		if _speech_timer <= 0.0:
-			if _speech_label:
-				_speech_label.visible = false
-			if _actor != null and is_instance_valid(_actor):
-				_actor.call("set_speaking", false)
-
-
 func _exit_tree() -> void:
 	if GameState.post_fx_changed.is_connected(_apply_post_fx):
 		GameState.post_fx_changed.disconnect(_apply_post_fx)
-	if _actor != null and is_instance_valid(_actor):
-		_actor.queue_free()
-	_actor = null
 
 
 func _apply_post_fx() -> void:
@@ -230,9 +124,6 @@ func _setup_vector_accents() -> void:
 		accent_root,
 		PackedVector2Array([Vector2(66, 290), Vector2(260, 290), Vector2(468, 288), Vector2(576, 276)]),
 		Color(A.GOLD, 0.45), 1.8)
-	PluginBridge.spawn_vector_ellipse(
-		accent_root, Vector2(960, 310), Vector2(360, 360),
-		Color(0.85, 0.12, 0.28, 0.06), Color(1.0, 0.35, 0.48, 0.22), 2.0)
 
 
 func _draw_mark(canvas: Control) -> void:
@@ -277,18 +168,6 @@ func _add(caption: String, action: Callable) -> void:
 func _input(event: InputEvent) -> void:
 	if _busy or event.is_echo():
 		return
-	if event is InputEventMouseMotion and _actor != null and is_instance_valid(_actor):
-		var nx := clampf((event.position.x - 960.0) / 360.0, -1.0, 1.0)
-		var ny := clampf((event.position.y - 310.0) / 300.0, -1.0, 1.0)
-		_actor.call("set_look_target", Vector2(nx, ny))
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var actor_rect := Rect2(760, 110, 400, 520)
-		if actor_rect.has_point(event.position) and _actor != null and is_instance_valid(_actor):
-			var local_pos := _actor.to_local(event.position)
-			var res: Dictionary = _actor.call("trigger_tap", local_pos)
-			_show_title_speech(String(res.get("line", "반가워!")), 2.5)
-			Game.play_sfx("cursor", -5.0)
-			return
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
 		for b in _buttons:
@@ -319,23 +198,6 @@ func _new_game() -> void:
 			_busy = false
 			return
 	Game.new_game()
-
-
-func _live2d_studio() -> void:
-	if _actor_mount:
-		_actor_mount.visible = false
-	if _speech_label:
-		_speech_label.visible = false
-	if _partner_chip:
-		_partner_chip.visible = false
-	await _overlay(LIVE2D_STUDIO)
-	if _actor_mount:
-		_actor_mount.visible = true
-	if _partner_chip:
-		_partner_chip.visible = true
-	var target_model := GameState.live2d_title_model
-	if LIVE2D_REGISTRY.has_actor(target_model) and target_model != _actor_id:
-		_mount_title_actor(target_model)
 
 
 func _audience() -> void:

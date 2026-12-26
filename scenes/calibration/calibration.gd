@@ -20,6 +20,8 @@ var _errors: Array[float] = []
 var _value := 0.0
 var _note := ""
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
+var _saved_bgm_id := ""
+var _saved_bgm_pos := 0.0
 var _tap_keys := GameState.active_4k_keys()
 var _result_ticks := 0
 
@@ -28,7 +30,9 @@ var _result_ticks := 0
 
 
 func _ready() -> void:
-	Game.pause_music_for(self)
+	_saved_bgm_id = String(Game._bgm_id)
+	_saved_bgm_pos = Game._bgm.get_playback_position() if Game._bgm.playing else 0.0
+	Game.stop_bgm()
 	# 전투와 같은 조건에서 재도록 수직 동기화를 끈다
 	_saved_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -68,7 +72,13 @@ func _build_key_icons() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_playfield):
+		_playfield.stop()
 	DisplayServer.window_set_vsync_mode(_saved_vsync)
+	if not _saved_bgm_id.is_empty():
+		Game.play_bgm(_saved_bgm_id)
+		if _saved_bgm_pos > 0.0 and Game._bgm.playing:
+			Game._bgm.seek(_saved_bgm_pos)
 
 
 func _start() -> void:
@@ -97,11 +107,12 @@ func _input(event: InputEvent) -> void:
 	# Z나 X로 박자를 치던 사람이 한 번 더 눌러 결과를 못 보고 저장하거나 닫지 않게 한다
 	if _tap_keys.has(key.physical_keycode) and Time.get_ticks_msec() - _result_ticks < 800:
 		return
+	var step := 10.0 if key.shift_pressed else 1.0
 	match key.physical_keycode:
 		KEY_LEFT:
-			_value -= 1.0
+			_value = clampf(_value - step, -250.0, 250.0)
 		KEY_RIGHT:
-			_value += 1.0
+			_value = clampf(_value + step, -250.0, 250.0)
 		KEY_R:
 			_start()
 			return

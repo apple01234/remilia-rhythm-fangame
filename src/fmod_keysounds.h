@@ -77,6 +77,7 @@ private:
 	double latency_sec = 0.0;
 	String error;
 	float volume = 1.0f;
+	bool paused_state = false;
 
 	// 클럭은 블록 단위로만 올라가므로, 블록 사이는 실제 시간으로 메운다.
 	mutable unsigned long long last_clock = 0;

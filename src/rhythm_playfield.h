@@ -80,7 +80,7 @@ public:
 	int get_note_skin() const { return note_skin; }
 	void set_key_beam(bool p_v) { key_beam = p_v; queue_redraw(); }
 	bool get_key_beam() const { return key_beam; }
-	void set_note_shape(int p_v) { note_shape = p_v; queue_redraw(); }
+	void set_note_shape(int p_v);
 	int get_note_shape() const { return note_shape; }
 
 	void _process(double p_delta) override;
@@ -157,6 +157,7 @@ private:
 	std::vector<Color> cached_hold_idle;
 
 	std::atomic<bool> poll_active{ false };
+	std::vector<bool> lane_polled;
 	std::thread poll_thread;
 	std::mutex poll_mutex;
 	std::vector<PollEvent> poll_events;

@@ -42,9 +42,9 @@ const DESCRIPTIONS := [
 	"게임 화면 해상도를 변경합니다. (기본 1920 x 1080)",
 	"전체화면 / 테두리 없는 창 / 창 모드를 선택합니다. (기본 전체화면)",
 	"최대 주사율(FPS)을 설정합니다. (기본 240 FPS, 60은 수직 동기화 사용)",
-	"메트로놈 박자에 맞춰 눌러 오디오 싱크(ms)를 맞춥니다. [Z]로 측정 화면을 열어요.",
+	"메트로놈 박자에 맞춰 눌러 오디오 싱크(ms)를 맞춥니다. ←→ 1ms 조정(Shift+←→ 10ms), [Z] 측정.",
 	"20초 동안 한 판 치면 싱크·배속·버퍼·노트 모양을 자동으로 맞춰 줍니다. [Z] 시작",
-	"노트가 보이는 위치만 미세하게 맞춥니다. (+면 늦게, -면 빨리 보여요)",
+	"노트가 보이는 위치만 미세하게 맞춥니다. ←→ 1ms 조정(Shift+←→ 10ms) (+면 늦게, -면 빨리)",
 	"DJMAX Respect V 공식 보정 배속이에요. (기본 6.0, 1.0~12.0)",
 	"4K 키 배치예요. ←→로 프리셋을 고르거나, [Z]를 눌러 키 4개를 직접 지정하세요.",
 	"노트 모양을 바형(BAR) 또는 써클(CIRCLE)로 바꿉니다. (기본 바형)",
@@ -58,7 +58,7 @@ const DESCRIPTIONS := [
 	"바형 FAST/SLOW 판정 인디케이터를 켜거나 끕니다.",
 	"전체 음량을 조절합니다.",
 	"노트 칠 때 나는 타격음 볼륨을 조절합니다. (싱크 조정 시 타격음 볼륨을 0%로 해주세요!!)",
-	"표준은 조명·빛 번짐이 켜지고, 아케이드 CRT는 오락실 화면처럼 보입니다. (기본 표준)",
+	"표준은 조명·빛 번짐이 켜지고, 아케이드 CRT는 오락실 화면처럼 보입니다. (기본 아케이드 CRT)",
 	"치지직 후원 금액별 패널티 리허설 설정을 엽니다.",
 	"설정을 저장하고 이전 화면으로 돌아갑니다.",
 ]
@@ -80,7 +80,9 @@ var _rebind_keys: PackedInt32Array = PackedInt32Array()
 
 # 반복 재생되는 가상의 4K 데모 노트: [시간(ms), 레인, 롱노트 끝(ms, 0이면 일반)]
 const DEMO_LOOP_MS := 4000.0
-const CIRCLE_LN_ARC_SEGS := 16
+const CIRCLE_LN_ARC_SEGS := 24
+const CIRCLE_FILL_SEGS := 36
+const PERFECT_WINDOW_MS := 48.0
 const DEMO_NOTES := [
 	[200.0, 0, 0.0],
 	[450.0, 1, 0.0],
@@ -180,9 +182,12 @@ func _process(delta: float) -> void:
 	_preview.queue_redraw()
 
 
-func _preview_lane_color(lane: int) -> Color:
+func _preview_lane_color(lane: int, is_circle := false) -> Color:
 	var outer := lane == 0 or lane == 3
-	match GameState.equipped_note_skin_index():
+	var skin_idx := GameState.equipped_note_skin_index()
+	if is_circle and skin_idx == 0:
+		return Color(1.0, 1.0, 1.0) if outer else Color(0.7765, 0.9843, 0.8235)
+	match skin_idx:
 		1: return Color(0.98, 0.92, 0.90) if outer else Color(0.95, 0.24, 0.38)
 		2: return Color(0.84, 0.96, 1.0) if outer else Color(0.32, 0.72, 1.0)
 		3: return Color(1.0, 0.95, 0.78) if outer else Color(1.0, 0.72, 0.22)
@@ -223,6 +228,14 @@ func _build_circle_ln_outline(cx: float, top_y: float, bot_y: float, r: float, r
 		pts.append(Vector2(cx + r * cos(a), top_y + r * sin(a)))
 	if has_span:
 		pts.append(Vector2(cx + r, bot_y))
+	return pts
+
+
+func _build_circle_polygon(cx: float, cy: float, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(CIRCLE_FILL_SEGS):
+		var a := TAU * (float(i) / float(CIRCLE_FILL_SEGS))
+		pts.append(Vector2(cx + r * cos(a), cy + r * sin(a)))
 	return pts
 
 
@@ -291,21 +304,28 @@ func _draw_clipped_polyline(pts: PackedVector2Array, min_y: float, color: Color,
 		_preview.draw_polyline(run, color, width, true)
 
 
-func _draw_circle_long_note(cx: float, raw_tail_y: float, body_bottom: float, clip_y: float, circ_r: float, is_holding: bool, body_col: Color, hi_col: Color, outline_col: Color) -> void:
+func _draw_clipped_circle(cx: float, cy: float, r: float, clip_y: float, col: Color) -> void:
+	if cy + r <= clip_y:
+		return
+	if cy - r >= clip_y:
+		_preview.draw_circle(Vector2(cx, cy), r, col, true, -1.0, true)
+		return
+	var poly := _clip_polygon_below_y(_build_circle_polygon(cx, cy, r), clip_y)
+	if poly.size() >= 3:
+		_preview.draw_colored_polygon(poly, col)
+
+
+func _draw_circle_long_note(cx: float, raw_tail_y: float, body_bottom: float, clip_y: float, circ_r: float) -> void:
 	if body_bottom <= clip_y or body_bottom <= raw_tail_y:
 		return
-	var cap_r := circ_r * 0.80
-	var body_poly := _clip_polygon_below_y(_build_circle_ln_polygon(cx, raw_tail_y, body_bottom, cap_r, is_holding), clip_y)
+	var cap_r := circ_r
+	var body_col := Color(0.50, 0.52, 0.55, 0.92)
+	var border_col := Color(0.76, 0.78, 0.82, 0.95)
+	var body_poly := _clip_polygon_below_y(_build_circle_ln_polygon(cx, raw_tail_y, body_bottom, cap_r, false), clip_y)
 	if body_poly.size() >= 3:
 		_preview.draw_colored_polygon(body_poly, body_col)
-	var core_r := cap_r * 0.46
-	var core_poly := _clip_polygon_below_y(_build_circle_ln_polygon(cx, raw_tail_y, body_bottom, core_r, is_holding), clip_y)
-	if core_poly.size() >= 3:
-		_preview.draw_colored_polygon(core_poly, Color(hi_col, 0.34 if is_holding else 0.22))
-	var outer_line := _build_circle_ln_outline(cx, raw_tail_y, body_bottom, cap_r + 1.0, is_holding)
-	_draw_clipped_polyline(outer_line, clip_y, Color(outline_col, 0.85 if is_holding else 0.65), 1.5)
-	var rim_line := _build_circle_ln_outline(cx, raw_tail_y, body_bottom, cap_r - 0.5, is_holding)
-	_draw_clipped_polyline(rim_line, clip_y, Color(hi_col, 0.92 if is_holding else 0.72), 1.7)
+	var border_line := _build_circle_ln_outline(cx, raw_tail_y, body_bottom, cap_r - 0.7, false)
+	_draw_clipped_polyline(border_line, clip_y, border_col, 1.6)
 
 
 func _draw_preview() -> void:
@@ -317,7 +337,7 @@ func _draw_preview() -> void:
 	var w := lane_w / 4.0
 	var judge_y := (600.0 + GameState.judge_line_offset) * sx
 	var is_circle := GameState.note_shape == 1 or GameState.equipped_note_skin == "note_circle_prism"
-	var circ_r := minf(w * 0.36, 24.0)
+	var circ_r := w * 0.45
 
 	# 배경 (BGA + BGA DIM 실시간 반영)
 	_preview.draw_rect(Rect2(0, 0, pw, ph), Color(0.05, 0.03, 0.09))
@@ -328,32 +348,34 @@ func _draw_preview() -> void:
 
 	# 레인 프레임 + 배경 + 키빔
 	_preview.draw_rect(Rect2(x0 - 5, 0, lane_w + 10, ph), A.BORDER)
-	var line_col := Color(0.30, 0.20, 0.25)
+	var line_col := Color(0.20, 0.19, 0.23) if is_circle else Color(0.30, 0.20, 0.25)
+	var lane_idle := Color(0.045, 0.04, 0.055, 0.96) if is_circle else Color(0.11, 0.07, 0.11, 0.94)
+	var lane_lit := Color(0.13, 0.10, 0.14, 0.96) if is_circle else Color(0.24, 0.10, 0.16, 0.94)
 	for lane in 4:
 		var x := x0 + lane * w
-		var lc := _preview_lane_color(lane)
+		var lc := _preview_lane_color(lane, is_circle)
 		var g: float = _preview_glow[lane]
-		var bg := Color(0.11, 0.07, 0.11, 0.94).lerp(Color(0.24, 0.10, 0.16, 0.94), g if GameState.key_beam else 0.0)
+		var bg := lane_idle.lerp(lane_lit, g if GameState.key_beam else 0.0)
 		_preview.draw_rect(Rect2(x, 0, w, ph), bg)
 		if GameState.key_beam and g > 0.01:
 			for i in 5:
 				var fade := 1.0 - float(i) / 5.0
-				_preview.draw_rect(Rect2(x, judge_y - (i + 1) * 28.0, w, 28.0), Color(lc, 0.34 * fade * fade * g))
+				_preview.draw_rect(Rect2(x, judge_y - (i + 1) * 28.0, w, 28.0), Color(lc, (0.22 if is_circle else 0.34) * fade * fade * g))
 		_preview.draw_line(Vector2(x, 0), Vector2(x, ph), line_col, 1.5)
 	_preview.draw_line(Vector2(x0 + lane_w, 0), Vector2(x0 + lane_w, ph), line_col, 1.5)
 
-	# 판정선 (BAR는 상단 엣지 = judge_y)
+	# 판정선 (BAR는 상단 엣지 = judge_y, CIRCLE은 깔끔한 원형 링 수용체)
 	var skin_idx := GameState.equipped_note_skin_index()
 	var jcol := Color(0.55, 0.92, 1.0) if skin_idx == 2 else (Color(0.95, 0.38, 0.88) if skin_idx == 4 else A.GOLD)
 	if is_circle:
-		_preview.draw_rect(Rect2(x0, judge_y - 1.5, lane_w, 3.0), Color(jcol, 0.35))
 		for lane in 4:
 			var rc := Vector2(x0 + (lane + 0.5) * w, judge_y)
-			var lc := _preview_lane_color(lane)
-			var g: float = _preview_glow[lane] if GameState.key_beam else 0.0
-			_preview.draw_circle(rc, circ_r + 1.0, Color(0.06, 0.04, 0.09, 0.9))
-			_preview.draw_circle(rc, circ_r - 1.5, Color(0.14, 0.10, 0.18, 0.92).lerp(lc, g * 0.45))
-			_preview.draw_arc(rc, circ_r, 0.0, TAU, 24, lc.lerp(Color(1, 1, 1), g * 0.45), 2.5, true)
+			var lc := _preview_lane_color(lane, true)
+			var g: float = _preview_glow[lane]
+			var interior := Color(0.03, 0.03, 0.04, 0.94).lerp(lc, g)
+			var ring_col := Color(0.45, 0.46, 0.49, 0.95).lerp(lc, g)
+			_preview.draw_circle(rc, circ_r - 0.8, interior, true, -1.0, true)
+			_preview.draw_arc(rc, circ_r - 1.0, 0.0, TAU, 36, ring_col, 2.2, true)
 	else:
 		_preview.draw_rect(Rect2(x0, judge_y, lane_w, 5.0), jcol)
 		_preview.draw_rect(Rect2(x0, judge_y, lane_w, 2.0), Color(1, 1, 1, 0.9))
@@ -362,7 +384,6 @@ func _draw_preview() -> void:
 	var spd := GameState.scroll_speed * sx
 	var hide_y := judge_y * GameState.lane_cover
 	var clip_y := maxf(0.0, hide_y)
-	var c_outline := Color(0.07, 0.04, 0.11, 0.95)
 	var t := _preview_time - GameState.visual_offset_ms
 	for note in DEMO_NOTES:
 		var dt := fmod(float(note[0]) - t + DEMO_LOOP_MS * 2.0, DEMO_LOOP_MS)
@@ -372,34 +393,33 @@ func _draw_preview() -> void:
 		var lane := int(note[1])
 		var end_ms := float(note[2])
 		var is_ln := end_ms > float(note[0])
-		var is_holding := is_ln and head_y >= judge_y
+		var raw_tail_y := judge_y - (dt + (end_ms - float(note[0]))) * spd if is_ln else head_y
+		var is_holding := is_ln and head_y >= judge_y and raw_tail_y <= judge_y
 		var x := x0 + lane * w
 		var cx := x + w * 0.5
-		var lc := _preview_lane_color(lane)
+		var lc := _preview_lane_color(lane, is_circle)
 		var c_hi := lc.lightened(0.6)
-		var c_lo := lc.darkened(0.35)
 		if is_ln:
-			var raw_tail_y := judge_y - (dt + (end_ms - float(note[0]))) * spd
 			var body_b := judge_y if is_holding else head_y
 			var hc := Color(lc.lightened(0.25), 0.85) if is_holding else Color(lc, 0.52)
 			if is_circle:
-				if raw_tail_y < ph:
-					_draw_circle_long_note(cx, raw_tail_y, body_b, clip_y, circ_r, is_holding, hc, c_hi, c_outline)
+				if raw_tail_y < ph and body_b > clip_y:
+					_draw_circle_long_note(cx, raw_tail_y, body_b, clip_y, circ_r)
+				if is_holding:
+					_draw_clipped_circle(cx, judge_y, circ_r, clip_y, lc)
 			else:
 				var tail_y := maxf(hide_y, raw_tail_y)
 				if body_b > tail_y and tail_y < ph:
 					_preview.draw_rect(Rect2(x + w * 0.24, tail_y, w * 0.52, body_b - tail_y), hc)
-		if is_holding or head_y < hide_y or head_y > judge_y + 18.0:
+		if is_holding:
 			continue
 		if is_circle:
-			var nc := Vector2(cx, head_y)
-			_preview.draw_circle(nc, circ_r + 1.5, c_outline)
-			_preview.draw_circle(nc, circ_r, lc)
-			_preview.draw_circle(nc, circ_r * 0.72, c_lo)
-			_preview.draw_circle(nc, circ_r * 0.56, c_hi)
-			_preview.draw_circle(nc + Vector2(-circ_r * 0.22, -circ_r * 0.22), circ_r * 0.16, Color(1, 1, 1, 0.85))
-			_preview.draw_arc(nc, circ_r * 0.90, 0.0, TAU, 24, c_hi, 1.5, true)
+			if head_y + circ_r < clip_y or head_y > judge_y + 18.0:
+				continue
+			_draw_clipped_circle(cx, head_y, circ_r, clip_y, lc)
 		else:
+			if head_y < hide_y or head_y > judge_y + 18.0:
+				continue
 			_preview.draw_rect(Rect2(x + 4, head_y - 11.0, w - 8, 11.0), lc)
 			_preview.draw_rect(Rect2(x + 4, head_y - 11.0, w - 8, 2.5), c_hi)
 			_preview.draw_rect(Rect2(x + 4, head_y - 2.5, w - 8, 2.5), Color(1, 1, 1, 0.85))
@@ -410,17 +430,20 @@ func _draw_preview() -> void:
 		_preview.draw_rect(Rect2(x0, 0, lane_w, cover_h), Color(0.06, 0.04, 0.10, 0.96))
 		_preview.draw_rect(Rect2(x0, cover_h - 3.0, lane_w, 3.0), A.CRIMSON)
 
-	# 키캡 표시
+	# 키캡 표시 (써클 스킨은 원형 수용체 아래에 겹치지 않도록 배치)
 	var key_names := GameState.active_4k_key_names()
 	var font: Font = ThemeDB.fallback_font
+	var key_base_y := (judge_y + circ_r + 6.0) if is_circle else (judge_y + 24.0)
 	for lane in 4:
 		var x := x0 + lane * w
-		var ky := judge_y + 24.0 + 2.5 * float(_preview_glow[lane])
-		var cap := Color(0.20, 0.14, 0.20).lerp(_preview_lane_color(lane), float(_preview_glow[lane]))
+		var ky := key_base_y + 2.5 * float(_preview_glow[lane])
+		var lc := _preview_lane_color(lane, is_circle)
+		var cap := Color(0.20, 0.14, 0.20).lerp(lc, float(_preview_glow[lane]))
 		_preview.draw_rect(Rect2(x + 8, ky, w - 16, 18), cap)
 		if font:
 			var kn := key_names[lane] if lane < key_names.size() else "?"
-			_preview.draw_string(font, Vector2(x, ky + 14), kn, HORIZONTAL_ALIGNMENT_CENTER, w, 13, Color.WHITE)
+			var txt_col := Color(0.08, 0.05, 0.10) if float(_preview_glow[lane]) > 0.5 else Color.WHITE
+			_preview.draw_string(font, Vector2(x, ky + 14), kn, HORIZONTAL_ALIGNMENT_CENTER, w, 13, txt_col)
 
 	# 콤보, 판정, 바형 인디케이터 위치 실시간 반영
 	var combo_y := clampf(170.0 + GameState.combo_y_offset, 30.0, 520.0)
@@ -437,7 +460,7 @@ func _draw_preview() -> void:
 		var bar_y := clampf(combo_y + 84.0 + GameState.indicator_y_offset, 40.0, 680.0) * sx
 		_preview.draw_rect(Rect2(bar_x - 2, bar_y - 2, bar_w + 4, bar_h + 4), Color(0.05, 0.03, 0.09, 0.92))
 		_preview.draw_rect(Rect2(bar_x, bar_y, bar_w, bar_h), Color(0.11, 0.08, 0.17, 0.90))
-		var sweet_half := (41.67 / 120.0) * (bar_w * 0.5)
+		var sweet_half := (PERFECT_WINDOW_MS / 120.0) * (bar_w * 0.5)
 		var mid_x := bar_x + bar_w * 0.5
 		_preview.draw_rect(Rect2(bar_x, bar_y + bar_h - 2.5, mid_x - sweet_half - bar_x, 2.5), Color(0.35, 0.85, 1.0, 0.7))
 		_preview.draw_rect(Rect2(mid_x - sweet_half, bar_y + bar_h - 2.5, sweet_half * 2.0, 2.5), Color(A.GOLD, 0.9))
@@ -506,7 +529,7 @@ func _refresh() -> void:
 	_list.add_item("해상도   ◀ %s ▶" % _resolution_label())
 	_list.add_item("화면 모드   ◀ %s ▶" % GameState.WINDOW_MODES[GameState.window_mode])
 	_list.add_item("최대 주사율 (FPS)   ◀ %s ▶" % _fps_label())
-	_list.add_item("오디오 싱크 보정   (현재 %+d ms)  [Z 측정]" % roundi(GameState.audio_offset_ms))
+	_list.add_item("오디오 싱크 보정   ◀ %+d ms ▶  [Z 측정]" % roundi(GameState.audio_offset_ms))
 	_list.add_item("플레이테스트 자동 설정   [Z 시작]")
 	_list.add_item("시각 판정 오프셋   ◀ %+d ms ▶" % roundi(GameState.visual_offset_ms))
 	_list.add_item("노트 배속 (SPEED)   ◀ %.1f ▶" % GameState.display_speed())
@@ -624,9 +647,11 @@ func _input(event: InputEvent) -> void:
 				fi = posmod((fi if fi >= 0 else 4) + dir, GameState.FPS_LIMITS.size())
 				GameState.max_fps = GameState.FPS_LIMITS[fi]
 			ROW_CALIBRATE:
-				GameState.audio_offset_ms = clampf(GameState.audio_offset_ms + dir * 5.0, -250.0, 250.0)
+				var offset_step := 10.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+				GameState.audio_offset_ms = clampf(GameState.audio_offset_ms + dir * offset_step, -250.0, 250.0)
 			ROW_VISUAL_OFFSET:
-				GameState.visual_offset_ms = clampf(GameState.visual_offset_ms + dir * 5.0, -100.0, 100.0)
+				var vis_step := 10.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+				GameState.visual_offset_ms = clampf(GameState.visual_offset_ms + dir * vis_step, -100.0, 100.0)
 			ROW_SPEED:
 				GameState.step_scroll_speed(dir)
 			ROW_KEY_BIND:

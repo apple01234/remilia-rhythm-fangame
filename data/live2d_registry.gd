@@ -4,164 +4,7 @@ class_name Live2DRegistry
 ##   - user://live2d/<id>/*.model3.json
 ##   - res://assets/live2d/custom/<id>/*.model3.json
 
-const CUBISM_MODELS := {
-	"mao": {
-		"id": "mao",
-		"name": "마오 (Live2D 스튜디오 MC)",
-		"title": "라이브 스튜디오 마법소녀 MC",
-		"role": "studio_mc",
-		"model3": "res://assets/live2d/cubism/Mao/Mao.model3.json",
-		"accent_color": Color(0.95, 0.42, 0.62),
-		"default_height": 540.0,
-		"expression_map": {
-			"normal": "exp_01",
-			"smile": "exp_02",
-			"smug": "exp_02",
-			"angry": "exp_08",
-			"shock": "exp_07",
-			"sad": "exp_05",
-			"battle": "exp_08",
-			"cheer": "exp_04",
-			"blush": "exp_06",
-		},
-		"motion_map": {
-			"idle": ["Idle", 0],
-			"tap": ["TapBody", 0],
-			"greet": ["TapBody", 1],
-			"attack": ["TapBody", 3],
-			"cheer": ["TapBody", 4],
-			"shock": ["TapBody", 5],
-		},
-		"reactions": {
-			"head": [
-				"모자 기울어지잖아~ 그래도 응원 고마워!",
-				"헤헤, 마법의 리듬 충전 완료!",
-				"스튜디오 조명보다 네 손길이 더 눈부시네!"
-			],
-			"body": [
-				"자, 다음 비트에 맞춰서 스타트!",
-				"마오의 특제 스테이지 이펙트, 준비됐지?",
-				"리듬감이 아주 살아있는걸!"
-			],
-			"greet": [
-				"안녕! Live2D 스튜디오 MC 마오야! 오늘도 완벽한 싱크로 가자!",
-				"Cubism 5 풀 리깅 모드로 인사할게! 반가워~"
-			],
-		},
-	},
-	"hiyori": {
-		"id": "hiyori",
-		"name": "히요리 (Live2D 게스트)",
-		"title": "상쾌한 리듬 게스트",
-		"role": "guest",
-		"model3": "res://assets/live2d/cubism/Hiyori/Hiyori.model3.json",
-		"accent_color": Color(0.36, 0.78, 0.98),
-		"default_height": 540.0,
-		"expression_map": {},
-		"motion_map": {
-			"idle": ["Idle", 0],
-			"tap": ["TapBody", 0],
-			"greet": ["Idle", 1],
-			"attack": ["TapBody", 0],
-			"cheer": ["Idle", 2],
-			"shock": ["Idle", 3],
-		},
-		"reactions": {
-			"head": [
-				"에헤헤, 리본 흐트러진다~",
-				"간지러워! 그래도 기분 좋네!",
-				"오늘 컨디션 최고인 것 같아!"
-			],
-			"body": [
-				"응! 언제든 같이 연주할 준비 됐어!",
-				"이 곡, 정말 들으면 들을수록 신나지 않아?",
-				"박자 놓치지 않게 내가 옆에서 응원할게!"
-			],
-			"greet": [
-				"안녕! Live2D 게스트 히요리야! 오늘 무대 같이 즐겨보자!",
-				"와아, 여기 무대 진짜 멋지다! 잘 부탁해~"
-			],
-		},
-	},
-	"natori": {
-		"id": "natori",
-		"name": "나토리 (Live2D 집사)",
-		"title": "완벽주의 라이브 집사",
-		"role": "butler",
-		"model3": "res://assets/live2d/cubism/Natori/Natori.model3.json",
-		"accent_color": Color(0.68, 0.56, 0.92),
-		"default_height": 540.0,
-		"expression_map": {
-			"normal": "Normal",
-			"smile": "Smile",
-			"smug": "exp_01",
-			"angry": "Angry",
-			"shock": "Surprised",
-			"sad": "Sad",
-			"battle": "exp_02",
-			"cheer": "exp_02",
-			"blush": "Blushing",
-		},
-		"motion_map": {
-			"idle": ["Idle", 0],
-			"tap": ["TapBody", 0],
-			"greet": ["TapBody", 1],
-			"attack": ["TapBody", 2],
-			"cheer": ["TapBody", 3],
-			"shock": ["TapBody", 4],
-		},
-		"reactions": {
-			"head": [
-				"흠, 안경과 머리 정돈을 흐트러뜨리시는군요.",
-				"신뢰의 표현으로 받아들이겠습니다. 고맙습니다.",
-				"격려 감사합니다. 최상의 템포로 보답하죠."
-			],
-			"body": [
-				"연주 준비는 언제나 완벽합니다. 지시만 내려주십시오.",
-				"정교한 박자 제어야말로 집사의 소양이지요.",
-				"홍차 한 잔과 함께 워밍업을 하시겠습니까?"
-			],
-			"greet": [
-				"환영합니다. Live2D 집사 나토리, 완벽한 무대를 보좌하겠습니다.",
-				"조율 완료입니다. 언제든 첫 마디를 시작하시지요."
-			],
-		},
-	},
-	"rice": {
-		"id": "rice",
-		"name": "라이스 (Live2D 수호자)",
-		"title": "신비로운 리듬의 수호자",
-		"role": "guardian",
-		"model3": "res://assets/live2d/cubism/Rice/Rice.model3.json",
-		"accent_color": Color(0.95, 0.80, 0.42),
-		"default_height": 540.0,
-		"expression_map": {},
-		"motion_map": {
-			"idle": ["Idle", 0],
-			"tap": ["TapBody", 0],
-			"greet": ["TapBody", 1],
-			"attack": ["TapBody", 2],
-			"cheer": ["TapBody", 1],
-			"shock": ["TapBody", 0],
-		},
-		"reactions": {
-			"head": [
-				"고요한 박동이 전해지는군요.",
-				"응, 수호자의 축복을 나누어 드리지요.",
-				"따뜻한 손길이네요. 고마워요."
-			],
-			"body": [
-				"리듬의 흐름이 흐트러지지 않도록 지켜보고 있어요.",
-				"자신만의 템포를 믿고 나아가세요.",
-				"어둠 속에서도 빛나는 음표가 보입니다."
-			],
-			"greet": [
-				"Live2D 수호자 라이스입니다. 당신의 리듬이 맑게 울리기를.",
-				"만나서 반갑습니다. 조용히, 하지만 힘차게 함께하겠습니다."
-			],
-		},
-	},
-}
+const CUBISM_MODELS := {}
 
 const STORY_CAST := {
 	"remilia": {
@@ -170,7 +13,6 @@ const STORY_CAST := {
 		"title": "홍마관의 스트리머 아가씨",
 		"accent_color": Color(0.85, 0.18, 0.34),
 		"rig_texture": "res://assets/live2d/rigs/remilia.png",
-		"cubism_fallback": "mao",
 		"reactions": {
 			"head": [
 				"흥, 프릴 모자 건드리면 가만 안 둔다?",
@@ -194,7 +36,6 @@ const STORY_CAST := {
 		"title": "사돌 마을의 파트너 사자",
 		"accent_color": Color(0.94, 0.72, 0.24),
 		"rig_texture": "res://assets/live2d/rigs/lion.png",
-		"cubism_fallback": "natori",
 		"reactions": {
 			"head": [
 				"크르릉~ 갈기 쓰다듬기 좋아! 기분 최고야!",
@@ -218,7 +59,6 @@ const STORY_CAST := {
 		"title": "사돌 마을의 귀여운 응원단장",
 		"accent_color": Color(1.0, 0.82, 0.40),
 		"rig_texture": "res://assets/live2d/rigs/cub.png",
-		"cubism_fallback": "hiyori",
 		"reactions": {
 			"head": [
 				"우와~ 기분 좋아!",
@@ -242,7 +82,6 @@ const STORY_CAST := {
 		"title": "은빛 머리의 라이벌 리듬 게이머",
 		"accent_color": Color(0.88, 0.28, 0.40),
 		"rig_texture": "res://assets/live2d/rigs/luna.png",
-		"cubism_fallback": "hiyori",
 		"reactions": {
 			"head": [
 				"잠깐, 갑자기 머리 만지지 마!",
@@ -266,7 +105,6 @@ const STORY_CAST := {
 		"title": "사돌 트기장의 무패 챔피언",
 		"accent_color": Color(0.32, 0.56, 0.92),
 		"rig_texture": "res://assets/live2d/rigs/champ.png",
-		"cubism_fallback": "natori",
 		"reactions": {
 			"head": [
 				"하하, 머플러랑 머리 만지는 건 팬서비스인가?",
@@ -290,7 +128,6 @@ const STORY_CAST := {
 		"title": "얼음 동굴의 쿨한 비트메이커",
 		"accent_color": Color(0.32, 0.86, 0.98),
 		"rig_texture": "res://assets/live2d/rigs/icedj.png",
-		"cubism_fallback": "hiyori",
 		"reactions": {
 			"head": [
 				"헤드셋 건드리면 EQ가 튄다고.",
@@ -314,7 +151,6 @@ const STORY_CAST := {
 		"title": "신출귀몰한 카지노 일루셔니스트",
 		"accent_color": Color(0.62, 0.34, 0.90),
 		"rig_texture": "res://assets/live2d/rigs/magician.png",
-		"cubism_fallback": "rice",
 		"reactions": {
 			"head": [
 				"실크햇 속에선 비둘기 대신 음표가 튀어나올지도?",
@@ -338,7 +174,6 @@ const STORY_CAST := {
 		"title": "홍마탑의 냉철한 수호자",
 		"accent_color": Color(0.76, 0.22, 0.32),
 		"rig_texture": "res://assets/live2d/rigs/keeper.png",
-		"cubism_fallback": "natori",
 		"reactions": {
 			"head": [
 				"…무례하군. 하지만 이번만은 눈감아주지.",
@@ -362,7 +197,6 @@ const STORY_CAST := {
 		"title": "쫄깃한 박자의 달인",
 		"accent_color": Color(0.95, 0.78, 0.32),
 		"rig_texture": "res://assets/live2d/rigs/noodle_master.png",
-		"cubism_fallback": "rice",
 		"reactions": {
 			"head": [
 				"허허허! 머리띠 비뚤어지겠구먼!",
@@ -386,7 +220,6 @@ const STORY_CAST := {
 		"title": "황금 광산의 든든한 현장 반장",
 		"accent_color": Color(0.95, 0.80, 0.22),
 		"rig_texture": "res://assets/live2d/rigs/foreman.png",
-		"cubism_fallback": "natori",
 		"reactions": {
 			"head": [
 				"안전모 똑바로 써라! 현장 기본이다!",
@@ -410,7 +243,6 @@ const STORY_CAST := {
 		"title": "고속도로의 질주 리듬 드라이버",
 		"accent_color": Color(0.95, 0.55, 0.14),
 		"rig_texture": "res://assets/live2d/rigs/wrecker.png",
-		"cubism_fallback": "natori",
 		"reactions": {
 			"head": [
 				"야야, 운전 중… 아니 대기 중에도 모자는 건드리지 마!",
@@ -434,7 +266,6 @@ const STORY_CAST := {
 		"title": "고요한 호수의 대어 사냥꾼",
 		"accent_color": Color(0.32, 0.68, 0.56),
 		"rig_texture": "res://assets/live2d/rigs/fisher.png",
-		"cubism_fallback": "rice",
 		"reactions": {
 			"head": [
 				"쉬이~ 물고기 도망가겠네.",
@@ -458,7 +289,6 @@ const STORY_CAST := {
 		"title": "황금 저울의 카리스마 조합장",
 		"accent_color": Color(0.84, 0.68, 0.24),
 		"rig_texture": "res://assets/live2d/rigs/guild.png",
-		"cubism_fallback": "natori",
 		"reactions": {
 			"head": [
 				"허허, 거래 상대를 그렇게 대하는 건 새로운 전략인가?",
@@ -480,11 +310,22 @@ const STORY_CAST := {
 
 
 static func has_actor(char_id: String) -> bool:
-	return CUBISM_MODELS.has(char_id) or STORY_CAST.has(char_id) or scan_custom_models().has(char_id)
+	return STORY_CAST.has(char_id) or scan_custom_models().has(char_id)
+
+
+static func has_genuine_live2d(char_id: String) -> bool:
+	## True ONLY for characters with a genuine decomposed Live2D rig (remilia, luna)
+	## or a user-provided custom Cubism .moc3 model. Pixel-only story characters return false.
+	if char_id.is_empty():
+		return false
+	if scan_custom_models().has(char_id):
+		return true
+	var manifest_path := "res://assets/live2d/rigs/%s/rig.userdata3.json" % char_id
+	return ResourceLoader.exists(manifest_path) or FileAccess.file_exists(manifest_path)
 
 
 static func list_cubism_ids() -> Array:
-	return CUBISM_MODELS.keys()
+	return []
 
 
 static func list_story_ids() -> Array:
@@ -495,9 +336,6 @@ static func list_all_ids() -> Array:
 	var result: Array = []
 	for cid in STORY_CAST.keys():
 		result.append(cid)
-	for cid in CUBISM_MODELS.keys():
-		if not result.has(cid):
-			result.append(cid)
 	var custom := scan_custom_models()
 	for cid in custom.keys():
 		if not result.has(cid):
@@ -576,11 +414,9 @@ static func _build_custom_entry(char_id: String, model3_path: String, base_meta:
 	return entry
 
 
-static func resolve_entry(char_id: String, cast_mode: int = 0, custom_map: Dictionary = {}) -> Dictionary:
+static func resolve_entry(char_id: String, _cast_mode: int = 0, custom_map: Dictionary = {}) -> Dictionary:
 	## Resolves the rendering configuration for `char_id`.
-	## cast_mode:
-	##   0 = hybrid (prefers story 2.5D rig unless a custom .moc3 exists for char_id)
-	##   1 = force native Cubism .moc3 (uses custom .moc3 if present, else cubism_fallback)
+	## Prefers an explicit user-provided custom .moc3 if present, otherwise uses the story rig/sprite.
 	var discovered := scan_custom_models()
 	var merged_custom := discovered.duplicate()
 	for k in custom_map.keys():
@@ -593,60 +429,31 @@ static func resolve_entry(char_id: String, cast_mode: int = 0, custom_map: Dicti
 		var base := {}
 		if STORY_CAST.has(char_id):
 			base = STORY_CAST[char_id]
-		elif CUBISM_MODELS.has(char_id):
-			base = CUBISM_MODELS[char_id]
 		return _build_custom_entry(char_id, str(merged_custom[char_id]), base)
 
-	# 2. Direct built-in Cubism model id.
-	if CUBISM_MODELS.has(char_id):
-		var c_entry: Dictionary = CUBISM_MODELS[char_id].duplicate(true)
-		c_entry["mode"] = "cubism"
-		c_entry["is_custom"] = false
-		return c_entry
-
-	# 3. Story cast member.
+	# 2. Story cast member.
 	if STORY_CAST.has(char_id):
 		var s_entry: Dictionary = STORY_CAST[char_id].duplicate(true)
-		if cast_mode == 1:
-			var fb_id: String = str(s_entry.get("cubism_fallback", "mao"))
-			var fb: Dictionary = CUBISM_MODELS.get(fb_id, CUBISM_MODELS["mao"]).duplicate(true)
-			fb["story_id"] = char_id
-			fb["story_name"] = s_entry.get("name", char_id)
-			fb["name"] = s_entry.get("name", fb.get("name", char_id))
-			fb["title"] = s_entry.get("title", fb.get("title", ""))
-			fb["accent_color"] = s_entry.get("accent_color", fb.get("accent_color", Color.WHITE))
-			fb["reactions"] = s_entry.get("reactions", fb.get("reactions", {}))
-			fb["mode"] = "cubism"
-			fb["cubism_fallback"] = fb_id
-			fb["is_custom"] = false
-			return fb
 		s_entry["mode"] = "rig"
 		s_entry["rig_texture"] = resolve_rig_texture(char_id)
 		s_entry["default_height"] = 540.0
 		s_entry["is_custom"] = false
 		return s_entry
 
-	# 4. Unknown character fallback: try rig texture, else Mao native Cubism.
+	# 3. Unknown character fallback: try rig/battle/portrait texture.
 	var tex_path := resolve_rig_texture(char_id)
-	if tex_path != "" and cast_mode == 0:
-		return {
-			"id": char_id,
-			"name": char_id,
-			"title": "",
-			"accent_color": Color(0.85, 0.45, 0.65),
-			"rig_texture": tex_path,
-			"cubism_fallback": "mao",
-			"default_height": 540.0,
-			"mode": "rig",
-			"is_custom": false,
-			"reactions": {
-				"head": ["반가워요!"],
-				"body": ["오늘도 힘내세요!"],
-				"greet": ["안녕하세요!"],
-			},
-		}
-
-	var fallback: Dictionary = CUBISM_MODELS["mao"].duplicate(true)
-	fallback["mode"] = "cubism"
-	fallback["is_custom"] = false
-	return fallback
+	return {
+		"id": char_id,
+		"name": char_id,
+		"title": "",
+		"accent_color": Color(0.85, 0.45, 0.65),
+		"rig_texture": tex_path,
+		"default_height": 540.0,
+		"mode": "rig",
+		"is_custom": false,
+		"reactions": {
+			"head": ["반가워요!"],
+			"body": ["오늘도 힘내세요!"],
+			"greet": ["안녕하세요!"],
+		},
+	}

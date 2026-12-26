@@ -173,6 +173,10 @@ func _ready() -> void:
 	b._accuracy_sum = 1.0
 	b._enemy_hp_penalty = 0.0
 	b._update_stats()
+	check(b.enemy_hp > 95.0, "첫 노트 1타 PERFECT로 보스 HP가 즉시 0% 되지 않고 정상 점진 감소")
+	b._judged_count = b._total_judgements
+	b._accuracy_sum = float(b._total_judgements)
+	b._update_stats()
 	Audience.receive_donation(10000)
 	check(is_equal_approx(b._enemy_hp_penalty, 8.0) and is_equal_approx(b.enemy_hp, 8.0) and is_equal_approx(b.playfield.judge_scale, 0.80), "10,000원: 보스 HP +8% 및 판정 x0.80")
 	b._enemy_hp_penalty = 98.0

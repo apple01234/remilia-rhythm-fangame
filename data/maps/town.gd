@@ -50,20 +50,59 @@ func setup() -> void:
 	])
 	person("villager", at("3"), talk_villager)
 	terminal(at("5"), Color(0.4, 1.0, 0.5), calibration_terminal)
+	var tut_actor := terminal(Vector2i(7, 12), Color(0.28, 0.88, 1.0), tutorial_terminal)
+	_attach_kiosk_visual(tut_actor, "tutorial", "★ 튜토리얼", Color(0.28, 0.88, 1.0))
+	var jb_actor := terminal(Vector2i(20, 12), Color(1.0, 0.35, 0.62), jukebox_terminal)
+	_attach_kiosk_visual(jb_actor, "jukebox", "♪ 주크박스", Color(1.0, 0.78, 0.38))
 	terminal(at("8"), Color(0.75, 0.45, 1.0), varchive_terminal)
 	terminal(Vector2i(26, 12), Color(1.0, 0.72, 0.25), dodge_terminal)
 	spawn("sign", Vector2i(6, 15), {"on_interact": town_fishing})
 	person("metronome", at("6"), talk_metronome, Vector2i.DOWN)
 	person("watcher", at("7"), talk_watcher, Vector2i.DOWN)
 	person("luna", Vector2i(13, 12), talk_luna, Vector2i.DOWN, not flag("luna_met"))
-	person("librarian", Vector2i(20, 12), talk_live2d_director, Vector2i.DOWN)
 	place_gate()
 	person("lion", at("_"), talk_lion, Vector2i.DOWN, GameState.won("b04") and not GameState.won("b05"))
-	sign_post(at(";"), ["사돌 마을", "북쪽: 사돌이네 집, 룰렛 상점, 트기장   동쪽: 고철 광산", "광장의 래더 게이트로 열린 지역에 바로 갈 수 있다."])
+	sign_post(at(";"), [
+		"사돌 마을",
+		"북쪽: 사돌이네 집, 룰렛 상점, 트기장   동쪽: 고철 광산",
+		"광장의 주크박스에서 클리어한 곡을 다시 칠 수 있고, 튜토리얼 단말기에서 기본 조작을 연습할 수 있다.",
+		"광장의 래더 게이트로 열린 지역에 바로 갈 수 있다.",
+	])
 	chest(at("!"), "town_chest", {"points": 50})
 	pickup(at("$"), "town_pond", {"points": 30})
 	person("postman", at("0"), talk_postman, Vector2i.DOWN, not flag("mail_got") or (mail_done() == MAIL.size() and not flag("mail_reward")))
 	cub(at("&"), "town", ["연못에 비친 내 얼굴 보다가 길을 잃었어..."])
+
+
+func on_enter() -> void:
+	if Game.debug_auto_win or Dialogue.auto_advance:
+		return
+	if flag("met_lion") and not flag("tutorial_offered") and not GameState.won("b02"):
+		set_flag("tutorial_offered")
+		var pick := await Dialogue.choose(
+			Cast.name_of("lion"),
+			"광산 수습생이랑 붙기 전에 4키 조작이랑 롱노트 튜토리얼 한 번 해 볼래?",
+			["좋아, 튜토리얼 해보자! (추천)", "괜찮아, 바로 돌아다닐게"],
+			Cast.color_of("lion"), "lion", "silence"
+		)
+		if pick == 0:
+			await open_screen("res://scenes/tutorial/tutorial.tscn")
+		else:
+			await Dialogue.show_lines(
+				Cast.name_of("lion"),
+				["오케이! 필요하면 광장 왼쪽 튜토리얼 단말기나 메뉴(X)에서 언제든 다시 해 볼 수 있어."],
+				Cast.color_of("lion"), "lion", "silence"
+			)
+
+
+func _attach_kiosk_visual(actor: Actor, style: String, label_text: String, accent: Color) -> void:
+	var vis := TownKioskVisual.new()
+	vis.style = style
+	vis.label_text = label_text
+	vis.accent = accent
+	vis.z_index = 2
+	actor.add_child(vis)
+
 
 
 func talk_postman() -> void:
@@ -275,10 +314,75 @@ func talk_luna() -> void:
 		await say("luna", ["후훗, 여우 귀는 못 속이지! 다음엔 꼭 이겨 봐."])
 
 
-func talk_live2d_director() -> void:
-	await say("librarian", [
-		"안녕하세요! 저는 Live2D 백스테이지 스튜디오 디렉터예요.",
-		"이곳에서는 Cubism 5 캐릭터와의 교감, 컷씬 시어터, 리듬 라이브 콘서트를 즐길 수 있어요!",
-	])
-	if await ask("librarian", "Live2D 백스테이지 스튜디오에 입장할까요?", ["스튜디오 입장", "다음에 올게요"]) == 0:
-		await open_screen("res://scenes/live2d/live2d_studio.tscn")
+func jukebox_terminal() -> void:
+	var pick = await open_screen("res://scenes/jukebox/jukebox.tscn")
+	if typeof(pick) != TYPE_DICTIONARY or pick.is_empty():
+		return
+	var replay_def: Dictionary = pick.get("battle_def", {})
+	if replay_def.is_empty():
+		return
+	await Game.start_battle(replay_def)
+
+
+func tutorial_terminal() -> void:
+	await open_screen("res://scenes/tutorial/tutorial.tscn")
+
+
+class TownKioskVisual extends Node2D:
+	var style := "jukebox"
+	var label_text := ""
+	var accent := Color(1.0, 0.78, 0.38)
+	var _t := 0.0
+	var _acc := 0.0
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(delta: float) -> void:
+		_t += delta
+		_acc += delta
+		if _acc >= 0.05:
+			_acc = 0.0
+			queue_redraw()
+
+	func _draw() -> void:
+		if style == "jukebox":
+			# 픽셀 레트로 아케이드 주크박스 캐비닛
+			draw_rect(Rect2(-18, -26, 36, 44), Color(0.11, 0.06, 0.16))
+			draw_rect(Rect2(-14, -30, 28, 8), Color(0.85, 0.22, 0.48))
+			draw_rect(Rect2(-16, -24, 32, 38), Color(0.24, 0.12, 0.28))
+			draw_rect(Rect2(-16, -24, 32, 38), accent, false, 2.0)
+			# 상단 네온 이퀄라이저 스크린
+			draw_rect(Rect2(-12, -20, 24, 16), Color(0.08, 0.04, 0.12))
+			for i in 4:
+				var h := 4.0 + 9.0 * (0.5 + 0.5 * sin(_t * 6.0 + i * 1.4))
+				var c := Color(1.0, 0.38, 0.65) if i % 2 == 0 else accent
+				draw_rect(Rect2(-10 + i * 5, -5.0 - h, 4, h), c)
+			# 하단 스피커 그릴
+			for row in 3:
+				draw_rect(Rect2(-10, 0 + row * 4, 20, 2), Color(0.95, 0.78, 0.42, 0.8))
+		else:
+			# 픽셀 4K 튜토리얼 단말기
+			draw_rect(Rect2(-18, -26, 36, 44), Color(0.08, 0.10, 0.18))
+			draw_rect(Rect2(-16, -24, 32, 38), Color(0.14, 0.20, 0.32))
+			draw_rect(Rect2(-16, -24, 32, 38), accent, false, 2.0)
+			# 미니 4K 레인 + 내려오는 노트 애니메이션
+			draw_rect(Rect2(-12, -20, 24, 20), Color(0.05, 0.06, 0.12))
+			for lane in 4:
+				var lx := -10.0 + lane * 5.0
+				var ny := -18.0 + fmod(_t * 22.0 + lane * 4.5, 14.0)
+				draw_rect(Rect2(lx, ny, 4, 3), accent if lane in [0, 3] else Color(1.0, 0.85, 0.4))
+			draw_rect(Rect2(-12, -3, 24, 2), Color(0.95, 0.28, 0.40))
+			draw_rect(Rect2(-10, 4, 20, 4), Color(0.45, 0.52, 0.68))
+
+		# 머리 위 선명한 플로팅 픽셀 라벨
+		if not label_text.is_empty():
+			var font := ThemeDB.fallback_font
+			var bw := 82.0
+			var bh := 20.0
+			var bob := roundf(sin(_t * 3.0) * 1.5)
+			var rect := Rect2(-bw * 0.5, -52.0 + bob, bw, bh)
+			draw_rect(rect, Color(0.07, 0.04, 0.12, 0.92))
+			draw_rect(rect, accent, false, 1.5)
+			draw_string(font, Vector2(rect.position.x, rect.position.y + 15.0), label_text, HORIZONTAL_ALIGNMENT_CENTER, bw, 13, Color.WHITE)
+

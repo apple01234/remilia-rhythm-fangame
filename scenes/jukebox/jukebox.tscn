@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/jukebox/jukebox.gd" id="1"]
+
+[node name="Jukebox" type="CanvasLayer"]
+layer = 28
+script = ExtResource("1")

@@ -26,7 +26,7 @@ const LEAD_TIME := 1.45
 const SHOW_DURATION := 34.0
 const MILESTONES := [15, 30, 50]
 
-var _char_id := "mao"
+var _char_id := "remilia"
 var _track_id := "title"
 var _track_info: Dictionary = {}
 var _bpm := 132.0
@@ -76,8 +76,8 @@ var _hit_milestones: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(char_id := "mao", track_id := "title") -> void:
-	_char_id = char_id if not char_id.is_empty() else "mao"
+func setup(char_id := "remilia", track_id := "title") -> void:
+	_char_id = char_id if not char_id.is_empty() else "remilia"
 	_track_id = track_id if not track_id.is_empty() else "title"
 	_track_info = _find_track(_track_id)
 	_bpm = float(_track_info.get("bpm", 132.0))
@@ -203,7 +203,7 @@ func _build_ui() -> void:
 	_result_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rv.add_child(_result_text)
 	_result_btn = Button.new()
-	_result_btn.text = "스튜디오로 돌아가기  [Z / X]"
+	_result_btn.text = "돌아가기  [Z / X]"
 	_result_btn.custom_minimum_size = Vector2(0, 46)
 	_result_btn.add_theme_font_size_override("font_size", 19)
 	_result_btn.add_theme_stylebox_override("normal", A.make_stamp(A.CRIMSON))

@@ -239,7 +239,7 @@ func _set_speaker(speaker: String, face_color: Color, id: String, mood := "") ->
 func _show_live2d_bust(speaker_id: String, mood := "") -> void:
 	if _bust_mount == null:
 		return
-	if auto_advance or not GameState.live2d_dialogue_bust or speaker_id.is_empty() or not LIVE2D_REGISTRY.has_actor(speaker_id):
+	if auto_advance or not GameState.live2d_dialogue_bust or speaker_id.is_empty() or not LIVE2D_REGISTRY.has_genuine_live2d(speaker_id):
 		_hide_live2d_bust()
 		return
 	if _bust_actor == null or not is_instance_valid(_bust_actor) or _bust_speaker_id != speaker_id:
@@ -247,7 +247,7 @@ func _show_live2d_bust(speaker_id: String, mood := "") -> void:
 		_bust_speaker_id = speaker_id
 		_bust_actor = LIVE2D_ACTOR.instantiate() as Node2D
 		_bust_mount.add_child(_bust_actor)
-		_bust_actor.call("setup_character", speaker_id, "", 420.0, -1)
+		_bust_actor.call("setup_character", speaker_id, "", 420.0, 0)
 	_bust_mount.visible = true
 	_bust_mount.modulate.a = 1.0
 	_bust_lip = 0.0

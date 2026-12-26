@@ -1,21 +1,15 @@
 extends Node
-## Live2D Cubism 5 SDK + GDCubism v0.10.0 + Live2DActor + Cutscene + UI/GameState verifier.
+## Live2D Cubism 5 SDK + GDCubism v0.10.0 + Live2DActor + Cutscene + Title/Cleanup verifier.
 
 const ACTOR_SCENE := preload("res://scenes/live2d/live2d_actor.tscn")
 const CUTSCENES_DATA := preload("res://data/cutscenes.gd")
+const LIVE2D_REGISTRY := preload("res://data/live2d_registry.gd")
 
-const BUNDLED_MODELS := [
-	{"id": "mao", "path": "res://assets/live2d/cubism/Mao/Mao.model3.json"},
-	{"id": "hiyori", "path": "res://assets/live2d/cubism/Hiyori/Hiyori.model3.json"},
-	{"id": "natori", "path": "res://assets/live2d/cubism/Natori/Natori.model3.json"},
-	{"id": "rice", "path": "res://assets/live2d/cubism/Rice/Rice.model3.json"},
-]
-
-const STORY_CAST := ["remilia", "lion", "luna", "champ", "icedj", "keeper", "noodle_master"]
+const LAYERED_CAST := ["remilia", "luna"]
+const PIXEL_CAST := ["lion", "champ", "icedj", "keeper", "noodle_master"]
 
 const SMOKE_SCENES := [
 	"res://scenes/live2d/cutscene_player.tscn",
-	"res://scenes/live2d/live2d_studio.tscn",
 	"res://scenes/live2d/live2d_rhythm_show.tscn",
 	"res://scenes/title/title.tscn",
 	"res://scenes/menu/menu.tscn",
@@ -46,17 +40,16 @@ func _ready() -> void:
 	var settings_path := "user://settings.cfg"
 	var had_settings := FileAccess.file_exists(settings_path)
 	var orig_settings_bytes := FileAccess.get_file_as_bytes(settings_path) if had_settings else PackedByteArray()
-	var orig_cast_mode := GameState.live2d_cast_mode
 	var orig_dialogue_bust := GameState.live2d_dialogue_bust
 	var orig_battle_cutin := GameState.live2d_battle_cutin
-	var orig_title_model := GameState.live2d_title_model
 	var orig_custom_map := GameState.live2d_custom_map.duplicate(true)
 	var orig_auto_cutscene := Cutscene.auto_advance
 	var orig_auto_dialogue := Dialogue.auto_advance
 
 	_test_classdb_registration()
-	await _test_bundled_cubism_models()
+	_test_cubism_samples_and_studio_removed()
 	await _test_live2d_actor_modes()
+	await _test_title_clean_pixel()
 	await _test_cutscenes_auto_advance()
 	await _test_scenes_smoke()
 	await _test_gamestate_helpers()
@@ -64,10 +57,8 @@ func _ready() -> void:
 	# Restore runtime state & settings file.
 	Cutscene.auto_advance = orig_auto_cutscene
 	Dialogue.auto_advance = orig_auto_dialogue
-	GameState.live2d_cast_mode = orig_cast_mode
 	GameState.live2d_dialogue_bust = orig_dialogue_bust
 	GameState.live2d_battle_cutin = orig_battle_cutin
-	GameState.live2d_title_model = orig_title_model
 	GameState.live2d_custom_map = orig_custom_map
 	if had_settings:
 		var wf := FileAccess.open(settings_path, FileAccess.WRITE)
@@ -90,47 +81,21 @@ func _test_classdb_registration() -> void:
 		check(ClassDB.class_exists(cls), "ClassDB has " + cls)
 
 
-func _test_bundled_cubism_models() -> void:
-	for entry in BUNDLED_MODELS:
-		var id: String = entry["id"]
-		var path: String = entry["path"]
-		var model: Node = ClassDB.instantiate("GDCubismUserModel")
-		if model == null:
-			check(false, "instantiate GDCubismUserModel for " + id)
-			continue
-		add_child(model)
-		model.set("assets", path)
-		await get_tree().process_frame
-		await get_tree().process_frame
-
-		var canvas_info: Dictionary = model.call("get_canvas_info")
-		check(not canvas_info.is_empty(), "model %s loaded (canvas_info non-empty)" % id)
-
-		var ver = model.call("csm_get_version")
-		var ver_ok: bool = typeof(ver) == TYPE_DICTIONARY and not ver.is_empty() and int(ver.get("major", -1)) == 5
-		check(ver_ok, "model %s csm_get_version major==5 (%s)" % [id, str(ver)])
-
-		var params: Array = model.call("get_parameters")
-		check(params.size() > 0, "model %s has parameters (%d)" % [id, params.size()])
-
-		# Motions & expressions must be callable without error.
-		var motions: Dictionary = model.call("get_motions")
-		var exprs: Array = model.call("get_expressions")
-		var calls_ok := true
-		if not motions.is_empty():
-			var grp: String = str(motions.keys()[0])
-			var cnt := int(motions[grp])
-			if cnt > 0:
-				var mh = model.call("start_motion", grp, 0, 2)
-				calls_ok = calls_ok and (mh != null)
-		if not exprs.is_empty():
-			model.call("start_expression", str(exprs[0]))
-			if model.has_method("stop_expression"):
-				model.call("stop_expression")
-		check(calls_ok, "model %s motions(%d)/expressions(%d) callable" % [id, motions.size(), exprs.size()])
-
-		model.queue_free()
-		await get_tree().process_frame
+func _test_cubism_samples_and_studio_removed() -> void:
+	check(LIVE2D_REGISTRY.list_cubism_ids().is_empty(), "No bundled Cubism sample models in Live2DRegistry")
+	for sample_path in [
+		"res://assets/live2d/cubism/Mao/Mao.model3.json",
+		"res://assets/live2d/cubism/Hiyori/Hiyori.model3.json",
+		"res://assets/live2d/cubism/Natori/Natori.model3.json",
+		"res://assets/live2d/cubism/Rice/Rice.model3.json",
+	]:
+		check(not FileAccess.file_exists(sample_path), "Removed Cubism sample: " + sample_path)
+	check(not FileAccess.file_exists("res://scenes/live2d/live2d_studio.tscn"), "Removed live2d_studio.tscn")
+	check(not FileAccess.file_exists("res://scenes/live2d/live2d_studio.gd"), "Removed live2d_studio.gd")
+	for cid in LAYERED_CAST:
+		check(LIVE2D_REGISTRY.has_genuine_live2d(cid), "has_genuine_live2d(%s) == true" % cid)
+	for cid in PIXEL_CAST:
+		check(not LIVE2D_REGISTRY.has_genuine_live2d(cid), "has_genuine_live2d(%s) == false (pixel-only)" % cid)
 
 
 func _exercise_actor_api(actor: Node, label: String) -> void:
@@ -166,27 +131,54 @@ func _exercise_actor_api(actor: Node, label: String) -> void:
 
 
 func _test_live2d_actor_modes() -> void:
-	for char_id in STORY_CAST:
-		# Mode 0: Hybrid Rig
-		var a0: Node = ACTOR_SCENE.instantiate()
-		add_child(a0)
-		var ok0 := bool(a0.call("setup_character", char_id, "", 540.0, 0))
+	for char_id in LAYERED_CAST:
+		var a: Node = ACTOR_SCENE.instantiate()
+		add_child(a)
+		var ok := bool(a.call("setup_character", char_id, "", 540.0, 0))
 		await get_tree().process_frame
-		check(ok0 and not bool(a0.call("is_cubism_native")), "Live2DActor mode=0 (Hybrid Rig) %s init" % char_id)
-		_exercise_actor_api(a0, "actor[mode=0,%s]" % char_id)
-		a0.queue_free()
+		var info: Dictionary = a.call("get_model_info")
+		check(ok and bool(info.get("is_layered_rig", false)) and int(info.get("part_count", 0)) >= 20, "Live2DActor layered rig %s init (parts=%d)" % [char_id, int(info.get("part_count", 0))])
+		_exercise_actor_api(a, "layered[%s]" % char_id)
+		a.queue_free()
 		await get_tree().process_frame
 
-		# Mode 1: Forced Cubism Native
-		var a1: Node = ACTOR_SCENE.instantiate()
-		add_child(a1)
-		var ok1 := bool(a1.call("setup_character", char_id, "", 540.0, 1))
+	for char_id in PIXEL_CAST:
+		var a: Node = ACTOR_SCENE.instantiate()
+		add_child(a)
+		var ok := bool(a.call("setup_character", char_id, "", 540.0, 0))
 		await get_tree().process_frame
+		check(ok and not bool(a.call("is_cubism_native")), "Live2DActor pixel cast %s init (no Cubism fallback)" % char_id)
+		_exercise_actor_api(a, "pixel[%s]" % char_id)
+		a.queue_free()
 		await get_tree().process_frame
-		check(ok1 and bool(a1.call("is_cubism_native")), "Live2DActor mode=1 (Cubism Native) %s init" % char_id)
-		_exercise_actor_api(a1, "actor[mode=1,%s]" % char_id)
-		a1.queue_free()
-		await get_tree().process_frame
+
+
+func _test_title_clean_pixel() -> void:
+	var packed := load("res://scenes/title/title.tscn") as PackedScene
+	var title := packed.instantiate()
+	add_child(title)
+	await get_tree().process_frame
+	var found_live2d := false
+	var found_studio_btn := false
+	var found_toggle_btn := false
+	var queue: Array[Node] = [title]
+	while not queue.is_empty():
+		var n: Node = queue.pop_front()
+		if n is Live2DActor or n is Live2DMeshRig:
+			found_live2d = true
+		if n is Button:
+			var t := (n as Button).text
+			if t.contains("Live2D 스튜디오"):
+				found_studio_btn = true
+			if t.contains("[Live2D:"):
+				found_toggle_btn = true
+		for c in n.get_children():
+			queue.append(c)
+	check(not found_live2d, "Title screen has NO Live2D actor")
+	check(not found_studio_btn, "Title screen has NO Live2D Studio menu item")
+	check(not found_toggle_btn, "Title screen has NO [Live2D:] toggle chip")
+	title.queue_free()
+	await get_tree().process_frame
 
 
 func _test_cutscenes_auto_advance() -> void:
@@ -224,16 +216,16 @@ func _test_gamestate_helpers() -> void:
 	check(GameState.cutscenes_seen.is_empty(), "GameState.reset() clears cutscenes_seen")
 	check(GameState.live2d_bonds.is_empty(), "GameState.reset() clears live2d_bonds")
 
-	var b0 := GameState.get_bond("mao")
+	var b0 := GameState.get_bond("remilia")
 	check(int(b0["level"]) == 1 and int(b0["xp"]) == 0 and int(b0["next_xp"]) == 100, "get_bond initial Lv.1 0/100")
 
-	var r1 := GameState.add_bond_xp("mao", 40)
+	var r1 := GameState.add_bond_xp("remilia", 40)
 	check(int(r1["level"]) == 1 and int(r1["xp"]) == 40 and not bool(r1["leveled_up"]), "add_bond_xp(+40) no level-up")
 
-	var r2 := GameState.add_bond_xp("mao", 80)
+	var r2 := GameState.add_bond_xp("remilia", 80)
 	check(int(r2["level"]) == 2 and int(r2["xp"]) == 20 and int(r2["next_xp"]) == 200 and bool(r2["leveled_up"]), "add_bond_xp(+80) levels up to Lv.2 20/200")
 
-	var b_after := GameState.get_bond("mao")
+	var b_after := GameState.get_bond("remilia")
 	check(int(b_after["level"]) == 2 and int(b_after["xp"]) == 20, "get_bond persists after add_bond_xp")
 
 	check(not GameState.has_seen_cutscene("test_cs"), "has_seen_cutscene false initially")
@@ -242,4 +234,4 @@ func _test_gamestate_helpers() -> void:
 	check(GameState.has_seen_cutscene("test_cs") and GameState.cutscenes_seen.count("test_cs") == 1, "mark_cutscene_seen deduplicates")
 
 	GameState.reset()
-	check(not GameState.has_seen_cutscene("test_cs") and int(GameState.get_bond("mao")["level"]) == 1, "GameState.reset() restores clean state")
+	check(not GameState.has_seen_cutscene("test_cs") and int(GameState.get_bond("remilia")["level"]) == 1, "GameState.reset() restores clean state")

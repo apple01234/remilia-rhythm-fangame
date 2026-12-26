@@ -962,80 +962,131 @@ def decompose_remilia(src_path: Path, out_dir: Path) -> Dict[str, object]:
     head_alpha_full = np.clip(alpha * head_poly, 0.0, 1.0)
 
     eye_l_sclera_poly = [
-        (210, 121), (217, 117), (227, 116), (236, 119), (240, 124),
-        (237, 130), (228, 133), (218, 130), (212, 125)
+        (211, 121), (217, 117), (227, 116), (236, 119), (240, 124),
+        (237, 130), (228, 133), (218, 131), (212, 126)
     ]
     eye_l_lash_poly = [
-        (203, 120), (212, 112), (225, 111), (237, 114), (244, 122),
-        (239, 125), (233, 120), (224, 118), (214, 121), (206, 125)
+        (205, 121), (213, 114), (226, 113), (237, 116), (243, 123),
+        (239, 125), (233, 120), (224, 118), (214, 121), (208, 125)
     ]
     eye_r_sclera_poly = [
-        (267, 121), (271, 115), (281, 112), (292, 114), (297, 118),
+        (267, 120), (271, 114), (282, 112), (292, 114), (297, 118),
         (294, 125), (284, 129), (273, 128), (267, 124)
     ]
     eye_r_lash_poly = [
-        (263, 120), (270, 111), (282, 108), (295, 109), (305, 115),
-        (301, 121), (293, 116), (282, 115), (272, 118), (267, 123)
+        (264, 120), (270, 112), (282, 109), (295, 111), (304, 116),
+        (300, 121), (293, 116), (282, 115), (272, 118), (267, 123)
     ]
     eye_l_parts, eye_l_rem, lid_l_rgb = extract_eye_assembly(
         rgb, skin_mask, "l",
-        eye_l_sclera_poly, 229.0, 124.5, 8.8, 8.6,
-        eye_l_lash_poly, (214, 106, 238, 114),
+        eye_l_sclera_poly, 228.5, 125.0, 8.6, 8.4,
+        eye_l_lash_poly, (243, 126, 265, 142),
     )
     eye_r_parts, eye_r_rem, lid_r_rgb = extract_eye_assembly(
         rgb, skin_mask, "r",
-        eye_r_sclera_poly, 279.0, 120.5, 8.8, 8.6,
-        eye_r_lash_poly, (270, 103, 294, 111),
+        eye_r_sclera_poly, 280.5, 121.0, 8.6, 8.4,
+        eye_r_lash_poly, (243, 126, 265, 142),
     )
 
-    brow_l_rgba, brow_l_rem = build_clean_eyebrow((h, w), (211.0, 103.5), (225.5, 102.0), (239.0, 105.5), (128.0, 102.0, 112.0), thickness=1.2)
-    brow_r_rgba, brow_r_rem = build_clean_eyebrow((h, w), (265.0, 104.5), (279.0, 99.0), (293.0, 100.0), (128.0, 102.0, 112.0), thickness=1.2)
+    # Exact painted eyebrow curves matched to remilia.png (zero leftover dark fragments!)
+    brow_l_rgba, brow_l_rem = build_clean_eyebrow((h, w), (208.5, 102.5), (224.5, 103.5), (240.5, 107.0), (122.0, 98.0, 108.0), thickness=1.15)
+    brow_r_rgba, brow_r_rem = build_clean_eyebrow((h, w), (261.5, 106.0), (277.5, 100.5), (295.0, 98.5), (122.0, 98.0, 108.0), thickness=1.15)
+
+    # Extra removal masks for the original painted brows + thin static eyelid creases above both lashes
+    lum_full = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    brow_band_l = dilate_bool(brow_l_rem, radius=2)
+    brow_band_r = dilate_bool(brow_r_rem, radius=2)
+    orig_brow_erase = brow_l_rem | brow_r_rem | ((brow_band_l | brow_band_r) & (lum_full < 218.0))
+    crease_l_zone = poly_mask((h, w), [(210, 110), (239, 111), (241, 116), (210, 115)]) > 0.5
+    crease_r_zone = poly_mask((h, w), [(265, 108), (296, 106), (298, 112), (265, 114)]) > 0.5
+    crease_erase = dilate_bool((crease_l_zone | crease_r_zone) & (lum_full < 192.0) & ~is_silver_hair, radius=1)
 
     mouth_rgba, mouth_rem, lip_skin_rgb = extract_mouth_closed(
         rgb, skin_mask, (243, 148, 269, 159), fang_box=(260, 151, 267, 158)
     )
 
-    # Front bangs: strictly cool silver-lavender hair (ZERO warm skin halo cutting across eyelashes!)
-    bangs_zone = poly_mask((h, w), [
-        (174, 118), (186, 56), (220, 22), (292, 22), (326, 56), (336, 118),
-        (320, 146), (305, 142), (302, 110), (288, 106), (268, 112), (256, 127),
-        (242, 115), (222, 108), (208, 112), (205, 142), (190, 146)
-    ]) > 0.5
-    eye_any_rem = dilate_bool(eye_l_rem | eye_r_rem, radius=1)
-    # Require cool/neutral silver-hair color in the lower bangs band (y > 96) so skin fringe NEVER leaks into front_hair!
+    # Front bangs: smooth continuous hair-vs-skin color matte (ZERO hard x/y step lines, ZERO boxy cutout!)
+    # Remilia's silver-lavender hair has warmth (R - B) <= +6; warm peach skin has warmth >= +22.
+    bangs_zone_f = poly_mask((h, w), [
+        (170, 118), (182, 54), (218, 20), (294, 20), (330, 54), (340, 118),
+        (324, 150), (301, 146), (299, 126), (296, 114), (282, 110), (268, 115),
+        (257, 130), (244, 124), (234, 113), (215, 113), (208, 125), (207, 146), (186, 150)
+    ], feather=0.9)
+
+    # Tight eye mask ONLY over actual eye sclera + upper lash (never carving into bangs!)
+    eye_l_tight = (eye_l_parts["eye_l_sclera"][..., 3] > 22) | (eye_l_parts["eye_l_lash"][..., 3] > 32)
+    eye_r_tight = (eye_r_parts["eye_r_sclera"][..., 3] > 22) | (eye_r_parts["eye_r_lash"][..., 3] > 32)
+    eye_tight = dilate_bool(eye_l_tight | eye_r_tight, radius=1)
+    eye_keepout = 1.0 - blur_float(eye_tight.astype(np.float32), 0.75)
+
     yy_r = np.arange(h)[:, None]
-    warm_any = (rgb[..., 0] - rgb[..., 2] > 8.0) & (rgb[..., 0] > 165.0)
-    front_hair_bool = keep_large_components(
-        (head_alpha_full > 0.25) & bangs_zone & ~skin_mask & ~eye_any_rem & ~mouth_rem & ~((yy_r >= 94) & warm_any),
-        min_area=30,
-    )
+    xx_r = np.arange(w)[None, :]
+    warmth = rgb[..., 0] - rgb[..., 2]  # silver hair: -22..+6, skin: +20..+42
+
+    # Continuous hair matte from warmth (smoothly feathers delicate translucent bang tips over skin!)
+    # Above y=78 (crown) and outside face temples, hair is 100% opaque; smooth blend only in face region.
+    face_blend_mask = poly_mask((h, w), [
+        (206, 76), (255, 64), (304, 76), (305, 136), (205, 136)
+    ], feather=3.5)
+    raw_hair_matte = np.clip((20.0 - warmth) / 15.0, 0.0, 1.0)
+    raw_hair_matte = raw_hair_matte * raw_hair_matte * (3.0 - 2.0 * raw_hair_matte)
+    # Exclude dark eye creases / brow strokes from inflating matte over pure skin
+    raw_hair_matte = np.where((crease_erase | eye_tight) & (warmth > 8.0), 0.0, raw_hair_matte)
+    # Outside face_blend_mask, keep full hair opacity; inside, use smooth hair matte
+    hair_matte = (1.0 - face_blend_mask) * 1.0 + face_blend_mask * raw_hair_matte
+    hair_matte = np.clip(hair_matte * bangs_zone_f * eye_keepout, 0.0, 1.0)
+    # Remove any isolated tiny flecks disconnected from main hair mass
+    hair_main = keep_large_components(hair_matte > 0.12, min_area=40)
+    hair_main_soft = blur_float(dilate_bool(hair_main, 1).astype(np.float32), 0.7)
+    front_hair_alpha = np.clip(head_alpha_full * hair_matte * hair_main_soft * (~mouth_rem).astype(np.float32), 0.0, 1.0)
+    front_hair_bool = front_hair_alpha > 0.30
+
+    # Erase original painted eyebrows cleanly from front_hair strictly along vertical hair strands!
+    fh_brow_hole = (orig_brow_erase | crease_erase) & (front_hair_alpha > 0.05)
+    fh_clean_src = (front_hair_alpha > 0.55) & ~fh_brow_hole & (warmth < 10.0) & (lum_full > 135.0)
     front_hair_rgb = inpaint_harmonic(
         rgb,
-        (brow_l_rem | brow_r_rem) & front_hair_bool,
-        front_hair_bool & ~(brow_l_rem | brow_r_rem),
-        iterations=80,
-        vertical_bias=0.72,
+        fh_brow_hole,
+        fh_clean_src,
+        iterations=120,
+        vertical_bias=0.88,
     )
-    # Keep front_hair alpha crisp & strictly non-overlapping with eyes/lashes (zero peach halo!)
-    front_hair_alpha = np.where(front_hair_bool, head_alpha_full, 0.0)
-    front_hair_alpha = np.minimum(front_hair_alpha, blur_float(front_hair_bool.astype(np.float32), 0.35) * 1.25)
-    front_hair_alpha = np.clip(front_hair_alpha * (~eye_any_rem).astype(np.float32), 0.0, 1.0)
+    # Un-premultiply warm skin tint out of semi-transparent bang tips (0.08 < a < 0.85) so tips stay pure silver-lavender!
+    est_skin = np.array([252.0, 230.0, 218.0], dtype=np.float32)
+    semi_tip = (front_hair_alpha > 0.08) & (front_hair_alpha < 0.85) & (face_blend_mask > 0.2) & ~fh_brow_hole
+    safe_fa = np.maximum(front_hair_alpha, 0.22)[..., None]
+    unmixed = np.clip((front_hair_rgb - (1.0 - front_hair_alpha[..., None]) * est_skin[None, None, :]) / safe_fa, 0.0, 255.0)
+    front_hair_rgb = np.where(semi_tip[..., None], front_hair_rgb * 0.45 + unmixed * 0.55, front_hair_rgb)
     front_hair_rgba = make_rgba(front_hair_rgb, front_hair_alpha)
 
-    forehead_zone = poly_mask((h, w), [
-        (206, 74), (256, 60), (306, 74), (308, 130), (202, 130)
+    # Forehead & eye-socket skin zone on head_base: strictly INSIDE the anatomical face contour!
+    # Outer eyelash tips outside face_skin_zone get inpainted with SILVER HAIR (never peach skin!).
+    face_skin_zone = poly_mask((h, w), [
+        (215, 76), (255, 65), (295, 76), (299, 108), (298, 134), (210, 134), (209, 108)
     ]) > 0.5
-    head_base_inpaint_skin = (
-        eye_l_rem | eye_r_rem | mouth_rem
-        | ((brow_l_rem | brow_r_rem) & forehead_zone)
-        | (dilate_bool(front_hair_bool, 2) & forehead_zone)
+    pure_lower_skin = (
+        skin_mask
+        & ~eye_l_rem & ~eye_r_rem & ~mouth_rem & ~crease_erase & ~orig_brow_erase
+        & (front_hair_alpha < 0.05)
+        & (warmth > 20.0)
+        & (yy_r >= 131) & (yy_r <= 168)
     )
-    skin_clean_src = skin_mask & ~head_base_inpaint_skin
-    head_base_rgb = inpaint_harmonic(rgb, head_base_inpaint_skin, skin_clean_src, iterations=200, vertical_bias=0.5)
-    brow_in_hair = (brow_l_rem | brow_r_rem) & ~forehead_zone
-    if np.any(brow_in_hair):
-        head_base_rgb = inpaint_harmonic(head_base_rgb, brow_in_hair, is_silver_hair & ~brow_in_hair, iterations=60, vertical_bias=0.65)
+    head_base_inpaint_skin = (
+        ((eye_l_rem | eye_r_rem | crease_erase | orig_brow_erase) & face_skin_zone)
+        | mouth_rem
+        | (face_skin_zone & (yy_r <= 130))
+    )
+    skin_clean_src = pure_lower_skin & ~head_base_inpaint_skin
+    head_base_rgb = inpaint_harmonic(rgb, head_base_inpaint_skin, skin_clean_src, iterations=260, vertical_bias=0.5)
+    # Any brow/eye-wing removal pixels outside face_skin_zone sit on silver hair -> inpaint with silver hair!
+    outer_in_hair = (orig_brow_erase | eye_l_rem | eye_r_rem | crease_erase) & ~face_skin_zone & (head_alpha_full > 0.2)
+    if np.any(outer_in_hair):
+        head_base_rgb = inpaint_harmonic(head_base_rgb, outer_in_hair, is_silver_hair & ~outer_in_hair, iterations=90, vertical_bias=0.80)
     head_base_rgba = make_rgba(head_base_rgb, head_alpha_full)
+
+    # Sample exact eyelid cover RGB directly from the cleanly inpainted forehead/eyelid skin!
+    lid_l_rgb = (np.median(head_base_rgb[115:122, 217:236].reshape(-1, 3), axis=0) / 255.0).tolist()
+    lid_r_rgb = (np.median(head_base_rgb[112:119, 272:291].reshape(-1, 3), axis=0) / 255.0).tolist()
 
     # --- 5. TORSO & ARMS ---
     is_gold_epaulette = fg & (rgb[..., 0] > 105.0) & (rgb[..., 1] > 78.0) & ((rgb[..., 0] - rgb[..., 2]) > 32.0) & (yy_r >= 184) & (yy_r <= 238)
@@ -1108,18 +1159,18 @@ def decompose_remilia(src_path: Path, out_dir: Path) -> Dict[str, object]:
         ("arm_l", arm_l_rgba, "body", [188.0, 216.0], "arm_l", {"grid": [4, 6], "parallax": [0.0, 0.0]}),
         ("arm_r", arm_r_rgba, "body", [322.0, 216.0], "arm_r", {"grid": [4, 6], "parallax": [0.0, 0.0]}),
         ("head_base", head_base_rgba, "head_front", [255.0, 124.0], "head_base", {"grid": [6, 6], "parallax": [0.22, 0.18]}),
-        ("eye_l_sclera", eye_l_parts["eye_l_sclera"], "eye_l", [226.0, 124.0], "eye_sclera", {}),
-        ("eye_l_iris", eye_l_parts["eye_l_iris"], "eye_l", [229.0, 124.5], "eye_iris", {}),
-        ("eye_l_lash", eye_l_parts["eye_l_lash"], "eye_l", [225.0, 117.0], "eye_lash", {}),
-        ("eye_r_sclera", eye_r_parts["eye_r_sclera"], "eye_r", [281.0, 121.0], "eye_sclera", {}),
-        ("eye_r_iris", eye_r_parts["eye_r_iris"], "eye_r", [279.0, 120.5], "eye_iris", {}),
-        ("eye_r_lash", eye_r_parts["eye_r_lash"], "eye_r", [282.0, 114.0], "eye_lash", {}),
+        ("eye_l_sclera", eye_l_parts["eye_l_sclera"], "eye_l", [226.0, 124.5], "eye_sclera", {}),
+        ("eye_l_iris", eye_l_parts["eye_l_iris"], "eye_l", [228.5, 125.0], "eye_iris", {}),
+        ("eye_l_lash", eye_l_parts["eye_l_lash"], "eye_l", [225.0, 117.5], "eye_lash", {}),
+        ("eye_r_sclera", eye_r_parts["eye_r_sclera"], "eye_r", [281.5, 121.0], "eye_sclera", {}),
+        ("eye_r_iris", eye_r_parts["eye_r_iris"], "eye_r", [280.5, 121.0], "eye_iris", {}),
+        ("eye_r_lash", eye_r_parts["eye_r_lash"], "eye_r", [282.5, 114.0], "eye_lash", {}),
         ("mouth_closed", mouth_rgba, "mouth", [255.5, 152.5], "mouth_closed", {}),
         ("side_hair_l", side_hair_l_rgba, "head_front", [200.0, 134.0], "side_hair_l", {"grid": [3, 7], "parallax": [0.54, 0.44]}),
         ("side_hair_r", side_hair_r_rgba, "head_front", [308.0, 134.0], "side_hair_r", {"grid": [3, 7], "parallax": [0.54, 0.44]}),
         ("front_hair", front_hair_rgba, "head_front", [255.0, 56.0], "front_hair", {"grid": [6, 6], "parallax": [0.64, 0.54]}),
-        ("brow_l", brow_l_rgba, "head_front", [225.0, 103.5], "brow_l", {"parallax": [0.60, 0.50]}),
-        ("brow_r", brow_r_rgba, "head_front", [279.0, 101.0], "brow_r", {"parallax": [0.60, 0.50]}),
+        ("brow_l", brow_l_rgba, "head_front", [224.5, 104.0], "brow_l", {"parallax": [0.60, 0.50]}),
+        ("brow_r", brow_r_rgba, "head_front", [278.0, 101.0], "brow_r", {"parallax": [0.60, 0.50]}),
     ]
 
     char_dir = out_dir / "remilia"
@@ -1148,8 +1199,8 @@ def decompose_remilia(src_path: Path, out_dir: Path) -> Dict[str, object]:
         "arms_behind_torso": False,
         "has_fang": True,
         "eyes": {
-            "l": {"center": [226.0, 124.0], "iris_center": [229.0, 124.5], "size": [30.0, 17.0], "lid_color": lid_l_rgb, "parallax": [0.56, 0.46]},
-            "r": {"center": [281.0, 121.0], "iris_center": [279.0, 120.5], "size": [30.0, 17.0], "lid_color": lid_r_rgb, "parallax": [0.56, 0.46]},
+            "l": {"center": [226.0, 124.5], "iris_center": [228.5, 125.0], "size": [30.0, 17.0], "lid_color": lid_l_rgb, "parallax": [0.56, 0.46]},
+            "r": {"center": [281.5, 121.0], "iris_center": [280.5, 121.0], "size": [30.0, 17.0], "lid_color": lid_r_rgb, "parallax": [0.56, 0.46]},
         },
         "mouth": {
             "center": [255.5, 152.5],

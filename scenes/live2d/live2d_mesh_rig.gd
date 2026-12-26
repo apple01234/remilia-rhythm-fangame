@@ -499,6 +499,7 @@ func setup(texture_path: String, accent_color: Color, target_height: float = 540
 
 	_mesh_node = Polygon2D.new()
 	_mesh_node.name = "RigMesh"
+	_mesh_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if _shader_mat != null:
 		_shader_mat.set_shader_parameter("rim_color", _accent_color)
 		_shader_mat.set_shader_parameter("layered_mode", 0.0)

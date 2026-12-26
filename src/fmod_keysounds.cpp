@@ -149,8 +149,12 @@ bool FmodKeysounds::init_system() {
 	int count = DSP_BUFFER_COUNT;
 	FMOD_System_GetDSPBufferSize(system, &block, &count);
 	rate = (double)sample_rate;
-	// 섞은 소리가 실제로 들리기까지 대기하는 버퍼 길이 (추정값, 나머지는 싱크 보정으로 맞춘다)
-	latency_sec = (double)block * count / rate;
+	// 섞은 소리가 실제로 들리기까지 대기하는 버퍼 길이 (FMOD DSP 링버퍼 + OS 공유 믹서 지연)
+	double os_mixer_sec = 0.0;
+	if (actual_out == FMOD_OUTPUTTYPE_WASAPI || actual_out == FMOD_OUTPUTTYPE_PULSEAUDIO) {
+		os_mixer_sec = 0.015;
+	}
+	latency_sec = (double)block * count / rate + os_mixer_sec;
 	FMOD_System_GetMasterChannelGroup(system, &master);
 	FMOD_ChannelGroup_SetVolume(master, volume);
 	r = FMOD_System_CreateChannelGroup(system, "song", &song);
@@ -222,6 +226,7 @@ int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms) {
 			[](const Scheduled &a, const Scheduled &b) { return a.clock < b.clock; });
 	last_clock = start_clock;
 	last_clock_usec = Time::get_singleton()->get_ticks_usec();
+	paused_state = false;
 	update();
 	return failed;
 }
@@ -233,6 +238,7 @@ void FmodKeysounds::stop() {
 	system = nullptr;
 	master = nullptr;
 	song = nullptr;
+	paused_state = false;
 	for (HitSound &h : hit_sounds) {
 		h.sound = nullptr;
 	}
@@ -257,8 +263,11 @@ void FmodKeysounds::play_now(int p_sound) {
 
 void FmodKeysounds::set_paused(bool p_paused) {
 	if (song != nullptr) {
+		paused_state = p_paused;
 		FMOD_ChannelGroup_SetPaused(song, p_paused);
 		FMOD_System_Update(system);
+		last_clock = read_clock();
+		last_clock_usec = Time::get_singleton()->get_ticks_usec();
 	}
 }
 
@@ -303,12 +312,16 @@ double FmodKeysounds::get_time_sec() const {
 	if (system == nullptr) {
 		return 0.0;
 	}
+	if (paused_state) {
+		return (double)(last_clock - start_clock) / rate - latency_sec;
+	}
 	const unsigned long long clock = read_clock();
 	const uint64_t usec = Time::get_singleton()->get_ticks_usec();
 	if (clock != last_clock) {
 		last_clock = clock;
 		last_clock_usec = usec;
 	}
-	const double since = std::min((double)(usec - last_clock_usec) / 1e6, (double)block / rate);
+	const double elapsed_sec = usec > last_clock_usec ? (double)(usec - last_clock_usec) / 1e6 : 0.0;
+	const double since = std::min(elapsed_sec, (double)block / rate);
 	return (double)(clock - start_clock) / rate + since - latency_sec;
 }

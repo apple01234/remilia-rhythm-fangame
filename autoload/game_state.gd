@@ -27,6 +27,7 @@ const DEFAULT_DISPLAY_SPEED := 6.0
 const POST_FX_MODES := ["표준", "아케이드 CRT", "끄기"]
 const POST_FX_CRT := 1
 const POST_FX_OFF := 2
+const POST_FX_VER := 2
 const KEY_PRESET_NAMES := ["D  F  J  K", "A  S  ;  '", "Z  X  .  /", "직접 설정"]
 const KEY_PRESET_CUSTOM := 3
 const KEY_PRESET_CODES := [
@@ -63,7 +64,7 @@ var live2d_bonds: Dictionary = {}
 var cutscenes_seen: Array = []
 
 # Live2D 설정
-## 0 = 하이브리드 (스토리 리그 우선), 1 = 전체 Cubism .moc3
+## 0 = 오리지널 스토리 리그 (Cubism 기본 샘플 캐릭터 제거됨)
 var live2d_cast_mode: int = 0
 ## 대화창 우측 Live2D 스탠딩 버스트업 표시
 var live2d_dialogue_bust: bool = true
@@ -71,8 +72,8 @@ var live2d_dialogue_bust: bool = true
 var live2d_battle_cutin: bool = true
 ## 사용자 커스텀 Live2D 매핑 (char_id -> .model3.json 경로)
 var live2d_custom_map: Dictionary = {}
-## 타이틀 화면 파트너 Live2D 모델 id
-var live2d_title_model: String = "mao"
+## 레거시 Live2D 모델 설정 호환용 (기본 remilia)
+var live2d_title_model: String = "remilia"
 
 # 리듬게임 설정 (DJMAX Respect V / EZ2ON Reboot:R 필수 옵션)
 ## 오디오 싱크 보정값(ms). 양수면 노트가 더 늦게 내려온다.
@@ -122,8 +123,8 @@ var key_preset: int = 0:
 			key_preset_changed.emit()
 ## 사용자 지정 4K 물리 키 코드 4개
 var custom_4k_keys: PackedInt32Array = PackedInt32Array([KEY_D, KEY_F, KEY_J, KEY_K])
-## 화면 효과 (0=표준, 1=아케이드 CRT, 2=끄기)
-var post_fx_mode: int = 0:
+## 화면 효과 (0=표준, 1=아케이드 CRT, 2=끄기) — 기본값: 아케이드 CRT
+var post_fx_mode: int = POST_FX_CRT:
 	set(value):
 		if post_fx_mode != value:
 			post_fx_mode = value
@@ -194,12 +195,18 @@ func load_settings() -> void:
 		var saved_keys = cfg.get_value("play", "custom_4k_keys", [])
 		if typeof(saved_keys) == TYPE_ARRAY and saved_keys.size() == 4:
 			custom_4k_keys = PackedInt32Array([int(saved_keys[0]), int(saved_keys[1]), int(saved_keys[2]), int(saved_keys[3])])
-		post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", 0)), 0, POST_FX_MODES.size() - 1)
-		live2d_cast_mode = clampi(int(cfg.get_value("live2d", "cast_mode", 0)), 0, 1)
+		var fx_ver := int(cfg.get_value("play", "post_fx_ver", 1))
+		if fx_ver < POST_FX_VER:
+			post_fx_mode = POST_FX_CRT
+		else:
+			post_fx_mode = clampi(int(cfg.get_value("play", "post_fx_mode", POST_FX_CRT)), 0, POST_FX_MODES.size() - 1)
+		live2d_cast_mode = 0
 		live2d_dialogue_bust = bool(cfg.get_value("live2d", "dialogue_bust", true))
 		live2d_battle_cutin = bool(cfg.get_value("live2d", "battle_cutin", true))
-		var tm := String(cfg.get_value("live2d", "title_model", "mao")).strip_edges()
-		live2d_title_model = tm if not tm.is_empty() else "mao"
+		var tm := String(cfg.get_value("live2d", "title_model", "remilia")).strip_edges()
+		if tm.is_empty() or tm in ["mao", "hiyori", "natori", "rice"]:
+			tm = "remilia"
+		live2d_title_model = tm
 	apply_volume()
 	apply_audio_device()
 	apply_fps()
@@ -234,6 +241,7 @@ func save_settings() -> void:
 	cfg.set_value("play", "show_hit_error", show_hit_error)
 	cfg.set_value("play", "key_preset", key_preset)
 	cfg.set_value("play", "custom_4k_keys", Array(custom_4k_keys))
+	cfg.set_value("play", "post_fx_ver", POST_FX_VER)
 	cfg.set_value("play", "post_fx_mode", post_fx_mode)
 	cfg.set_value("live2d", "cast_mode", live2d_cast_mode)
 	cfg.set_value("live2d", "dialogue_bust", live2d_dialogue_bust)

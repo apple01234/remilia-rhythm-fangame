@@ -2,7 +2,6 @@ extends Node
 ## Live2D 시네마틱 컷씬 오토로드.
 ## 사용법:
 ##   await Cutscene.play("prologue_intro")
-##   await Cutscene.play("luna_rival", 1)  # 강제 Cubism .moc3 모드
 
 const CUTSCENES_DATA := preload("res://data/cutscenes.gd")
 const PLAYER_SCENE := preload("res://scenes/live2d/cutscene_player.tscn")
