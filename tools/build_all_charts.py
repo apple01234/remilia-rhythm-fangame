@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TRACKS = json.loads((ROOT / "data/story_tracks.json").read_text(encoding="utf-8"))
 FIELD = "title town mine highway lake market snow cave tower castle showtime".split()
 AUDIO = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".mp4")
+LN_RELEASE_GAP_MS = 120  # Same finger needs time to lift and press again.
 
 LUNA_SPAR_DEF = {
     "song": "Backstage Fox",
@@ -783,7 +784,7 @@ def cleanup_chart(
                     for c in range(4):
                         if c in used_now or t < lane_last_end[c] + min_gap:
                             continue
-                        if _next_on_lane(c, t) < tail + min_gap:
+                        if _next_on_lane(c, t) < tail + LN_RELEASE_GAP_MS:
                             continue
                         c_consec = 1 if lane_last_was_ln[c] else 0
                         c_soon = 1 if (t - lane_last_ln_end[c]) < ln_cd else 0
@@ -808,7 +809,7 @@ def cleanup_chart(
                             ol, otail = other[0], other[1]
                             if ol == lane or otail > t or lane_last_was_ln[ol]:
                                 continue
-                            if (t - lane_last_ln_end[ol]) >= hard_demote_cd and _next_on_lane(ol, t) >= tail + min_gap:
+                            if (t - lane_last_ln_end[ol]) >= hard_demote_cd and _next_on_lane(ol, t) >= tail + LN_RELEASE_GAP_MS:
                                 other[1] = tail
                                 item[1] = t
                                 swapped = True
@@ -835,9 +836,10 @@ def cleanup_chart(
         for lane, tail in rows_map[t]:
             if lane in seen or t <= lane_busy[lane] + 18:
                 continue
-            if tail > t and (tail - t) < min_ln_ms:
-                tail = t
-            elif tail < t:
+            # After lane swaps, shorten only the tail, keeping the next attack on beat.
+            if tail > t:
+                tail = min(tail, _next_on_lane(lane, t) - LN_RELEASE_GAP_MS)
+            if tail - t < min_ln_ms:
                 tail = t
             seen.add(lane)
             if t - lane_prev_t[lane] < 105:
@@ -903,7 +905,7 @@ def _build_noodle_notes(
                     else:
                         tail = t
                     notes.append((t, nl, tail))
-                    busy[nl] = tail + gap_ms
+                    busy[nl] = tail + (LN_RELEASE_GAP_MS if tail > t else gap_ms)
                     last_was_ln[nl] = tail > t
                     if tail > t:
                         last_ln_end[nl] = tail
@@ -973,7 +975,7 @@ def _build_noodle_notes(
                     ln_st = 0
                     tail = t
                 notes.append((t, l, tail))
-                busy[l] = tail + gap_ms
+                busy[l] = tail + (LN_RELEASE_GAP_MS if tail > t else gap_ms)
                 last_was_ln[l] = tail > t
                 if tail > t:
                     last_ln_end[l] = tail

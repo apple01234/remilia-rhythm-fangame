@@ -239,13 +239,17 @@ def audit_all() -> int:
                 prev_dan_nps = avg_nps
 
             # Check LN constraints & anti-consecutive same-lane LN rule
-            last_ln = [False] * 4
+            last_ln_end = [None] * 4
             consec_ln = 0
             for t, l, tail in notes:
                 is_ln = tail > t
-                if is_ln and last_ln[l]:
-                    consec_ln += 1
-                last_ln[l] = is_ln
+                if last_ln_end[l] is not None:
+                    gap = t - last_ln_end[l]
+                    if gap < bac.LN_RELEASE_GAP_MS:
+                        errs.append(f"Lane {l + 1} at {t}ms: only {gap}ms after LN")
+                    if is_ln:
+                        consec_ln += 1
+                last_ln_end[l] = tail if is_ln else None
 
             if sid in ("b02", "b03", "b04", "b05", "b06", "b07", "b08", "luna_spar"):
                 if ln_pct < 3.0 or ln_pct > 32.0:

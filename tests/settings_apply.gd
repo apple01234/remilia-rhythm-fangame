@@ -7,6 +7,7 @@ const METRONOME := preload("res://scenes/minigame/metronome.tscn")
 const CALIBRATION := preload("res://scenes/calibration/calibration.tscn")
 const KEY_ROW := 11
 const FX_ROW := 23
+const AUTO_ROW := 25
 
 var fails := 0
 
@@ -79,6 +80,13 @@ func _ready() -> void:
 	GameState.post_fx_mode = 0
 
 	await go("lake_reeds", "<")
+	var saved_auto := GameState.auto_play
+	await change_setting(AUTO_ROW)
+	GameState.auto_play = saved_auto
+	GameState.load_settings()
+	check(GameState.auto_play != saved_auto, "AUTO 모드: 방향키로 변경 후 설정 저장 및 복원")
+	await change_setting(AUTO_ROW)
+	check(GameState.auto_play == saved_auto, "AUTO 모드: 다시 전환")
 	check(stone_labels() == "DFJK", "갈대 늪 돌에 기본 키가 적혀 있다")
 	await change_setting(KEY_ROW)
 	check(stone_labels() == "AS;'", "설정을 바꾸면 돌에 적힌 키가 바로 바뀐다")

@@ -204,6 +204,7 @@ func _ready() -> void:
 
 	# DJMAX / EZ2ON 필수 플레이필드 설정 적용 (구버전 네이티브 바이너리와도 호환되도록 안전 체크)
 	playfield.offset_ms = GameState.audio_offset_ms
+	playfield.auto_play = GameState.auto_play
 	playfield.scroll_speed = GameState.scroll_speed
 	playfield.volume = GameState.volume
 	playfield.judge_y = 600.0 + GameState.judge_line_offset
@@ -312,6 +313,8 @@ func _battle_post_fx_profile(bg_name: String) -> Dictionary:
 
 func _apply_options(key_count: int) -> void:
 	var names := []
+	if playfield.auto_play:
+		names.append("AUTO")
 	for o in options:
 		names.append(Options.name_of(o))
 		match o:
@@ -1063,7 +1066,7 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 		if accuracy >= 1.0:
 			_full_rate_count += 1
 		if judge == "PERFECT" and "heal" in options:
-			player_hp = minf(player_max_hp, player_hp + 0.2)
+			player_hp = minf(player_max_hp, player_hp + player_max_hp * 0.005)
 		rush_gauge += accuracy * RUSH_GAIN
 		if rush_gauge >= 100.0:
 			rush_gauge = 0.0
@@ -1202,11 +1205,14 @@ func _finish(result: String) -> void:
 	combo_label.hide()
 	var reward := ""
 	if result == "win":
-		var pts := Game.record_win(def, get_accuracy())
+		# 0은 클리어만 기록하고 직접 연주한 최고 정확도는 유지한다.
+		var pts := Game.record_win(def, 0.0 if playfield.auto_play else get_accuracy())
 		if pts > 0:
 			reward = "\n%d P 획득" % pts
 	var badge := ""
-	if counts["MISS"] == 0 and _judged_count > 0:
+	if playfield.auto_play:
+		badge = "\nAUTO · 자동 연주"
+	elif counts["MISS"] == 0 and _judged_count > 0:
 		badge = "\nPERFECT PLAY" if _full_rate_count == _judged_count else "\nFULL COMBO"
 	var goal_line := "" if def.get("forced_loss", false) else "   (목표 %.0f%%)" % _clear_acc
 	var fs_line := "\nFAST %d   SLOW %d" % [fast_count, slow_count] if (fast_count + slow_count) > 0 else ""

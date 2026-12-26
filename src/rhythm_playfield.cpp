@@ -338,6 +338,9 @@ void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_key_beam"), &RhythmPlayfield::get_key_beam);
 	ClassDB::bind_method(D_METHOD("set_note_shape", "value"), &RhythmPlayfield::set_note_shape);
 	ClassDB::bind_method(D_METHOD("get_note_shape"), &RhythmPlayfield::get_note_shape);
+	ClassDB::bind_method(D_METHOD("set_auto_play", "value"), &RhythmPlayfield::set_auto_play);
+	ClassDB::bind_method(D_METHOD("get_auto_play"), &RhythmPlayfield::get_auto_play);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_play"), "set_auto_play", "get_auto_play");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "audio_output_mode"), "set_audio_output_mode", "get_audio_output_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "audio_device"), "set_audio_device", "get_audio_device");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "dsp_buffer_size"), "set_dsp_buffer_size", "get_dsp_buffer_size");
@@ -433,7 +436,7 @@ void RhythmPlayfield::set_note_shape(int p_v) {
 void RhythmPlayfield::start_poll_thread() {
 	stop_poll_thread();
 #ifdef _WIN32
-	if (DisplayServer::get_singleton()->get_name() == "headless" || key_count <= 0) {
+	if (auto_play || DisplayServer::get_singleton()->get_name() == "headless" || key_count <= 0) {
 		return;
 	}
 	std::vector<int> vks;
@@ -570,7 +573,7 @@ void RhythmPlayfield::set_paused(bool p_paused) {
 		stop_poll_thread();
 	}
 	audio.set_paused(p_paused);
-	if (paused) {
+	if (paused || auto_play) {
 		return;
 	}
 	// 멈춘 동안 누르거나 뗀 키는 _input을 거치지 않았다
@@ -626,7 +629,7 @@ void RhythmPlayfield::judge(const char *p_name, float p_accuracy, int p_lane) {
 }
 
 void RhythmPlayfield::_input(const Ref<InputEvent> &p_event) {
-	if (!running || paused) {
+	if (!running || paused || auto_play) {
 		return;
 	}
 	Ref<InputEventKey> key = p_event;
@@ -778,7 +781,18 @@ void RhythmPlayfield::_process(double p_delta) {
 		size_t &cursor = lane_cursor[lane];
 		while (cursor < ids.size()) {
 			Note &n = notes[ids[cursor]];
-			if (n.state == HOLDING && t - n.end_ms > rel_miss_ms) {
+			if (auto_play) {
+				// 한 프레임에 시작과 끝이 모두 지나도 채보 시각으로 각각 판정한다.
+				if (n.state == WAITING && t >= n.time_ms) {
+					glow[lane] = 1.0;
+					press(lane, n.time_ms);
+					held[lane] = n.state == HOLDING;
+				}
+				if (running && n.state == HOLDING && t >= n.end_ms) {
+					held[lane] = false;
+					release(lane, n.end_ms);
+				}
+			} else if (n.state == HOLDING && t - n.end_ms > rel_miss_ms) {
 				n.state = DONE;
 				last_hit_error_ms = NAN;
 				judge("MISS", 0.0f, lane); // 롱노트 끝을 지나도록 떼지 않음(오버홀드)

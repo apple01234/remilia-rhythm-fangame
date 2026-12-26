@@ -32,7 +32,8 @@ const ROW_VOLUME := 21
 const ROW_KEYSOUND := 22
 const ROW_POST_FX := 23
 const ROW_AUDIENCE := 24
-const ROW_CLOSE := 25
+const ROW_AUTO_PLAY := 25
+const ROW_CLOSE := 26
 
 const DESCRIPTIONS := [
 	"소리 출력 방식이에요. ASIO 장치가 없으면 WASAPI나 기본 출력으로 넘어갑니다.",
@@ -60,6 +61,7 @@ const DESCRIPTIONS := [
 	"노트 칠 때 나는 타격음 볼륨을 조절합니다. (싱크 조정 시 타격음 볼륨을 0%로 해주세요!!)",
 	"표준은 조명·빛 번짐이 켜지고, 아케이드 CRT는 오락실 화면처럼 보입니다. (기본 아케이드 CRT)",
 	"치지직 후원 금액별 패널티 리허설 설정을 엽니다.",
+	"스토리와 자유곡에서 노트를 자동으로 누르고 뗍니다. 클리어와 포인트는 인정되며 최고 기록은 갱신하지 않습니다.",
 	"설정을 저장하고 이전 화면으로 돌아갑니다.",
 ]
 
@@ -547,6 +549,7 @@ func _refresh() -> void:
 	_list.add_item("타격음 볼륨   ◀ %d%% ▶" % roundi(GameState.keysound_volume * 100.0))
 	_list.add_item("화면 효과   ◀ %s ▶" % GameState.POST_FX_MODES[GameState.post_fx_mode])
 	_list.add_item("시청자 후원 설정   [Z 열기]")
+	_list.add_item("AUTO 모드 (자동 연주)   ◀ %s ▶" % ("ON" if GameState.auto_play else "OFF"))
 	_list.add_item("닫기")
 	idx = clampi(idx, 0, _list.item_count - 1)
 	_list.select(idx)
@@ -618,7 +621,7 @@ func _input(event: InputEvent) -> void:
 	var i: int = sel[0]
 	if event.is_echo() and (i == ROW_SPEED or not (event.is_action("move_left") or event.is_action("move_right"))):
 		return
-	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
+	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or (i == ROW_AUTO_PLAY and event.is_action_pressed("interact")):
 		var dir := 1 if event.is_action_pressed("move_right") else -1
 		var changed := true
 		match i:
@@ -660,6 +663,8 @@ func _input(event: InputEvent) -> void:
 				GameState.note_shape = posmod(GameState.note_shape + dir, GameState.NOTE_SHAPES.size())
 			ROW_KEY_BEAM:
 				GameState.key_beam = not GameState.key_beam
+			ROW_AUTO_PLAY:
+				GameState.auto_play = not GameState.auto_play
 			ROW_BGA_DIM:
 				GameState.bga_dim = clampf(GameState.bga_dim + dir * 0.05, 0.0, 0.95)
 			ROW_LANE_COVER:

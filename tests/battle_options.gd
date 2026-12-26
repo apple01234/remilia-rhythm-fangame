@@ -44,6 +44,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	GameState.reset()
 	GameState.scroll_speed = 1.0
+	var saved_auto := GameState.auto_play
+	GameState.auto_play = false
 
 	var b := make("b02", ["lenient", "tough"])
 	check(is_equal_approx(b.playfield.judge_scale, 1.25), "느긋한 판정: 판정 범위 1.25배")
@@ -64,9 +66,19 @@ func _ready() -> void:
 	b = make("b02", ["heal", "onelife"])
 	b.player_hp = 50.0
 	b._on_judged("PERFECT", 1.0, 0)
-	check(is_equal_approx(b.player_hp, 50.2), "회복 리듬: PERFECT마다 HP 0.2")
+	check(is_equal_approx(b.player_hp, 50.5), "회복 리듬: PERFECT마다 최대 HP의 0.5%")
 	b._on_judged("MISS", 0.0, 0)
 	check(b.player_hp == 0.0 and b._ended, "원라이프: MISS 한 번에 패배")
+	b.queue_free()
+
+	b = make("b02", ["heal", "tough"])
+	b.player_hp = 149.0
+	b._on_judged("GREAT", 0.9, 0)
+	check(b.player_hp == 149.0, "회복 리듬: GREAT는 회복 없음")
+	b._on_judged("PERFECT", 1.0, 0)
+	check(b.player_hp == 149.75, "회복 리듬: 강철 체력과 함께 쓰면 0.75 회복")
+	b._on_judged("PERFECT", 1.0, 0)
+	check(b.player_hp == 150.0, "회복 리듬: 최대 HP 제한")
 	b.queue_free()
 
 	b = make("b10", [])
@@ -201,6 +213,30 @@ func _ready() -> void:
 	var first := Game.record_win(Battles.get_def("b03"), 90.0)
 	var again := Game.record_win(Battles.get_def("b03"), 95.0)
 	check(first == 216 and again == 65 and GameState.records["b03"] == 95.0, "승리 포인트 %d, 재승리 %d" % [first, again])
+
+	GameState.auto_play = true
+	b = make("b02", [])
+	var path: String = b.def.chart_path
+	var chart := RhythmChart.load(path, RhythmChart.list_osz_charts(path)[0])
+	for note in chart.get_note_list():
+		if note.end_ms - note.time_ms > 350:
+			b.playfield.offset_ms += b.playfield.get_song_time_ms() - note.time_ms - 50.0
+			await get_tree().process_frame
+			b.playfield.set_paused(true)
+			b.playfield.set_paused(false)
+			check(b.playfield.is_lane_holding(note.lane), "AUTO: 일시정지 후에도 롱노트 유지")
+			break
+	b.playfield.offset_ms -= chart.get_last_note_ms() + 2000.0
+	await get_tree().process_frame
+	check(b._ended and b.counts.PERFECT == b.playfield.get_max_judgments(), "AUTO: 탭과 롱노트 시작·끝 모두 PERFECT")
+	check(b.result_label.text.contains("AUTO") and GameState.won("b02") and GameState.records.b02 == 0.0, "AUTO: 클리어만 기록")
+	b.queue_free()
+	b = make("b03", [])
+	b._on_judged("PERFECT", 1.0, 0)
+	b._on_chart_finished()
+	check(GameState.records.b03 == 95.0, "AUTO: 직접 연주한 기록 보존")
+	b.queue_free()
+	GameState.auto_play = saved_auto
 
 	await get_tree().process_frame
 	print("DONE fails=%d" % fails)

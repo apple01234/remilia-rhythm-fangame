@@ -53,6 +53,8 @@ public:
 	double get_lead_in_ms() const { return lead_in_ms; }
 	void set_offset_ms(double p_v) { offset_ms = p_v; }
 	double get_offset_ms() const { return offset_ms; }
+	void set_auto_play(bool p_v) { auto_play = p_v; }
+	bool get_auto_play() const { return auto_play; }
 	// 판정 범위 배율 (1 = 기본)
 	void set_judge_scale(double p_v) { judge_scale = p_v; }
 	double get_judge_scale() const { return judge_scale; }
@@ -115,6 +117,7 @@ private:
 	double field_width = 440.0;
 	double lead_in_ms = 2000.0;
 	double offset_ms = 0.0;
+	bool auto_play = false;
 	double judge_scale = 1.0;
 	PackedInt32Array lane_map;
 	double fade_in = 0.0;

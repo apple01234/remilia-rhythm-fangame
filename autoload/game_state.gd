@@ -109,6 +109,7 @@ var judge_y_offset: float = 0.0
 var indicator_y_offset: float = 0.0
 ## 키빔(레인 히트 빛줄기) 표시
 var key_beam: bool = true
+var auto_play: bool = false
 ## 노트 모양 (0 = 바형, 1 = 써클)
 var note_shape: int = 0
 ## 구버전 호환 프로퍼티 (텍스트 FAST/SLOW 가이드는 바형 인디케이터로 통합 제거됨)
@@ -188,6 +189,7 @@ func load_settings() -> void:
 		judge_y_offset = clampf(float(cfg.get_value("play", "judge_y_offset", 0.0)), -200.0, 140.0)
 		indicator_y_offset = clampf(float(cfg.get_value("play", "indicator_y_offset", 0.0)), -160.0, 400.0)
 		key_beam = bool(cfg.get_value("play", "key_beam", true))
+		auto_play = bool(cfg.get_value("play", "auto_play", false))
 		note_shape = clampi(int(cfg.get_value("play", "note_shape", 0)), 0, NOTE_SHAPES.size() - 1)
 		show_fast_slow = false
 		show_hit_error = bool(cfg.get_value("play", "show_hit_error", true))
@@ -236,6 +238,7 @@ func save_settings() -> void:
 	cfg.set_value("play", "judge_y_offset", judge_y_offset)
 	cfg.set_value("play", "indicator_y_offset", indicator_y_offset)
 	cfg.set_value("play", "key_beam", key_beam)
+	cfg.set_value("play", "auto_play", auto_play)
 	cfg.set_value("play", "note_shape", note_shape)
 	cfg.set_value("play", "show_fast_slow", false)
 	cfg.set_value("play", "show_hit_error", show_hit_error)
