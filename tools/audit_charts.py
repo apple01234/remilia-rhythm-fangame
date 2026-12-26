@@ -238,6 +238,24 @@ def audit_all() -> int:
                     errs.append(f"Dan progression inversion: {avg_nps:.2f} <= {prev_dan_nps:.2f}")
                 prev_dan_nps = avg_nps
 
+            if tr["tier"].startswith(("STEP", "GROOVE")):
+                last_press = [-10000] * 4
+                hand_end = [-1, -1]
+                jumps = 0
+                prev_t = -1
+                for t, lane, tail in notes:
+                    if t - last_press[lane] < bac.STEP_GROOVE_REPEAT_MS:
+                        errs.append(f"Rapid repeat on lane {lane + 1} at {t}ms")
+                    if t < hand_end[lane // 2] or t == last_press[lane ^ 1]:
+                        errs.append(f"Same-hand chord or tap during hold at {t}ms")
+                    jumps += t == prev_t
+                    prev_t = last_press[lane] = t
+                    hand_end[lane // 2] = tail
+                if tr["tier"] == "STEP 1" and jumps:
+                    errs.append("STEP 1 should use only single notes")
+                elif tr["tier"] != "STEP 1" and not jumps:
+                    errs.append("Missing two-hand accents")
+
             # Check LN constraints & anti-consecutive same-lane LN rule
             last_ln_end = [None] * 4
             consec_ln = 0

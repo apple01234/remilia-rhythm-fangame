@@ -33,12 +33,13 @@ TRACKS = json.loads((ROOT / "data/story_tracks.json").read_text(encoding="utf-8"
 FIELD = "title town mine highway lake market snow cave tower castle showtime".split()
 AUDIO = (".ogg", ".wav", ".mp3", ".flac", ".m4a", ".mp4")
 LN_RELEASE_GAP_MS = 120  # Same finger needs time to lift and press again.
+STEP_GROOVE_REPEAT_MS = 170
 
 LUNA_SPAR_DEF = {
     "song": "Backstage Fox",
     "artist": "Original",
-    "bpm": 132.0,
-    "offset": 100.0,
+    "bpm": 120.0,
+    "offset": 110.0,
     "tier": "GROOVE 1",
     "color": "#ff9e58",
     "bg": "arena",
@@ -988,6 +989,128 @@ def _build_noodle_notes(
     return cleanup_chart(notes, beat, True, "noodle")
 
 
+def _build_step_groove(
+    sid: str, track: dict, bar_slots: list, budgets: dict[int, int],
+    sections: dict[int, str], motifs: dict[int, tuple[int, bool]],
+    sus_scores: list[list[float]], sus_steps: list[list[int]], ln_thresh: float,
+):
+    """Keep a readable pulse, then spend part of the bar on two-hand accents."""
+    style = track["style"]
+    beat = 60000 / track["bpm"]
+    step = track["tier"].startswith("STEP")
+    jump_gap = math.floor(beat) if step else STEP_GROOVE_REPEAT_MS
+    min_length = 2 if sid == "b05" else 3
+    notes = []
+    patterns = {}
+    last_start = [-10000] * 4
+    release = [-20000] * 4
+    counts = [0] * 4
+    lead = -1
+    last_time = last_double = -10000
+
+    for bar, budget in budgets.items():
+        slots = bar_slots[bar]
+        section = sections[bar]
+        bar_end = round(track["offset"] + (bar + 1) * 4 * beat)
+        src, mirror = motifs.get(bar, (-1, False))
+        echo = patterns.get(src, {})
+        patterns[bar] = {}
+        # STEP 1 stays on eighths. Introduce jumps on strong beats before
+        # adding short runs. Golden Market has a triplet groove.
+        jumps = {"stairs": 0, "jumpstream": bar % 2, "denim": 1,
+                 "swing": 3, "ln_tech": 3, "chordjack": 4}[style]
+        if section == "chorus" and style != "stairs":
+            jumps += 1
+        if section == "rest" or bar == 0:
+            jumps = 0
+        scores = {}
+        for i, slot in enumerate(slots):
+            if not slot[13] or (style == "stairs" and i % 2) or (style == "chordjack" and i % 4 == 2):
+                continue
+            flux, _, _, kick, snare, mel, hat = slot[2:9]
+            pulse = 1.2 if i % 4 == 0 else (0.6 if i % 2 == 0 else 0.0)
+            scores[i] = flux + 0.6 * kick + 0.7 * snare + mel + 0.25 * hat + pulse + (0.65 if i in echo else 0)
+        if bar == 0 and scores:
+            scores[min(scores)] = math.inf  # Preserve the opening attack.
+        ranked = sorted(scores, key=scores.get, reverse=True)
+        # Shorten runs at the end of a four-bar phrase.
+        limit = 11 if style == "chordjack" else 14
+        if bar % 4 == 3:
+            limit -= 1
+        chosen = sorted(ranked[:min(limit, max(1, budget - jumps))])
+        # Keep the quick side of a swung pair single, including across a bar line.
+        times = [last_time] + [slots[i][1] for i in chosen] + [bar_end]
+        quick = {i for j, i in enumerate(chosen, 1)
+                 if min(times[j] - times[j - 1], times[j + 1] - times[j]) < 100}
+        doubles = set()
+        if jumps:
+            accents = sorted(chosen, key=lambda i: scores[i] + slots[i][5] + slots[i][6], reverse=True)
+            for i in accents:
+                if len(doubles) >= budget - len(chosen):
+                    break
+                t = slots[i][1]
+                if i in quick or t - last_double < jump_gap:
+                    continue
+                if all(abs(t - slots[k][1]) >= jump_gap for k in doubles):
+                    doubles.add(i)
+
+        for j, i in enumerate(chosen):
+            t = slots[i][1]
+            # Echo the fingering of a returning phrase, mirroring the answer.
+            preferred = echo.get(i, ())
+            if mirror:
+                preferred = tuple(3 - l for l in preferred)
+            if not preferred:
+                if style == "stairs":
+                    lane = (0, 1, 2, 3, 2, 1)[j % 6]
+                    preferred = (3 - lane if bar % 2 else lane,)
+                else:
+                    preferred = (round(slots[i][4] * 3),)
+
+            # Lane l ^ 1 is the other finger of the same hand.
+            free = [l for l in range(4) if t - last_start[l] >= STEP_GROOVE_REPEAT_MS
+                    and t - release[l] >= LN_RELEASE_GAP_MS and release[l ^ 1] <= t]
+            if not free:
+                continue
+
+            def priority(l):
+                same_hand = l // 2 == lead // 2 and t - last_time <= 220
+                return (l == lead, same_hand, counts[l] - 6 * (l in preferred), last_start[l])
+
+            free.sort(key=priority)
+            lanes = [free[0]]
+            if i in doubles:
+                other = [l for l in free if l // 2 != lanes[0] // 2]
+                if other:
+                    lanes.append(other[0])
+                    last_double = t
+            patterns[bar][i] = tuple(lanes)
+            lead = lanes[0] if len(lanes) == 1 else -1
+
+            # Keep releases on the song grid. Don't hold across a two-hand accent.
+            length = min(sus_steps[bar][i], 6 if step else 4, 16 - i)
+            end = i + length
+            hold = (length >= min_length and sus_scores[bar][i] >= ln_thresh
+                    and t - max(release) >= LN_RELEASE_GAP_MS
+                    and (not step or (len(lanes) == 1 and i % 2 == 0))
+                    and (style != "stairs" or (i % 4 == 0 and length >= 4))
+                    and (style != "chordjack" or end % 4 != 2)
+                    and not any(i <= k < end for k in quick)
+                    and not any(i < k < end for k in doubles)
+                    and sum(i < k < end for k in chosen) <= 2)
+            for l in lanes:
+                tail = t
+                if hold and release[l] < last_start[l] and t - release[l] >= 2 * beat:
+                    tail = slots[end][1] if end < 16 else bar_end
+                    release[l] = tail
+                    hold = False
+                notes.append((t, l, tail))
+                last_start[l] = t
+                counts[l] += 1
+            last_time = t
+    return sorted(notes), 0  # The per-lane cooldown excludes jacks by construction.
+
+
 def _build_notes_pass(
     sid: str, track: dict, bar_slots: list,
     bar_rel_rms: list[float], bar_rel_flux: list[float],
@@ -1051,6 +1174,11 @@ def _build_notes_pass(
             lo_b = max(3, round(target_nps * bar_sec * 0.84 * af))
             hi_b = min(max_bar_notes, max(lo_b, round(target_nps * bar_sec * 1.22 * af)))
         bar_budgets[b] = max(lo_b, min(hi_b, budget))
+
+    if track["tier"].startswith(("STEP", "GROOVE")):
+        return _build_step_groove(
+            sid, track, bar_slots, bar_budgets, sections, motifs, sus_scores, sus_steps, ln_thresh,
+        )
 
     # Store generated template per bar for faithful musical motif & phrase repetition:
     # template[bar] = list of (slot_i, lanes_tuple, ln_steps_tuple)
@@ -1407,8 +1535,12 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict):
         flux_sum = 0.0
         for i in range(16):
             pos = i / 4.0
-            if style == "swing" and (bar % 2 == 1) and (i % 2 == 1):
+            # Showtime swings both halves of every beat. Golden Market uses
+            # the two triplet subdivisions. Backstage Fox has straight eighths.
+            if sid == "b05" and i % 2:
                 pos += 1.0 / 12.0
+            elif style == "chordjack" and i % 2:
+                pos += (1 if i % 4 == 1 else -1) / 12.0
             t = apply_adjust(round(start + (bar * 4.0 + pos) * beat), track)
             flx, rms, pitch, kick, snare, mel, hat, bass_b, mel_b, tonal, ch = sample_window(
                 feat, t, half_win_ms=half_win

@@ -205,7 +205,7 @@ def check_charts(errors: list[str], warnings: list[str]) -> None:
     if not luna_osz.exists():
         errors.append("누락: songs/story/luna_spar.osz")
     else:
-        check_list.append(("luna_spar", {"song": "Backstage Fox", "bpm": 132.0, "nps": 6.8}))
+        check_list.append(("luna_spar", {"song": "Backstage Fox", "bpm": 120.0, "nps": 6.8}))
 
     prev_nps = 0.0
     for sid, tr in check_list:
