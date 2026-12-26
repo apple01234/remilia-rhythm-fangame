@@ -37,6 +37,8 @@ constexpr double GREAT_MS = 114.0;
 constexpr double GOOD_MS = 176.0;
 constexpr double MISS_MS = 215.0;
 constexpr double STEP_MS = 22.0;
+// 롱노트 떼기(Release) 판정 배율 — 탭보다 소폭 여유 있게(PERFECT ±60ms, GREAT ±142.5ms, GOOD ±220ms, MISS/오버홀드 > 268.75ms)
+constexpr double RELEASE_SCALE = 1.25;
 // 모든 노트가 끝나고 이만큼 지나면 chart_finished
 constexpr double END_DELAY_MS = 1500.0;
 // 키를 뗀 뒤 레인 빛줄기가 사라지는 시간(초)
@@ -727,11 +729,23 @@ void RhythmPlayfield::release(int p_lane, double p_time) {
 		return;
 	}
 	n.state = DONE;
-	last_hit_error_ms = NAN; // 롱노트 끝은 타이밍 오차를 재지 않는다
-	if (p_time < n.end_ms - GOOD_MS * judge_scale) {
-		judge("MISS", 0.0f, p_lane); // 롱노트를 일찍 뗌
+	const double rel_scale = judge_scale * RELEASE_SCALE;
+	const double signed_err = p_time - n.end_ms;
+	const double diff = std::fabs(signed_err);
+	if (diff > MISS_MS * rel_scale) {
+		last_hit_error_ms = NAN;
+		judge("MISS", 0.0f, p_lane); // 롱노트를 너무 일찍 떼거나 너무 늦게 뗌
+		return;
+	}
+	last_hit_error_ms = signed_err;
+	const double d = diff / rel_scale;
+	const float rate = d <= PERFECT_MS ? 1.0f : std::max(0.1f, 1.0f - 0.1f * (float)std::ceil((d - PERFECT_MS) / STEP_MS));
+	if (diff <= PERFECT_MS * rel_scale) {
+		judge("PERFECT", rate, p_lane);
+	} else if (diff <= GREAT_MS * rel_scale) {
+		judge("GREAT", rate, p_lane);
 	} else {
-		judge("PERFECT", 1.0f, p_lane);
+		judge("GOOD", rate, p_lane);
 	}
 }
 
@@ -757,18 +771,20 @@ void RhythmPlayfield::_process(double p_delta) {
 	queue_redraw();
 	audio.update();
 	const double t = frame_time_ms;
+	const double rel_miss_ms = MISS_MS * judge_scale * RELEASE_SCALE;
 	bool all_done = true;
 	for (int lane = 0; lane < key_count; lane++) {
 		const std::vector<int> &ids = lane_notes[lane];
 		size_t &cursor = lane_cursor[lane];
 		while (cursor < ids.size()) {
 			Note &n = notes[ids[cursor]];
-			if (n.state == HOLDING && t >= n.end_ms) {
+			if (n.state == HOLDING && t - n.end_ms > rel_miss_ms) {
 				n.state = DONE;
 				last_hit_error_ms = NAN;
-				judge("PERFECT", 1.0f, lane); // 끝까지 누르고 있음
+				judge("MISS", 0.0f, lane); // 롱노트 끝을 지나도록 떼지 않음(오버홀드)
 			} else if (n.state == WAITING && t - n.time_ms > MISS_MS * judge_scale) {
 				n.state = DONE;
+				last_hit_error_ms = NAN;
 				judge("MISS", 0.0f, lane);
 			}
 			if (!running) {
@@ -913,8 +929,8 @@ void RhythmPlayfield::_draw() {
 				const Color &hc = is_holding ? c_hold_act : c_hold_idle;
 				if (is_circle) {
 					draw_circle_long_note(this, cx, raw_tail_y, body_bottom, clip_y, circ_r);
-					if (is_holding) {
-						// 홀드 중에는 수용체(judge_y) 위에 밝은 솔리드 헤드 원을 유지하고 회색 캡슐이 뒤에서 자연스럽게 줄어든다
+					if (is_holding && raw_tail_y < judge_y) {
+						// 홀드 중에는 수용체(judge_y) 위에 밝은 솔리드 헤드 원을 유지하고 끝점에 도달하면 사라져 떼기 타이밍을 명확히 알린다
 						draw_clipped_circle(this, cx, judge_y, circ_r, clip_y, c);
 					}
 				} else {

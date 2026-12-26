@@ -1041,7 +1041,7 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 	var has_err := false
 	if playfield.has_method("get_last_hit_error_ms") and accuracy > 0.0:
 		err_ms = float(playfield.call("get_last_hit_error_ms"))
-		has_err = not is_nan(err_ms) # 롱노트 끝 판정에는 오차가 없다
+		has_err = not is_nan(err_ms) # MISS 등 오차가 없는 판정은 NaN
 	if has_err:
 		_hit_errors.append([err_ms, 0.0])
 		if _hit_errors.size() > 28:

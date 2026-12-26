@@ -15,6 +15,7 @@ Features:
 Python 3.10+, numpy, ffprobe, ffmpeg.
 """
 import argparse
+import bisect
 from collections import deque
 import json
 import math
@@ -47,60 +48,61 @@ LUNA_SPAR_DEF = {
 }
 
 # Pattern traits mapped directly to musical feeling & Reform Dan 4K progression:
-#   Pre-Reta (b02..b08 + luna_spar): rich sustain-synced musical LNs (~18-30%+)
-#   Reta+ (b09..b12): minimal LN (~0-3%, Rice-focused Reform Dan)
-#   b13 (noodle_ln): dedicated 가래떡/Noodle LN chapter (~78-86% LN)
+#   Pre-Reta (b02..b08 + luna_spar): natural audio-driven musical LNs ONLY where the song
+#     truly sustains a steady-pitch tonal note (never forced onto staccato/percussive parts!)
+#   Reta+ (b09..b12): pure Rice (0 LNs, matching tests/arcade.gd & Reform Dan spec)
+#   b13 (noodle_ln): dedicated 가래떡/Noodle LN chapter (>=78% LN with alternating lanes)
 STYLE_CFG = {
     "stairs": {
-        "max_k": 1, "rest_bias": 0.28, "ln_target": 0.25, "ln_mode": "musical",
+        "max_k": 1, "rest_bias": 0.28, "ln_min_sus": 0.72, "ln_max_cap": 0.24, "ln_mode": "musical",
         "max_ln_k": 1, "min_hold_b": 0.50, "max_hold_b": 2.0, "allow_accent_jack": False,
     },
     "jumpstream": {
-        "max_k": 2, "rest_bias": 0.22, "ln_target": 0.21, "ln_mode": "musical",
+        "max_k": 2, "rest_bias": 0.22, "ln_min_sus": 0.76, "ln_max_cap": 0.22, "ln_mode": "musical",
         "max_ln_k": 1, "min_hold_b": 0.50, "max_hold_b": 2.0, "allow_accent_jack": False,
     },
     "denim": {
-        "max_k": 2, "rest_bias": 0.18, "ln_target": 0.21, "ln_mode": "musical",
+        "max_k": 2, "rest_bias": 0.18, "ln_min_sus": 0.78, "ln_max_cap": 0.20, "ln_mode": "musical",
         "max_ln_k": 1, "min_hold_b": 0.50, "max_hold_b": 1.75, "allow_accent_jack": False,
     },
     "swing": {
-        "max_k": 2, "rest_bias": 0.16, "ln_target": 0.24, "ln_mode": "musical",
+        "max_k": 2, "rest_bias": 0.16, "ln_min_sus": 0.74, "ln_max_cap": 0.22, "ln_mode": "musical",
         "max_ln_k": 1, "min_hold_b": 0.50, "max_hold_b": 2.0, "allow_accent_jack": False,
     },
     "ln_tech": {
-        "max_k": 2, "rest_bias": 0.15, "ln_target": 0.30, "ln_mode": "tech",
+        "max_k": 2, "rest_bias": 0.15, "ln_min_sus": 0.64, "ln_max_cap": 0.28, "ln_mode": "tech",
         "max_ln_k": 2, "min_hold_b": 0.50, "max_hold_b": 2.25, "allow_accent_jack": False,
     },
     "chordjack": {
-        "max_k": 3, "rest_bias": 0.14, "ln_target": 0.23, "ln_mode": "musical",
+        "max_k": 3, "rest_bias": 0.14, "ln_min_sus": 0.80, "ln_max_cap": 0.18, "ln_mode": "musical",
         "max_ln_k": 1, "min_hold_b": 0.50, "max_hold_b": 1.50, "allow_accent_jack": True,
     },
     # Reform Dan 4K progression (b08 Rlpha -> b12 Repsilon)
-    # Rlpha is pre-Reta: rich hybrid Rice + musical LN
+    # Rlpha is pre-Reta: natural hybrid Rice + musical LN only on true sustains
     "dan_alpha": {
-        "max_k": 3, "rest_bias": 0.12, "ln_target": 0.20, "ln_mode": "musical",
+        "max_k": 3, "rest_bias": 0.12, "ln_min_sus": 0.84, "ln_max_cap": 0.16, "ln_mode": "musical",
         "max_ln_k": 1, "min_hold_b": 0.50, "max_hold_b": 1.50, "allow_accent_jack": True,
     },
     # Reta (Beta) and above: pure Rice (0 LNs, matching tests/arcade.gd & Reform Dan spec)
     "dan_beta": {
-        "max_k": 3, "rest_bias": 0.10, "ln_target": 0.0, "ln_mode": "none",
+        "max_k": 3, "rest_bias": 0.10, "ln_min_sus": 999.0, "ln_max_cap": 0.0, "ln_mode": "none",
         "max_ln_k": 0, "min_hold_b": 0.75, "max_hold_b": 1.50, "allow_accent_jack": True,
     },
     "dan_gamma": {
-        "max_k": 3, "rest_bias": 0.09, "ln_target": 0.0, "ln_mode": "none",
+        "max_k": 3, "rest_bias": 0.09, "ln_min_sus": 999.0, "ln_max_cap": 0.0, "ln_mode": "none",
         "max_ln_k": 0, "min_hold_b": 0.75, "max_hold_b": 1.50, "allow_accent_jack": True,
     },
     "dan_delta": {
-        "max_k": 4, "rest_bias": 0.08, "ln_target": 0.0, "ln_mode": "none",
+        "max_k": 4, "rest_bias": 0.08, "ln_min_sus": 999.0, "ln_max_cap": 0.0, "ln_mode": "none",
         "max_ln_k": 0, "min_hold_b": 0.75, "max_hold_b": 1.50, "allow_accent_jack": True,
     },
     "dan_epsilon": {
-        "max_k": 4, "rest_bias": 0.06, "ln_target": 0.0, "ln_mode": "none",
+        "max_k": 4, "rest_bias": 0.06, "ln_min_sus": 999.0, "ln_max_cap": 0.0, "ln_mode": "none",
         "max_ln_k": 0, "min_hold_b": 0.75, "max_hold_b": 1.50, "allow_accent_jack": True,
     },
     # Dedicated Noodle / 가래떡 LN-heavy chapter (b13)
     "noodle_ln": {
-        "max_k": 3, "rest_bias": 0.10, "ln_target": 0.84, "ln_mode": "noodle",
+        "max_k": 3, "rest_bias": 0.10, "ln_min_sus": 0.0, "ln_max_cap": 0.88, "ln_mode": "noodle",
         "max_ln_k": 3, "min_hold_b": 0.38, "max_hold_b": 1.50, "allow_accent_jack": False,
     },
 }
@@ -437,8 +439,9 @@ def _detect_bar_motifs(
 
 
 def _compute_sustain_map(bar_slots: list, cfg: dict, beat: float) -> tuple[list[list[float]], list[list[int]]]:
-    """Compute per-slot sustain score and natural musical hold length (in 16th-note steps)
-    from smoothed harmonic body energy (mel_body + bass_body) and spectral tonality.
+    """Compute per-slot sustain score and natural musical hold length (in 16th-note steps).
+    Only marks slots where the song genuinely sustains a steady-pitch tonal note
+    (high chroma cosine continuity + harmonic body + tonality, rejecting staccato/percussive hits).
     """
     n_bars = len(bar_slots)
     total_slots = n_bars * 16
@@ -448,17 +451,24 @@ def _compute_sustain_map(bar_slots: list, cfg: dict, beat: float) -> tuple[list[
     body = np.zeros(total_slots, dtype=np.float32)
     tonal = np.zeros(total_slots, dtype=np.float32)
     mel_flux = np.zeros(total_slots, dtype=np.float32)
+    perc_arr = np.zeros(total_slots, dtype=np.float32)
     rms_arr = np.zeros(total_slots, dtype=np.float32)
     aud_arr = np.zeros(total_slots, dtype=bool)
+    chroma = np.zeros((total_slots, 12), dtype=np.float32)
 
     for b in range(n_bars):
         for i in range(16):
             idx = b * 16 + i
             slot = bar_slots[b][i]
             rms_arr[idx] = slot[3]
+            perc_arr[idx] = slot[8] + 0.70 * slot[5] + 0.70 * slot[6]  # hat + kick + snare
             mel_flux[idx] = slot[7]
-            body[idx] = 0.62 * slot[10] + 0.38 * slot[9]  # mel_body + bass_body
+            body[idx] = 0.65 * slot[10] + 0.35 * slot[9]  # mel_body + bass_body
             tonal[idx] = slot[11]
+            ch = np.asarray(slot[12], dtype=np.float32)
+            cn = float(np.linalg.norm(ch))
+            if cn > 1e-6:
+                chroma[idx] = ch / cn
             aud_arr[idx] = slot[13]
 
     min_steps = max(2, round(cfg["min_hold_b"] * 4.0))
@@ -474,21 +484,34 @@ def _compute_sustain_map(bar_slots: list, cfg: dict, beat: float) -> tuple[list[
     for b in range(n_bars):
         for i in range(16):
             idx = b * 16 + i
-            if not aud_arr[idx] or rms_arr[idx] < 0.12 or body[idx] < 0.14:
+            if not aud_arr[idx] or rms_arr[idx] < 0.16 or body[idx] < 0.22 or tonal[idx] < 0.44:
+                continue
+            # Reject dry percussive / staccato hits where drums dominate tonal sustain
+            if perc_arr[idx] > (body[idx] * 2.1 + tonal[idx] * 1.05) and tonal[idx] < 0.68:
                 continue
             ref_body = float(body[idx])
+            ref_ch = chroma[idx]
             held = 0
+            sims = []
             for s in range(1, max_steps + 1):
                 nxt = idx + s
                 if nxt >= total_slots or not aud_arr[nxt]:
                     break
                 # Stop if harmonic body decays significantly
-                if body[nxt] < ref_body * 0.46 or rms_arr[nxt] < 0.10:
+                if body[nxt] < ref_body * 0.54 or rms_arr[nxt] < 0.12:
                     break
-                # Natural release-to-tap: stop cleanly if a strong new melodic attack hits on a beat/8th
-                if s >= min_steps and (s % 2 == 0) and mel_flux[nxt] > 0.78 and body[nxt] > ref_body * 1.12:
+                # Stop if pitch/chord changes (staccato arpeggio / moving melody -> tap notes!)
+                sim = float(np.dot(ref_ch, chroma[nxt]))
+                if sim < 0.78:
+                    if s >= min_steps:
+                        held = s
+                    break
+                # Natural release-to-tap: stop cleanly if a fresh melodic attack hits on a beat/8th
+                if s >= min_steps and (s % 2 == 0) and mel_flux[nxt] > 0.66 and body[nxt] > ref_body * 1.06:
                     held = s
+                    sims.append(sim)
                     break
+                sims.append(sim)
                 held = s
 
             # Snap held length to nearest valid musical duration <= held
@@ -496,19 +519,23 @@ def _compute_sustain_map(bar_slots: list, cfg: dict, beat: float) -> tuple[list[
             for d in valid_lens:
                 if d <= held:
                     chosen_len = d
-            if chosen_len < min_steps:
+            if chosen_len < min_steps or not sims:
                 continue
 
-            # Mean tonality and sustain stability across the held window
+            # Mean tonality, chroma stability, and sustain body across the held window
             win_ton = float(np.mean(tonal[idx:idx + chosen_len + 1]))
             win_body = float(np.mean(body[idx:idx + chosen_len + 1]))
-            beat_pref = 1.24 if (i % 4 == 0) else (1.08 if (i % 2 == 0) else 0.90)
+            win_sim = float(np.mean(sims[:min(len(sims), chosen_len)]))
+            if win_ton < 0.46 or win_body < 0.24 or win_sim < 0.82:
+                continue
+            beat_pref = 1.22 if (i % 4 == 0) else (1.06 if (i % 2 == 0) else 0.84)
             phrase_boost = 1.12 if (i in (0, 8, 12) and chosen_len >= 4) else 1.0
             score = (
-                win_body * 0.50
-                + win_ton * 0.35
-                + min(1.0, chosen_len / 8.0) * 0.38
-                + min(1.0, float(rms_arr[idx])) * 0.15
+                win_body * 0.42
+                + win_ton * 0.30
+                + max(0.0, (win_sim - 0.70) / 0.30) * 0.28
+                + min(1.0, chosen_len / 8.0) * 0.32
+                + min(1.0, float(rms_arr[idx])) * 0.12
             ) * beat_pref * phrase_boost
 
             sus_scores[b][i] = float(score)
@@ -717,6 +744,87 @@ def cleanup_chart(
 
     _break_trills_and_denim(rows_map, times, min_gap)
 
+    # Anti-consecutive same-lane LN pass (with exact lookahead collision check):
+    # Prevent another LN from immediately following an LN on the exact same lane.
+    if ln_mode != "none":
+        lane_times = [[t for t in times if any(it[0] == l for it in rows_map[t])] for l in range(4)]
+
+        def _next_on_lane(l: int, after_t: int) -> int:
+            arr = lane_times[l]
+            pos = bisect.bisect_right(arr, after_t)
+            return arr[pos] if pos < len(arr) else 10**9
+
+        def _move_time(old_l: int, new_l: int, at_t: int) -> None:
+            p = bisect.bisect_left(lane_times[old_l], at_t)
+            if p < len(lane_times[old_l]) and lane_times[old_l][p] == at_t:
+                lane_times[old_l].pop(p)
+            bisect.insort(lane_times[new_l], at_t)
+
+        ln_cd = max(260, round(beat_ms * 0.85)) if ln_mode == "noodle" else max(700, round(beat_ms * 2.0))
+        hard_demote_cd = max(560, round(beat_ms * 1.5))
+        lane_last_end = [-10000] * 4
+        lane_last_was_ln = [False] * 4
+        lane_last_ln_end = [-10000] * 4
+        lane_ln_counts = [0, 0, 0, 0]
+
+        for t in times:
+            row = rows_map[t]
+            used_now = {it[0] for it in row}
+            # Process LNs first so they get first pick of non-recent-LN lanes
+            for item in row:
+                lane, tail = item[0], item[1]
+                if tail <= t:
+                    continue
+                is_consec = lane_last_was_ln[lane]
+                too_soon = (t - lane_last_ln_end[lane]) < ln_cd
+                if is_consec or too_soon:
+                    # 1) Try moving this LN to an unused, collision-free lane that wasn't just an LN
+                    cands = []
+                    for c in range(4):
+                        if c in used_now or t < lane_last_end[c] + min_gap:
+                            continue
+                        if _next_on_lane(c, t) < tail + min_gap:
+                            continue
+                        c_consec = 1 if lane_last_was_ln[c] else 0
+                        c_soon = 1 if (t - lane_last_ln_end[c]) < ln_cd else 0
+                        if ln_mode == "noodle":
+                            # On noodle charts, any lane with better cooldown / not consecutive is an improvement
+                            if c_consec < (1 if is_consec else 0) or (t - lane_last_ln_end[c]) > (t - lane_last_ln_end[lane]) + 90:
+                                cands.append((c_consec, c_soon, -(t - lane_last_ln_end[c]), lane_ln_counts[c], c))
+                        elif c_consec == 0:
+                            cands.append((c_soon, -(t - lane_last_ln_end[c]), lane_ln_counts[c], c))
+                    if cands:
+                        cands.sort()
+                        new_l = cands[0][-1]
+                        used_now.discard(lane)
+                        used_now.add(new_l)
+                        _move_time(lane, new_l, t)
+                        item[0] = new_l
+                        lane = new_l
+                    elif ln_mode != "noodle":
+                        # 2) Try transferring LN status to a tap note on another lane in the same chord row
+                        swapped = False
+                        for other in row:
+                            ol, otail = other[0], other[1]
+                            if ol == lane or otail > t or lane_last_was_ln[ol]:
+                                continue
+                            if (t - lane_last_ln_end[ol]) >= hard_demote_cd and _next_on_lane(ol, t) >= tail + min_gap:
+                                other[1] = tail
+                                item[1] = t
+                                swapped = True
+                                break
+                        # 3) If still an immediate same-lane LN->LN, convert cleanly to a tap note!
+                        if not swapped and (is_consec or (t - lane_last_ln_end[lane]) < hard_demote_cd):
+                            item[1] = t
+
+            for lane, tail in row:
+                is_ln = tail > t
+                lane_last_end[lane] = max(t, tail)
+                lane_last_was_ln[lane] = is_ln
+                if is_ln:
+                    lane_last_ln_end[lane] = tail
+                    lane_ln_counts[lane] += 1
+
     # Final strict guarantee: zero overlaps, valid tails, strictly sorted
     cleaned = []
     lane_busy = [-10000] * 4
@@ -746,19 +854,22 @@ def _build_noodle_notes(
     motifs: dict[int, tuple[int, bool]],
     beat: float, start: float, scale_mult: float,
 ):
-    """Build 가래떡 / Noodle LN-heavy chart (target >=80% long notes, ~14.5 NPS),
-    with consistent active difficulty, immediate opening bars, and motif-repeating ribbon phrases.
+    """Build 가래떡 / Noodle LN-heavy chart (target >=78% long notes, ~14.5 NPS),
+    with consistent active difficulty, immediate opening bars, motif-repeating ribbon phrases,
+    and alternating-lane weaving so consecutive LNs avoid stacking on the same finger.
     """
-    rng = random.Random(sid + "_noodle_v4")
+    rng = random.Random(sid + "_noodle_v5")
     bar_sec = (4.0 * beat) / 1000.0
     target_nps = float(track["nps"]) * scale_mult
-    gap_ms = max(20, round(beat * 0.06))
+    gap_ms = max(28, round(beat * 0.08))
     step_ms = beat / 4.0
 
     # Template per bar: list of (slot_i, lanes_tuple, ln_steps_tuple)
     templates: dict[int, list[tuple[int, tuple[int, ...], tuple[int, ...]]]] = {}
     notes: list[tuple[int, int, int]] = []
     busy = [-1000] * 4
+    last_was_ln = [False] * 4
+    last_ln_end = [-10000] * 4
     cursor = 0
 
     for bar in active_bars:
@@ -781,10 +892,11 @@ def _build_noodle_notes(
                 out_lens = []
                 for l, ln_st in zip(src_lanes, src_lens):
                     nl = (3 - l) if mirror else l
-                    if t < busy[nl]:
+                    if t < busy[nl] or (ln_st > 0 and last_was_ln[nl]):
                         free = [c for c in range(4) if t >= busy[c] and c not in out_lanes]
                         if not free:
                             continue
+                        free.sort(key=lambda c: (1 if (ln_st > 0 and last_was_ln[c]) else 0, last_ln_end[c], 0 if c == nl else 1))
                         nl = free[0]
                     if ln_st > 0:
                         tail = t + max(86, round(ln_st * step_ms) - gap_ms - 4)
@@ -792,6 +904,9 @@ def _build_noodle_notes(
                         tail = t
                     notes.append((t, nl, tail))
                     busy[nl] = tail + gap_ms
+                    last_was_ln[nl] = tail > t
+                    if tail > t:
+                        last_ln_end[nl] = tail
                     out_lanes.append(nl)
                     out_lens.append(ln_st)
                 if out_lanes:
@@ -840,14 +955,18 @@ def _build_noodle_notes(
             if not free:
                 continue
             base_l = _pitch_to_lane(pitch, cursor, bar)
-            order = [base_l, (base_l + 2) % 4, (base_l + 1) % 4, (base_l + 3) % 4]
-            chosen = [l for l in order if l in free][:k]
+            pref_order = [base_l, (base_l + 2) % 4, (base_l + 1) % 4, (base_l + 3) % 4]
+            # Strongly prefer lanes that did NOT just end an LN (weaving alternating ribbons!)
+            free.sort(key=lambda l: (1 if last_was_ln[l] else 0, last_ln_end[l], pref_order.index(l)))
+            chosen = free[:k]
             out_lanes = []
             out_lens = []
             for l in chosen:
                 cursor = l
-                # ~86% crisp staggered 가래떡 ribbons (2 steps = 0.5 beat, releasing right before slot+2!)
-                if rng.random() < 0.87:
+                # Insert a short crisp tap when a lane just finished an LN and we have room,
+                # while keeping overall noodle LN ratio comfortably >=78%
+                want_ln = (rng.random() < (0.76 if last_was_ln[l] else 0.95))
+                if want_ln:
                     ln_st = 3 if (sec == "rest" or (i % 8 == 0 and k <= 2)) else 2
                     tail = t + max(86, round(ln_st * step_ms) - gap_ms - 4)
                 else:
@@ -855,6 +974,9 @@ def _build_noodle_notes(
                     tail = t
                 notes.append((t, l, tail))
                 busy[l] = tail + gap_ms
+                last_was_ln[l] = tail > t
+                if tail > t:
+                    last_ln_end[l] = tail
                 out_lanes.append(l)
                 out_lens.append(ln_st)
             if out_lanes:
@@ -884,8 +1006,9 @@ def _build_notes_pass(
     ln_mode = cfg["ln_mode"]
     max_ln_k = cfg["max_ln_k"]
     step_ms = beat / 4.0
-    release_trim = max(30, round(beat * 0.12))
-    min_ln_ms = max(105, round(beat * 0.36))
+    release_trim = max(44, round(beat * 0.16))
+    min_ln_ms = max(110, round(beat * 0.36))
+    same_lane_ln_cd = max(700, round(beat * 2.0))
 
     bar_sec = (4.0 * beat) / 1000.0
     target_nps = float(track["nps"])
@@ -933,6 +1056,8 @@ def _build_notes_pass(
     notes: list[tuple[int, int, int]] = []
     busy = [-1000] * 4
     hold_until = [-1000] * 4
+    last_was_ln = [False] * 4
+    last_ln_end = [-10000] * 4
     prev_pitch = 0.5
     lane_cursor = 1
     prev_lead = -1
@@ -1059,17 +1184,29 @@ def _build_notes_pass(
                 out_lanes = []
                 out_lens = []
                 for lane, ln_st in zip(m_lanes, m_lens):
-                    if t < busy[lane]:
+                    # Verify this bar's audio actually sustains here before repeating an LN
+                    eff_st = ln_st if (ln_st > 0 and ln_mode != "none" and sus_scores[bar][slot_i] >= ln_thresh * 0.85) else 0
+                    want_ln = eff_st > 0
+                    bad_same_ln = want_ln and (last_was_ln[lane] or (t - last_ln_end[lane]) < same_lane_ln_cd)
+                    if t < busy[lane] or bad_same_ln:
                         free = [l for l in range(4) if t >= busy[l] and l not in out_lanes]
                         if not free:
-                            continue
-                        lane = free[0]
-                    tail = calc_tail(bar, slot_i, t, ln_st) if ln_mode != "none" else t
-                    actual_st = ln_st if tail > t else 0
+                            if t < busy[lane]:
+                                continue
+                        else:
+                            if want_ln:
+                                free.sort(key=lambda l: (1 if last_was_ln[l] else 0, 1 if (t - last_ln_end[l]) < same_lane_ln_cd else 0, last_ln_end[l], 0 if l == lane else 1))
+                            lane = free[0]
+                    if want_ln and (last_was_ln[lane] or (t - last_ln_end[lane]) < same_lane_ln_cd):
+                        eff_st = 0
+                    tail = calc_tail(bar, slot_i, t, eff_st) if (eff_st > 0 and ln_mode != "none") else t
+                    actual_st = eff_st if tail > t else 0
                     notes.append((t, lane, tail))
                     busy[lane] = tail + 28
+                    last_was_ln[lane] = tail > t
                     if tail > t:
                         hold_until[lane] = tail + 16
+                        last_ln_end[lane] = tail
                     out_lanes.append(lane)
                     out_lens.append(actual_st)
                 if out_lanes:
@@ -1092,6 +1229,7 @@ def _build_notes_pass(
                         lane = free[0]
                     notes.append((ft, lane, ft))
                     busy[lane] = ft + 26
+                    last_was_ln[lane] = False
             continue
 
         # ---- Branch B: Generate original bar from audio onsets, pitch, and sustain ----
@@ -1168,13 +1306,8 @@ def _build_notes_pass(
                 style, bar, i, k, lane_cursor, pitch, kick, snare, mel, hat, sec, prev_lead,
                 left_holding=left_holding, right_holding=right_holding,
             )
-            lanes = [l for l in order if l in free][:k]
-            if not lanes:
-                continue
-            if len(lanes) == 1:
-                prev_lead = lanes[0]
 
-            # Decide musical LN holds from audio sustain score!
+            # Decide musical LN holds from audio sustain score BEFORE finalizing lane picks!
             hold_cnt = 0
             ln_st = 0
             if ln_mode != "none" and max_ln_k > 0 and sus_scores[bar][i] >= ln_thresh and sus_steps[bar][i] > 0:
@@ -1183,11 +1316,8 @@ def _build_notes_pass(
                 max_concurrent = 2 if (ln_mode == "tech" or (ln_mode == "musical" and target_nps >= 8.0)) else 1
                 if active_holds < max_concurrent:
                     ln_st = sus_steps[bar][i]
-                    # On dense high-NPS charts (chordjack / dan_alpha), keep holds crisp (<= 1.0-1.25 beats)
-                    # so remaining lanes stay fluid for streams/jumps
                     if target_nps >= 10.0:
                         ln_st = min(ln_st, 4)
-                    # On beginner stairs (b02), keep holds super readable
                     if style == "stairs":
                         ln_st = min(ln_st, 6)
                     if ln_mode == "tech" and k == 2 and sus_scores[bar][i] >= ln_thresh * 1.15 and active_holds == 0:
@@ -1198,16 +1328,32 @@ def _build_notes_pass(
                     else:
                         hold_cnt = 1
 
+            avail_ordered = [l for l in order if l in free]
+            if hold_cnt > 0 and avail_ordered:
+                # Place LN(s) on lanes that were NOT just LNs and cleared cooldown!
+                avail_ordered.sort(key=lambda l: (
+                    1 if last_was_ln[l] else 0,
+                    1 if (t - last_ln_end[l]) < same_lane_ln_cd else 0,
+                    order.index(l),
+                ))
+            lanes = avail_ordered[:k]
+            if not lanes:
+                continue
+            if len(lanes) == 1:
+                prev_lead = lanes[0]
+
             out_lanes = []
             out_lens = []
             for j, lane in enumerate(lanes):
-                want_ln = (j < hold_cnt)
+                want_ln = (j < hold_cnt) and (not last_was_ln[lane]) and ((t - last_ln_end[lane]) >= same_lane_ln_cd)
                 tail = calc_tail(bar, i, t, ln_st) if want_ln else t
                 actual_st = ln_st if tail > t else 0
                 notes.append((t, lane, tail))
                 busy[lane] = tail + 28
+                last_was_ln[lane] = tail > t
                 if tail > t:
                     hold_until[lane] = tail + 16
+                    last_ln_end[lane] = tail
                 out_lanes.append(lane)
                 out_lens.append(actual_st)
             if out_lanes:
@@ -1229,6 +1375,7 @@ def _build_notes_pass(
                     lane = free[0]
                 notes.append((ft, lane, ft))
                 busy[lane] = ft + 26
+                last_was_ln[lane] = False
 
     return cleanup_chart(notes, beat, cfg["allow_accent_jack"], ln_mode)
 
@@ -1319,19 +1466,15 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict):
     motifs = _detect_bar_motifs(bar_slots, active_bars, sections)
     sus_scores, sus_steps = _compute_sustain_map(bar_slots, cfg, beat)
 
-    # Compute initial audio-driven sustain threshold from this song's actual sustain distribution
-    all_sus = [
-        sus_scores[b][i]
-        for b in active_bars
-        for i in range(16)
-        if sus_scores[b][i] > 0.0
-    ]
-    ln_target = cfg["ln_target"]
-    if cfg["ln_mode"] in ("none", "noodle") or not all_sus or ln_target <= 0.0:
+    # Natural audio-driven sustain threshold: NEVER lower below ln_min_sus to force
+    # artificial LNs onto staccato/percussive passages! Only raise above ln_min_sus
+    # if a very ambient song would exceed the style's soft upper cap (ln_max_cap).
+    ln_min_sus = float(cfg["ln_min_sus"])
+    ln_max_cap = float(cfg["ln_max_cap"])
+    if cfg["ln_mode"] in ("none", "noodle") or ln_max_cap <= 0.0:
         ln_thresh = 999.0
     else:
-        est_frac = min(0.88, max(0.02, ln_target * 1.55))
-        ln_thresh = float(np.percentile(all_sus, max(4.0, 100.0 * (1.0 - est_frac))))
+        ln_thresh = ln_min_sus
 
     target = float(track["nps"])
     scale_mult = 1.0
@@ -1348,12 +1491,12 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict):
         actual_ln = sum(1 for t, _, tail in notes if tail > t) / float(len(notes))
 
         nps_ok = abs(actual_nps - target) <= 0.45
-        if cfg["ln_mode"] in ("none", "noodle") or not all_sus:
+        if cfg["ln_mode"] in ("none", "noodle"):
             ln_ok = True
-        elif cfg["ln_mode"] == "minimal":
-            ln_ok = (actual_ln <= max(0.04, ln_target + 0.015)) and (actual_ln >= max(0.0, ln_target - 0.015))
         else:
-            ln_ok = abs(actual_ln - ln_target) <= 0.025
+            # Never force LNs up if the song naturally has fewer sustained passages;
+            # only cap if an unusually drone-heavy track exceeds ln_max_cap.
+            ln_ok = actual_ln <= ln_max_cap
 
         if nps_ok and ln_ok:
             break
@@ -1361,12 +1504,8 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict):
         if not nps_ok:
             scale_mult = max(0.45, min(2.5, scale_mult * (target / max(0.5, actual_nps))))
 
-        if not ln_ok and all_sus:
-            if actual_ln < ln_target:
-                ln_thresh *= max(0.72, 1.0 - min(0.28, (ln_target - actual_ln) * 2.0))
-                ln_thresh = max(0.08, ln_thresh)
-            else:
-                ln_thresh *= min(1.32, 1.0 + min(0.32, (actual_ln - ln_target) * 2.0))
+        if not ln_ok:
+            ln_thresh *= min(1.28, 1.0 + min(0.28, (actual_ln - ln_max_cap) * 2.2))
 
     return notes, jacks
 

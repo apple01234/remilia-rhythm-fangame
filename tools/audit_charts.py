@@ -238,10 +238,20 @@ def audit_all() -> int:
                     errs.append(f"Dan progression inversion: {avg_nps:.2f} <= {prev_dan_nps:.2f}")
                 prev_dan_nps = avg_nps
 
-            # Check LN constraints
+            # Check LN constraints & anti-consecutive same-lane LN rule
+            last_ln = [False] * 4
+            consec_ln = 0
+            for t, l, tail in notes:
+                is_ln = tail > t
+                if is_ln and last_ln[l]:
+                    consec_ln += 1
+                last_ln[l] = is_ln
+
             if sid in ("b02", "b03", "b04", "b05", "b06", "b07", "b08", "luna_spar"):
-                if ln_pct < 16.0 or ln_pct > 36.0:
-                    errs.append(f"Pre-Reta LN% out of musical range: {ln_pct:.1f}%")
+                if ln_pct < 3.0 or ln_pct > 32.0:
+                    errs.append(f"Pre-Reta LN% out of natural musical range: {ln_pct:.1f}%")
+                if consec_ln > 0:
+                    errs.append(f"Consecutive same-lane LN->LN found: {consec_ln}")
             elif sid in ("b09", "b10", "b11", "b12"):
                 if ln_cnt != 0:
                     errs.append(f"Reta+ must be pure Rice (0 LNs): got {ln_cnt} ({ln_pct:.1f}%)")
