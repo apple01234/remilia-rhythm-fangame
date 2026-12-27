@@ -90,6 +90,13 @@ func _ready() -> void:
 	_play_entry_camera()
 
 
+## 전투를 마치고 돌아온 필드: _exit_tree()에서 걷어 낸 조명과 설정 연결을 되살린다
+func _enter_tree() -> void:
+	if is_node_ready():
+		_connect_settings()
+		_refresh_world_visuals.call_deferred()
+
+
 func _exit_tree() -> void:
 	_clear_lit_lighting()
 	if GameState.post_fx_changed.is_connected(_apply_post_fx):
@@ -534,6 +541,10 @@ func _setup_camera_and_fx() -> void:
 	_fx_overlay.setup(String(_cam_profile.get("fx", "")), float(_cam_profile.get("vignette", 0.15)))
 	_fx_layer.add_child(_fx_overlay)
 
+	_connect_settings()
+
+
+func _connect_settings() -> void:
 	GameState.post_fx_changed.connect(_apply_post_fx)
 	GameState.skin_changed.connect(_sync_player_skin_light)
 
@@ -639,9 +650,7 @@ func _rebuild_lit_lighting() -> void:
 		var a := child as Actor
 		match a.kind:
 			"portal":
-				var pl := PluginBridge.spawn_point_light(_lit_root, a.position, Color(1.0, 0.22, 0.38), 1.15, 230.0, 1.1)
-				if pl:
-					_lit_dynamic_lights.append([pl, a, 1.15, 0.0, "portal"])
+				add_portal_light(a)
 			"crystal":
 				var toggle_col := Color(1.0, 0.28, 0.34) if GameState.get_var("toggle") == 0 else Color(0.32, 0.58, 1.0)
 				var cl := PluginBridge.spawn_point_light(_lit_root, a.position, toggle_col, 1.0, 185.0, 1.2)
@@ -669,6 +678,15 @@ func _rebuild_lit_lighting() -> void:
 		var bl := PluginBridge.spawn_point_light(_lit_root, boss_pos + Vector2(0, -12), spot_col, 1.2, 300.0, 1.05)
 		if bl:
 			_lit_dynamic_lights.append([bl, null, 1.2, 1.7, "boss"])
+
+
+## 래더 게이트 조명. 보스를 이긴 뒤 새로 열린 게이트에도 붙인다
+func add_portal_light(portal: Actor) -> void:
+	if _lit_root == null:
+		return
+	var light := PluginBridge.spawn_point_light(_lit_root, portal.position, Color(1.0, 0.22, 0.38), 1.15, 230.0, 1.1)
+	if light:
+		_lit_dynamic_lights.append([light, portal, 1.15, 0.0, "portal"])
 
 
 func _sync_player_skin_light() -> void:

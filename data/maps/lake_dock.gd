@@ -33,6 +33,8 @@ func setup() -> void:
 	person("fisher", at("1"), talk_fisher, Vector2i.DOWN, not GameState.won("b06"))
 	chest(at("2"), "dock_chest", {"points": 100})
 	sign_post(at(";"), ["\"고기는 기다리는 자에게 온다\""])
+	if GameState.won("b06"):
+		place_boss_gate()
 
 
 func talk_fisher() -> void:
@@ -58,4 +60,5 @@ func talk_fisher() -> void:
 		"그때 그러더군. 지는 건 괜찮은데, 재미없는 판이 제일 싫다고.",
 		"황금 시장으로 가는 래더 게이트를 열어 두마.",
 	])
+	open_boss_gate("래더 게이트에 황금 시장이 열렸다!")
 	unmark("fisher")

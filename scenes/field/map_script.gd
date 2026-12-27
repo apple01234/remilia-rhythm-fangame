@@ -413,6 +413,27 @@ func place_gate() -> void:
 	portal(at("%"), ladder_gate)
 
 
+## 이긴 보스 바로 옆의 래더 게이트. 이긴 뒤 다시 들어온 보스 맵의 setup()에서 부른다
+func place_boss_gate() -> Actor:
+	var side := Vector2i.LEFT if flag(_boss_gate_left_flag()) else Vector2i.RIGHT
+	return portal(at("1") + side, ladder_gate)
+
+
+## 보스를 막 이겼을 때 보스 옆에 래더 게이트를 연다. 플레이어가 서 있는 쪽은 피한다
+func open_boss_gate(message := "보스 옆에 래더 게이트가 열렸다!") -> void:
+	if Field.pos_to_cell(field.player.position) == at("1") + Vector2i.RIGHT:
+		set_flag(_boss_gate_left_flag())
+	var opened := place_boss_gate()
+	field.add_portal_light(opened)
+	field.spawn_vfx("portal_warp", opened.position, 0.6, 1.6, 0.38)
+	Game.play_sfx("gate_open", -3.0)
+	Dialogue.toast(message)
+
+
+func _boss_gate_left_flag() -> String:
+	return "boss_gate_left_" + field.map_id
+
+
 ## 자유곡 단말기: 곡을 골라 연습 상대와 한 판 (기록, 포인트 없음)
 func free_play() -> void:
 	var pick = await open_screen("res://scenes/song_select/song_select.tscn")

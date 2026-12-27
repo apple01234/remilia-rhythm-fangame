@@ -43,6 +43,7 @@ func setup() -> void:
 		])
 		spawn("sparkle", Vector2i(4, 2), {"solid": false})
 		spawn("sparkle", Vector2i(10, 2), {"solid": false})
+		place_boss_gate()
 	person("arena_host", at("4"), talk_host, Vector2i.DOWN, has_item("arena_ticket") and not GameState.won("b08"))
 	if GameState.won("b08"):
 		talker("challenger", at("2"), [
@@ -91,7 +92,7 @@ func talk_champ() -> void:
 	await Cutscene.play("arena_victory")
 	await _give_reward({"option": "tough"})
 	await say("arena_host", ["새 챔피언 탄생! 백금 설원으로 가는 래더 게이트가 열렸습니다!"])
-	Dialogue.toast("래더 게이트에 백금 설원이 열렸다!")
+	open_boss_gate("래더 게이트에 백금 설원이 열렸다!")
 
 
 func bgm() -> String:

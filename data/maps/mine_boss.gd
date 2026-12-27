@@ -33,6 +33,8 @@ func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "mine_3", "}")
 	person("foreman", at("1"), talk_foreman, Vector2i.DOWN, not GameState.won("b03"))
 	chest(at("2"), "mine_boss_chest", {"points": 80})
+	if GameState.won("b03"):
+		place_boss_gate()
 
 
 func talk_foreman() -> void:
@@ -56,5 +58,5 @@ func talk_foreman() -> void:
 		"어쩌다 그 녀석이 직접 길까지 막게 됐을까.",
 		"구릿빛 고속도로로 가는 래더 게이트를 열어 두마.",
 	])
-	Dialogue.toast("래더 게이트에 구릿빛 고속도로가 열렸다!")
+	open_boss_gate("래더 게이트에 구릿빛 고속도로가 열렸다!")
 	unmark("foreman")

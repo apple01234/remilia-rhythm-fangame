@@ -31,6 +31,8 @@ func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "cave_3", "}")
 	person("magician", at("1"), talk_magician, Vector2i.DOWN, not GameState.won("b10"))
 	chest(at("2"), "cave_boss_chest", {"points": 150})
+	if GameState.won("b10"):
+		place_boss_gate()
 
 
 func talk_magician() -> void:
@@ -52,4 +54,5 @@ func talk_magician() -> void:
 		"이건 마스터의 탑 출입증이야. 래더가 왜 막혔는지는 탑 관리자한테 직접 들어 봐.",
 	])
 	give_item("tower_pass")
+	open_boss_gate("래더 게이트에 마스터의 탑이 열렸다!")
 	unmark("magician")

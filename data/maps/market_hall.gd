@@ -32,6 +32,8 @@ func setup() -> void:
 	person("guild", at("1"), talk_guild, Vector2i.DOWN, not GameState.won("b07"))
 	chest(at("2"), "hall_chest", {"option": "fade"})
 	talker("merchant", at("3"), ["조합장님은 골드 레코드를 모으셔.", "그거 없이 가면 말도 안 붙여 주실걸?"])
+	if GameState.won("b07"):
+		place_boss_gate()
 
 
 func talk_guild() -> void:
@@ -61,4 +63,5 @@ func talk_guild() -> void:
 		"래더가 막히고 장사도 영 시원찮았는데, 이제 좀 북적이겠어.",
 		"트기장 챔피언을 이기면 백금 설원 길이 열릴 거다.",
 	])
+	open_boss_gate()
 	unmark("guild")

@@ -8,9 +8,9 @@ func layout() -> Array:
 		"wttttttttttttw",
 		"wtPttt1ttttPtw",
 		"wttttttttttttw",
-		"wtt2tttttt+ttw",
+		"wtt2tttttttttw",
 		"wtPttttttttPtw",
-		"wtttttt{tt%ttw",
+		"wtttttt{tttttw",
 		"wwwwwww<wwwwww",
 	]
 
@@ -32,7 +32,7 @@ func setup() -> void:
 	person("keeper", at("1"), talk_keeper, Vector2i.DOWN, not GameState.won("b11"))
 	chest(at("2"), "tower_top_chest", {"points": 200})
 	if GameState.won("b11"):
-		place_gate()
+		place_boss_gate()
 
 
 func talk_keeper() -> void:
@@ -61,5 +61,4 @@ func talk_keeper() -> void:
 	])
 	give_item("scarlet_key")
 	unmark("keeper")
-	place_gate()
-	Dialogue.toast("래더 게이트에 스칼렛 성이 열렸다!")
+	open_boss_gate("래더 게이트에 스칼렛 성이 열렸다!")

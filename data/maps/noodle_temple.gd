@@ -41,6 +41,8 @@ func setup() -> void:
 	])
 	person("combo_sage", at("2"), talk_disciple, Vector2i.RIGHT)
 	person("noodle_master", at("1"), talk_master, Vector2i.DOWN, not GameState.won("b13"))
+	if GameState.won("b13"):
+		place_boss_gate()
 
 
 func talk_disciple() -> void:
@@ -80,4 +82,4 @@ func talk_master() -> void:
 		"이제 가래떡 장인 칭호는 네 거다, {player}. 이거 챙겨 가!",
 	])
 	give_points(200)
-	Dialogue.toast("가래떡 신전 클리어! 롱노트의 달인!")
+	open_boss_gate("가래떡 신전 클리어! 롱노트의 달인!")

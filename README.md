@@ -90,7 +90,7 @@ scons target=template_release        # 배포용
 - **마을별 스킨 상점**: 사돌 마을·황금 시장·백금 설원·스칼렛 성에서 캐릭터 도트 스킨 6종과 노트/레인 스킨 5종을 포인트(P)로 구매·장착할 수 있습니다.
 - **탑다운 즐길거리**: 필드 `Shift` 대시, 사돌 마을·은빛 호수의 **물가 낚시**(`Liquid2D` 수면, 6종 어종 도감), 사돌 마을 광장 오락기의 **별똥별 코인 대시**(무적 대시 회피·수집 아케이드), 메뉴의 **수집 도감** 탭이 추가되었습니다.
 - 판정 기준은 **DJMAX Respect V 노말** 판정(MAX 100% ±41.67ms, 20.83ms마다 10% 하락, BREAK > 208.33ms)입니다. 오디오 버퍼 크기는 `32 / 64 / 128 / 256 / 512`를 지원합니다.
-- 지역 사이는 `래더 게이트`(진홍빛 포털)로 오갑니다. 전투를 이길 때마다 다음 지역이 열립니다 (`data/world.gd`의 `REGIONS`).
+- 지역 사이는 `래더 게이트`(진홍빛 포털)로 오갑니다. 전투를 이길 때마다 다음 지역이 열립니다 (`data/world.gd`의 `REGIONS`). 지역 보스를 이기면 보스 바로 옆에도 게이트가 열려, 왔던 길을 되돌아가지 않아도 됩니다.
 - 전투 사이에는 바위 밀기, 레버, 얼음 미끄러지기, 수정 스위치, 룰렛 발판, 퀴즈, 물물교환, 징검다리 노래, 콤보 계단, 책장 뒤집기 같은 퍼즐과 이벤트가 있습니다. 지역마다 필수 퍼즐 맵이 하나씩 있습니다.
 - 곁가지: 숨은 아기 사자 9마리 찾기(사돌이네 집에서 보상), 마을 우체부의 편지 4통 배달.
 - 전투 화면: 판정을 퍼센트로 보여 주고, 정확하게 칠수록 RUSH 단계(최대 x5)가 올라 피해가 늘어납니다. MISS면 x1로 돌아갑니다. 결과 화면에 등급(S+~D), FULL COMBO, PERFECT PLAY를 표시합니다.
@@ -251,7 +251,7 @@ tools/                 맵 검사, 스토리 채보 빌더, 필드 타일셋 및
 - `layout()`: 글자 한 개가 한 칸인 문자열 배열입니다. 타일 글자는 `scenes/field/tiles.gd` 맨 위에 있습니다 (`.`풀, `=`흙길, `T`나무, `~`물, `#`바위벽, `I`얼음 등). 지나갈 수 없는 타일은 `Tiles.SOLID`입니다.
 - 숫자와 `@ $ % & ! ? + < > { } ( ) [ ] / ; _`는 위치 표시입니다. 그 칸에는 `base_tile()` 타일이 깔리고, `at("1")`, `all_at("1")`로 위치를 얻습니다.
   - 관례: `@` 시작/문으로 도착, `%` 래더 게이트, `+` 게이트로 도착, `< > { } ( )` 맵 사이 출구와 도착 칸.
-- `setup()`에서 물체를 놓습니다: `person`, `talker`, `chest`, `pickup`, `door`, `exit_to`, `trigger`, `boulder`, `plate`, `gate`, `lever`, `block`, `crystal`, `car`, `pad`, `terminal`, `place_gate()`.
+- `setup()`에서 물체를 놓습니다: `person`, `talker`, `chest`, `pickup`, `door`, `exit_to`, `trigger`, `boulder`, `plate`, `gate`, `lever`, `block`, `crystal`, `car`, `pad`, `terminal`, `place_gate()`, `place_boss_gate()`(이긴 보스 `1`의 옆 칸). 보스를 막 이긴 이벤트에서는 `open_boss_gate(안내 문구)`를 부릅니다.
 - 이벤트는 코루틴 함수입니다: `await say(...)`, `await ask(...)`, `await battle("b05")`, `flag()`, `set_flag()`, `go(맵, 표시)`.
 - 맵을 고친 뒤 `python3 tools/check_maps.py`로 행 길이, 모르는 글자, 없는 표시, 끊긴 출구, 겹치는 상자 플래그를 검사합니다.
 - 필드의 원본은 공유 Gemini 자료의 8×4 타일 시트(`assets/tiles/source/sheet.png`)입니다. Pillow가 설치된 Python에서 `python3 tools/gen_tiles.py`를 실행하면 게임용 48×48 타일 아틀라스를 만듭니다. 길, 카펫, 물가, 부두, 선로는 주변 타일에 맞춰 가장자리가 이어집니다. 맵 문자와 충돌 규칙은 동일합니다.
@@ -267,6 +267,7 @@ godot --headless --path . res://tests/smoke_maps.tscn      # 모든 씬 로드, 
 godot --headless --path . res://tests/battle_options.tscn  # 전투 옵션과 포인트 계산
 godot --headless --path . res://tests/field_input.tscn     # 방향키 우선순위, 입력 기억, 걷는 속도
 godot --headless --path . res://tests/battle_feel.tscn     # 타격 연출, 타격음, 일시정지와 이어 하기
+godot --headless --path . res://tests/boss_gate.tscn       # 보스를 이기면 옆에 열리는 래더 게이트
 godot --headless --path . res://tests/settings_apply.tscn  # 설정 변경이 필드·퍼즐·미니게임에 바로 반영되는지
 godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 엔딩, 이어하기까지 자동 진행 (몇 분 걸림)
 ```

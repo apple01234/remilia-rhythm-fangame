@@ -32,6 +32,8 @@ func setup() -> void:
 	exit_to(at("<"), Vector2i.DOWN, "snow_cave", "}")
 	person("icedj", at("1"), talk_dj, Vector2i.DOWN, not GameState.won("b09"))
 	chest(at("2"), "ice_stage_chest", {"points": 120})
+	if GameState.won("b09"):
+		place_boss_gate()
 
 
 func talk_dj() -> void:
@@ -57,4 +59,5 @@ func talk_dj() -> void:
 		"끝까지 안 식네. 솔직히 좀 놀랐다.",
 		"다이아 동굴이랑 가래떡 신전 게이트 열어 뒀어. 편할 때 가 봐.",
 	])
+	open_boss_gate("래더 게이트에 다이아 동굴과 가래떡 신전이 열렸다!")
 	unmark("icedj")

@@ -160,6 +160,15 @@ func expect_map(id: String) -> void:
 	check(field().map_id == id, "맵 %s (지금 %s)" % [id, field().map_id])
 
 
+## 래더 게이트가 놓인 칸
+func gate_cell() -> Vector2i:
+	for a in field().actors.get_children():
+		if a is Actor and a.kind == "portal":
+			return a.cell
+	check(false, "%s: 래더 게이트가 없다" % field().map_id)
+	return me()
+
+
 ## 래더 게이트로 이동
 func gate_to(region_map: String) -> void:
 	var names := []
@@ -168,7 +177,7 @@ func gate_to(region_map: String) -> void:
 			names.append(r[1])
 	answers["래더 게이트"] = names.find(region_map)
 	check(answers["래더 게이트"] >= 0, "래더 게이트에 %s가 열려 있다" % region_map)
-	await step_on(mark("%"))
+	await step_on(gate_cell())
 	answers.erase("래더 게이트")
 	await expect_map(region_map)
 

@@ -36,6 +36,8 @@ func setup() -> void:
 	if not GameState.won("b12"):
 		for c in all_at("!"):
 			trigger(c, final_battle)
+	else:
+		place_boss_gate()
 
 
 func talk_remilia() -> void:

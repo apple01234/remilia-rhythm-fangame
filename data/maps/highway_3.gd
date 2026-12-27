@@ -30,6 +30,8 @@ func setup() -> void:
 	person("wrecker", at("1"), talk_wrecker, Vector2i.DOWN, not GameState.won("b04"))
 	chest(at("2"), "hw3_chest", {"points": 90})
 	sign_post(at(";"), ["렉카 차고", "\"사고 난 도전자 견인합니다. 24시간 영업\""])
+	if GameState.won("b04"):
+		place_boss_gate()
 
 
 func talk_wrecker() -> void:
@@ -57,4 +59,5 @@ func talk_wrecker() -> void:
 		"REMILIA가 왜 문을 닫았는지, 위에 가면 알 수 있겠지.",
 		"아, 사돌이가 널 찾더라. 마을에 가 봐.",
 	])
+	open_boss_gate()
 	unmark("wrecker")
