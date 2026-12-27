@@ -110,7 +110,7 @@ STYLE_CFG = {
 }
 
 
-def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int = 128) -> dict:
+def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int = 128, *, isolate_lead: bool = False) -> dict:
     """Decode audio via ffmpeg and extract:
     - 4-band onset flux: kick (30..140Hz), snare (140..450Hz), melody (450..3200Hz), hihat (3200..10000Hz)
     - Raw unnormalized abs_rms + p90 reference (true loudness without artificial stretching)
@@ -188,6 +188,17 @@ def analyze_audio(ogg_path: Path, sr: int = 22050, n_fft: int = 1024, hop: int =
 
     # Dominant melody pitch bin -> normalized pitch contour [0..1]
     mel_spec = spec[:, mel_m]
+    if isolate_lead:
+        # Pitched instruments and sung lines persist across frames, whereas
+        # drum transients spread across neighbouring frequency bins.
+        span = max(1, round(0.035 * sr / hop))
+        padded = np.pad(mel_spec, ((span, span), (0, 0)), mode="edge")
+        harmonic = np.median([padded[:-2 * span], mel_spec, padded[2 * span:]], axis=0)
+        padded = np.pad(mel_spec, ((0, 0), (2, 2)), mode="edge")
+        percussive = np.median([padded[:, :-4], mel_spec, padded[:, 4:]], axis=0)
+        mask = harmonic ** 2 / (harmonic ** 2 + percussive ** 2 + 1e-10)
+        mel_spec = mel_spec * mask
+        mel_f = sharpen(np.sum(pos_diff[:, mel_m] * mask, axis=1))
     mel_freqs = freqs[mel_m]
     dom_freq = mel_freqs[np.argmax(mel_spec, axis=1)]
     log_pitch = np.log2(np.clip(dom_freq, 450.0, 3200.0))
@@ -1007,6 +1018,7 @@ def _build_step_groove(
     counts = [0] * 4
     lead = -1
     last_time = last_double = -10000
+    recent_singles = deque(maxlen=4)
 
     for bar, budget in budgets.items():
         slots = bar_slots[bar]
@@ -1029,12 +1041,17 @@ def _build_step_groove(
                 continue
             flux, _, _, kick, snare, mel, hat = slot[2:9]
             pulse = 1.2 if i % 4 == 0 else (0.6 if i % 2 == 0 else 0.0)
-            scores[i] = flux + 0.6 * kick + 0.7 * snare + mel + 0.25 * hat + pulse + (0.65 if i in echo else 0)
+            # Keep the pulse underneath the lead and let a quiet offbeat breathe.
+            if i == 0 and max(kick, snare, mel, flux) >= 0.5:
+                pulse += 1.0
+            if i % 4 and max(flux, kick, snare, mel, hat) < 0.36:
+                continue
+            scores[i] = flux + 0.6 * kick + 0.7 * snare + 1.4 * mel + 0.25 * hat + pulse + (0.65 if i in echo else 0)
         if bar == 0 and scores:
             scores[min(scores)] = math.inf  # Preserve the opening attack.
         ranked = sorted(scores, key=scores.get, reverse=True)
         # Shorten runs at the end of a four-bar phrase.
-        limit = 11 if style == "chordjack" else 14
+        limit = 12 if style == "chordjack" else 14
         if bar % 4 == 3:
             limit -= 1
         chosen = sorted(ranked[:min(limit, max(1, budget - jumps))])
@@ -1044,7 +1061,12 @@ def _build_step_groove(
                  if min(times[j] - times[j - 1], times[j + 1] - times[j]) < 100}
         doubles = set()
         if jumps:
-            accents = sorted(chosen, key=lambda i: scores[i] + slots[i][5] + slots[i][6], reverse=True)
+            # A chord represents two coincident parts, e.g. kick and lead.
+            def accent(i):
+                kick, snare, mel, hat = slots[i][5:9]
+                return scores[i] + 2 * min(max(kick, snare), max(mel, hat))
+
+            accents = sorted(chosen, key=accent, reverse=True)
             for i in accents:
                 if len(doubles) >= budget - len(chosen):
                     break
@@ -1069,13 +1091,23 @@ def _build_step_groove(
 
             # Lane l ^ 1 is the other finger of the same hand.
             free = [l for l in range(4) if t - last_start[l] >= STEP_GROOVE_REPEAT_MS
-                    and t - release[l] >= LN_RELEASE_GAP_MS and release[l ^ 1] <= t]
+                    and t - max(release[l], release[l ^ 1]) >= LN_RELEASE_GAP_MS]
             if not free:
                 continue
+            # Leave room on the tapping hand during a hold.
+            if i % 4 and t - last_time < 150 and all(l // 2 == lead // 2 for l in free):
+                continue
+
+            # Resolve a four-note trill into a different finger on the next hit.
+            if t - last_time > 270:
+                recent_singles.clear()
+            trill = (len(recent_singles) == 4 and recent_singles[0] == recent_singles[2]
+                     and recent_singles[1] == recent_singles[3])
 
             def priority(l):
                 same_hand = l // 2 == lead // 2 and t - last_time <= 220
-                return (l == lead, same_hand, counts[l] - 6 * (l in preferred), last_start[l])
+                repeat = t - last_start[l] < 230 or (trill and l == recent_singles[0])
+                return (l == lead, same_hand, repeat, counts[l] - 6 * (l in preferred), last_start[l])
 
             free.sort(key=priority)
             lanes = [free[0]]
@@ -1086,6 +1118,10 @@ def _build_step_groove(
                     last_double = t
             patterns[bar][i] = tuple(lanes)
             lead = lanes[0] if len(lanes) == 1 else -1
+            if len(lanes) == 1:
+                recent_singles.append(lead)
+            else:
+                recent_singles.clear()
 
             # Keep releases on the song grid. Don't hold across a two-hand accent.
             length = min(sus_steps[bar][i], 6 if step else 4, 16 - i)
@@ -1097,7 +1133,7 @@ def _build_step_groove(
                     and (style != "chordjack" or end % 4 != 2)
                     and not any(i <= k < end for k in quick)
                     and not any(i < k < end for k in doubles)
-                    and sum(i < k < end for k in chosen) <= 2)
+                    and sum(i < k < end for k in chosen) <= (1 if style == "stairs" else 2))
             for l in lanes:
                 tail = t
                 if hold and release[l] < last_start[l] and t - release[l] >= 2 * beat:
@@ -1703,7 +1739,7 @@ def build(sid, tr, raw, out, tmp):
         "ffprobe", "-v", "error", "-show_entries",
         "format=duration", "-of", "csv=p=0", ogg,
     ]))
-    feat = analyze_audio(ogg)
+    feat = analyze_audio(ogg, isolate_lead=tr["tier"].startswith(("STEP", "GROOVE")))
     notes, jacks = build_notes(sid, tr, duration, feat)
     archive = tmp / (sid + ".osz")
     with zipfile.ZipFile(archive, "w") as z:

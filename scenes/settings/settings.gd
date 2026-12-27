@@ -422,8 +422,9 @@ func _draw_preview() -> void:
 		else:
 			if head_y < hide_y or head_y > judge_y + 18.0:
 				continue
-			_preview.draw_rect(Rect2(x + 4, head_y - 11.0, w - 8, 11.0), lc)
-			_preview.draw_rect(Rect2(x + 4, head_y - 11.0, w - 8, 2.5), c_hi)
+			var bar_height := 22.0 * sx
+			_preview.draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, bar_height), lc)
+			_preview.draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, 2.5), c_hi)
 			_preview.draw_rect(Rect2(x + 4, head_y - 2.5, w - 8, 2.5), Color(1, 1, 1, 0.85))
 
 	# SUDDEN+ 레인 커버

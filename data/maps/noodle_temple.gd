@@ -63,7 +63,8 @@ func talk_master() -> void:
 			"또 가래떡 맛보고 싶으면 언제든 덤벼. 이 신전 떡은 안 식는다.",
 		])
 		if await ask("noodle_master", "가래떡 한 판 더 뽑아 볼까?", ["좋아, 다시!", "오늘은 그만"]) == 0:
-			await battle("b13")
+			if await battle("b13"):
+				Game.autosave()
 		return
 	if not Cutscene.is_seen("noodle_temple"):
 		await Cutscene.play("noodle_temple")

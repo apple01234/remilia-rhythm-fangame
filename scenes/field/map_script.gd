@@ -306,6 +306,12 @@ func battle(id: String) -> bool:
 	return false
 
 
+## 보스 방이 아닌 곳(마을)의 전투: 승리 대사와 보상 지급이 끝난 뒤 지역 입구에서 저장한다.
+func return_after_win(region: String) -> void:
+	await go(region, "+")
+	Game.autosave()
+
+
 func go(map: String, to: Variant, facing := Vector2i.DOWN) -> void:
 	await Game.change_map(map, to, facing)
 
@@ -419,7 +425,7 @@ func place_boss_gate() -> Actor:
 	return portal(at("1") + side, ladder_gate)
 
 
-## 보스를 막 이겼을 때 보스 옆에 래더 게이트를 연다. 플레이어가 서 있는 쪽은 피한다
+## 승리 대사와 보상 지급이 끝난 뒤 보스 옆에 래더 게이트를 열고 저장한다. 플레이어가 서 있는 쪽은 피한다
 func open_boss_gate(message := "보스 옆에 래더 게이트가 열렸다!") -> void:
 	if Field.pos_to_cell(field.player.position) == at("1") + Vector2i.RIGHT:
 		set_flag(_boss_gate_left_flag())
@@ -428,6 +434,7 @@ func open_boss_gate(message := "보스 옆에 래더 게이트가 열렸다!") -
 	field.spawn_vfx("portal_warp", opened.position, 0.6, 1.6, 0.38)
 	Game.play_sfx("gate_open", -3.0)
 	Dialogue.toast(message)
+	Game.autosave()
 
 
 func _boss_gate_left_flag() -> String:

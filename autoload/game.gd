@@ -254,8 +254,6 @@ func start_battle(what) -> String:
 	if field:
 		play_bgm(field.script_obj.bgm())
 	await Transition.fade_in()
-	if result == "win" and def.has("id") and String(def["id"]).begins_with("b"):
-		autosave()
 	return result
 
 
