@@ -247,8 +247,8 @@ func talk_elder() -> void:
 func talk_kid() -> void:
 	if GameState.won("b12"):
 		await say("kid", [
-			"우와아, {player} 형·누나!! REMILIA를 이겼다는 게 진짜야?!",
-			"광장 애들 다 같이 ‘한 판 더!’ 외치면서 놀고 있어! 나도 꼭 Grand Master 될 거야!",
+			"{player}! 레밀리아 이겼을 때 채팅 봤어?",
+			"거기서 ‘그 사자 어디 감’ 쓴 거 나야. 사돌이 아저씨가 시켰어.",
 		])
 	elif GameState.won("b08"):
 		await say("kid", [
@@ -381,7 +381,7 @@ func talk_lion() -> void:
 		await Dialogue.show_lines(Cast.name_of("lion"), lines, Cast.color_of("lion"), "lion", "silence")
 		return
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"좋아, 드디어 첫 발 내딛는 거네! 일단 동쪽 길 막고 있는 광산 수습생부터 이겨 보자.",
+		"첫 상대는 동쪽 길의 광산 수습생이야. 이번엔 내가 옆에서 봐 줄게.",
 		"돌아다니다가 길 잃은 아기 사자(9마리)를 찾으면 우리 집으로 보내 줘!",
 	], Cast.color_of("lion"), "lion", "silence")
 
@@ -389,11 +389,11 @@ func talk_lion() -> void:
 ## 전투 5: 사돌이. 렉카 기사를 이긴 뒤
 func lion_battle() -> void:
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"잠깐, 나 빼고 판 깔면 섭하지! 오늘은 내가 무대 찢는다.",
-		"블랙박스 속 REMILIA, 웃고 있었지? ...너 기다리는 것 같더라.",
+		"레밀리아가 나만 보면 곡부터 밴하는 거 알아?",
+		"옛날에 내 곡 치다 400만 콤보를 날렸거든. 근데 그게 내 잘못이냐?",
 	], Cast.color_of("lion"), "lion", "silence")
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"아, 분위기 너무 무겁네! 엇박으로 통통 튀는 스윙 리듬, '쇼타임 앙코르' 스포트라이트가 켜지면 PERFECT로 RUSH를 확 터뜨려 봐! 곡은 Showtime!",
+		"자, 사돌단 신청곡 1위. Showtime! 스포트라이트 켜지면 PERFECT로 RUSH 올려 봐.",
 	], Cast.color_of("lion"), "lion", "showtime")
 	if await Dialogue.choose(Cast.name_of("lion"), "나랑 한 판!", ["좋아, 덤벼!", "준비하고 올게"], Cast.color_of("lion"), "lion", "showtime") != 0:
 		await Dialogue.show_lines(Cast.name_of("lion"), ["언제든 기다릴게."], Cast.color_of("lion"), "lion", "silence")
@@ -401,7 +401,7 @@ func lion_battle() -> void:
 	if not await battle("b05"):
 		return
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"크, 손맛 제대로네! 몸 좀 풀렸지?",
+		"이거 녹화했지? 레밀리아한테 보내자. 제목은 ‘그 사자 잡는 법’.",
 		"게이트에 은빛 호수 열렸어. 어서 가자!",
 	], Cast.color_of("lion"), "lion", "showtime")
 	await return_after_win("town")

@@ -41,6 +41,7 @@ func _ready() -> void:
 	layer = 35
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_box.hide()
+	_box.draw.connect(ArcadeTheme.draw_quill.bind(_box, Vector2(1120, 36)))
 	_box.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box())
 	_face.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box(ArcadeTheme.SURFACE_ALT))
 	_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -247,7 +248,7 @@ func _show_live2d_bust(speaker_id: String, mood := "") -> void:
 		_bust_speaker_id = speaker_id
 		_bust_actor = LIVE2D_ACTOR.instantiate() as Node2D
 		_bust_mount.add_child(_bust_actor)
-		_bust_actor.call("setup_character", speaker_id, "", 420.0, 0)
+		_bust_actor.call("setup_character", speaker_id, "", 420.0, 0, true)
 	_bust_mount.visible = true
 	_bust_mount.modulate.a = 1.0
 	_bust_lip = 0.0

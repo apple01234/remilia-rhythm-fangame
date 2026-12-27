@@ -61,8 +61,16 @@ static func make_panel(parent: Node, rect: Rect2, title: String) -> VBoxContaine
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 	if title != "":
-		var t := label(title, 30, ArcadeTheme.GOLD)
-		v.add_child(t)
+		var heading := HBoxContainer.new()
+		heading.add_theme_constant_override("separation", 12)
+		v.add_child(heading)
+		var pen := Control.new()
+		pen.custom_minimum_size = Vector2(24, 30)
+		pen.draw.connect(ArcadeTheme.draw_quill.bind(pen, Vector2(0, 30)))
+		heading.add_child(pen)
+		var t := label(title, 28, ArcadeTheme.INK)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_child(t)
 	return v
 
 

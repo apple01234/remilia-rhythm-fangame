@@ -17,7 +17,7 @@ var _skin_entries: Array = []
 
 
 func _ready() -> void:
-	var left := Ui.make_panel(self, Rect2(40, 40, 300, 640), "메뉴")
+	var left := Ui.make_panel(self, Rect2(40, 40, 300, 640), "래더 수첩")
 	_menu = Ui.item_list(PAGES)
 	left.add_child(_menu)
 	left.add_child(Ui.hint_bar([

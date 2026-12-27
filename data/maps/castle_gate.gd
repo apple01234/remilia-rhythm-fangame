@@ -56,10 +56,10 @@ func open_gate() -> void:
 
 func talk_maid() -> void:
 	if GameState.won("b12"):
-		await say("maid", ["아가씨가 요즘 래더에서 자주 웃으세요. 정말 고마워요, {player}님."])
+		await say("maid", ["방장님이 요즘 래더에서 자주 웃으세요. 정말 고마워요, {player}님."])
 	else:
 		await say("maid", [
-			"어서 오세요, 도전자님. 아가씨께서 기다리고 계십니다.",
+			"어서 오세요, 도전자님. 방장님께서 기다리고 계십니다.",
 			"성 안은 조금 복잡하답니다. 홀의 레버는 달의 노래를 따라 당기세요.",
 		])
 	if flag("reached_throne"):

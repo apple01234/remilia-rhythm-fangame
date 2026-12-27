@@ -36,9 +36,9 @@ func setup() -> void:
 
 func on_enter() -> void:
 	await narrate([
-		"래더 매치장.",
-		"{player}, 오늘 드디어 래더에 첫 도전!",
-		"상대를 찾았습니다. 위쪽 무대로 올라가세요.",
+		"래더 첫 판. 대기 시간 00:01.",
+		"{player}  VS  REMILIA",
+		"상대가 먼저 준비를 눌렀다. 위쪽 무대로 올라가자.",
 	])
 
 

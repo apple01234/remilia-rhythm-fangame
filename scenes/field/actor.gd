@@ -249,8 +249,9 @@ func _draw() -> void:
 				_pixel_disc(Vector2(cos(a), sin(a)) * 13, 4 if on else 2, Color.from_hsv(float(k) / targets.size(), 0.7, 1.0) if on else Color(0.5, 0.5, 0.5))
 			draw_string(ThemeDB.fallback_font, Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 		"portal":
-			for k in 3:
-				_pixel_ring(Vector2.ZERO, 8 + k * 6 + sin(_time * 3 + k) * 2, Color(0.9, 0.2, 0.35, 0.8 - k * 0.2))
+			draw_circle(Vector2.ZERO, 21, ArcadeTheme.BASE)
+			draw_circle(Vector2.ZERO, 21, ArcadeTheme.GOLD, false, 2)
+			ArcadeTheme.draw_quill(self, Vector2(-12, 10))
 		"note":
 			var lit: bool = data.get("lit", false)
 			draw_rect(Rect2(-20, -20, 40, 40), Color(0.12, 0.08, 0.12))
@@ -272,15 +273,6 @@ func _pixel_disc(center: Vector2, radius: float, color: Color) -> void:
 	var r := maxf(2.0, snappedf(radius, 2.0))
 	draw_rect(Rect2(c - Vector2(r - 2.0, r), Vector2((r - 2.0) * 2.0, r * 2.0)), color)
 	draw_rect(Rect2(c - Vector2(r, r - 2.0), Vector2(r * 2.0, (r - 2.0) * 2.0)), color)
-
-
-func _pixel_ring(center: Vector2, radius: float, color: Color) -> void:
-	var c := center.snapped(Vector2(2, 2))
-	var r := maxf(4.0, snappedf(radius, 2.0))
-	draw_rect(Rect2(c + Vector2(-r + 2.0, -r), Vector2((r - 2.0) * 2.0, 2.0)), color)
-	draw_rect(Rect2(c + Vector2(-r + 2.0, r - 2.0), Vector2((r - 2.0) * 2.0, 2.0)), color)
-	draw_rect(Rect2(c + Vector2(-r, -r + 2.0), Vector2(2.0, (r - 2.0) * 2.0)), color)
-	draw_rect(Rect2(c + Vector2(r - 2.0, -r + 2.0), Vector2(2.0, (r - 2.0) * 2.0)), color)
 
 
 func _plate_pressed() -> bool:

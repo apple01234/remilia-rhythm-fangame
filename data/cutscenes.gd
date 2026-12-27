@@ -41,7 +41,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "래더 매치장. 정적 속에서 붉은 스포트라이트 하나만 무대 한가운데 떨어진다.",
+				"text": "래더 첫 판. 상대가 잡히자마자 채팅창에 물음표가 올라온다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -53,7 +53,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "어라? 오늘 매칭 운이 꽤 희한하네. 첫판부터 나랑 잡힌 거야, {player}?",
+				"text": "잠깐만요. {player} 님, 오늘 래더 처음 돌리신다고요?",
 				"expr": "smug",
 				"motion": "greet",
 				"fx": "zoom",
@@ -65,7 +65,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "손도 덜 풀린 얼굴인데~ 뭐, 래더란 게 원래 매운맛으로 배우는 거지.",
+				"text": "근데 왜 저랑 잡혀요? 이거 블랙박스 켜셨어요?",
 				"expr": "smile",
 				"motion": "tap",
 				"fx": "",
@@ -77,7 +77,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "왼쪽부터 {keys}. 노트가 판정선에 닿을 때 맞춰 눌러 봐.",
+				"text": "일단 키부터 볼게요. 왼쪽부터 {keys}. 판정선에 닿을 때 누르시면 돼요.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "flash",
@@ -89,7 +89,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "첫 곡은 Over Me, BPM 160. 자, 어디까지 버티나 볼까?",
+				"text": "첫 곡은 Over Me로 갈게요. 네, 제가 고른 거 맞아요. 160 BPM입니다.",
 				"expr": "smug",
 				"motion": "cheer",
 				"fx": "impact",
@@ -103,7 +103,7 @@ const ALL := {
 	"prologue_after": {
 		"id": "prologue_after",
 		"chapter": "PROLOGUE",
-		"title": "블랙박스 기록",
+		"title": "교통사고 블랙박스",
 		"bg": "res://assets/battle_bg/castle_prologue.png",
 		"bgm": "castle",
 		"accent": "#ff6370",
@@ -112,7 +112,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "……눈앞이 새하얗게 날아갔다. 귓가에 붉은 노트가 쏟아지던 잔향만 윙윙 울린다.",
+				"text": "결과창이 뜬다. 채팅창엔 벌써 ‘교통사고’가 줄줄이 올라온다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "flash",
@@ -124,7 +124,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "후후, 첫판부터 내 선곡은 좀 매웠지?",
+				"text": "채팅창에 히히못깨 쓰신 분들, 첫판에 이거 깨셨어요?",
 				"expr": "smile",
 				"motion": "tap",
 				"fx": "reset_cam",
@@ -136,7 +136,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "다들 여기서 한 번 깨지면 아예 접고 안 오던데… 넌 좀 다를지도 모르겠네.",
+				"text": "어? 곡 끝났는데 아직도 누르고 계시네.",
 				"expr": "normal",
 				"motion": "greet",
 				"fx": "zoom",
@@ -148,7 +148,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "손 풀고 다시 올라와. 여기, 아무도 안 도망가고 기다릴게.",
+				"text": "{player} 님. 다시 올라와요. 기다릴게요.",
 				"expr": "smug",
 				"motion": "cheer",
 				"fx": "",
@@ -160,7 +160,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "바닥에 떨어진 블랙박스에서 붉은 녹화등이 깜빡인다. 의식이 천천히 꺼져 간다….",
+				"text": "툭. 바닥에 떨어진 블랙박스에 빨간 불이 깜빡인다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "shake",
@@ -174,7 +174,7 @@ const ALL := {
 	"sadol_wake": {
 		"id": "sadol_wake",
 		"chapter": "CHAPTER 1",
-		"title": "사돌이네 집의 아침",
+		"title": "그 사자",
 		"bg": "res://assets/battle_bg/industrial_deep.png",
 		"bgm": "town",
 		"accent": "#ffcf76",
@@ -183,7 +183,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "……따뜻한 이불 냄새와 은은한 등불 빛. 어디선가 나지막한 하품 소리가 들린다.",
+				"text": "누가 이불 위에서 앞발로 네 박자를 세고 있다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -195,7 +195,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "left",
-				"text": "어, 눈 떴네? 이제 좀 정신 들어? 래더 입구에 대자로 뻗어 있길래 업고 왔어.",
+				"text": "야, 좀 비켜 봐. …일어났어? 매치장 앞에서 여기까지 내가 업고 왔어.",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "",
@@ -207,7 +207,7 @@ const ALL := {
 			{
 				"speaker": "cub",
 				"slot": "right",
-				"text": "우와! 일어났다! 아까 잠꼬대로 ‘판정선… 판정선…’ 하던데!",
+				"text": "자는 동안에도 이불을 이렇게 쳤어. 따다다닥!",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "",
@@ -219,7 +219,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "left",
-				"text": "푸하하! 야, 그걸 바로 폭로하면 어떡해! 그래도 첫판부터 REMILIA 걸린 건 진짜 전설적 ‘교통사고’긴 해.",
+				"text": "첫판에 레밀리아를 만났다고? 어쩐지. 업고 오는데 손가락이 계속 움직이더라.",
 				"expr": "smug",
 				"motion": "cheer",
 				"fx": "flash",
@@ -231,7 +231,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "left",
-				"text": "…크흠. 농담은 여기까지고. 난 사돌이야. 이 마을에서 다들 래더 돌리는 맛에 살았는데, 요즘은 영 조용하거든.",
+				"text": "난 사돌이야. 방송에선 다들 ‘그 사자’라고 불러.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -243,7 +243,7 @@ const ALL := {
 			{
 				"speaker": "cub",
 				"slot": "right",
-				"text": "맞아! 다들 성 입구에서 털리고 안 돌아와. 근데 {player}는 벌써 눈빛이 살아있어!",
+				"text": "형 이름만 나오면 채팅창에 다들 ‘-쇼-’라고 써!",
 				"expr": "smile",
 				"motion": "tap",
 				"fx": "",
@@ -255,7 +255,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "left",
-				"text": "요새 REMILIA가 왜 올라오는 사람마다 돌려보내는지는 아무도 몰라. 그래도 네가 다시 가겠다면, 내가 옆에서 도와줄게.",
+				"text": "…그 얘긴 이따 하고. 다시 올라갈 거면 같이 가자. 나도 레밀리아한테 들려줄 게 있거든.",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "zoom",
@@ -269,7 +269,7 @@ const ALL := {
 	"luna_rival": {
 		"id": "luna_rival",
 		"chapter": "SIDE STORY",
-		"title": "은빛 라이벌 루나",
+		"title": "중계가 안 들리는 자리",
 		"bg": "res://assets/battle_bg/arena.png",
 		"bgm": "market",
 		"accent": "#e04766",
@@ -278,7 +278,7 @@ const ALL := {
 			{
 				"speaker": "luna",
 				"slot": "center",
-				"text": "어, {player}! 마을 무대 뒤편에 마침 잘 왔네. 손가락 다 식기 전에 잠깐 나랑 백스테이지 스파링 한 판 할래?",
+				"text": "{player}, 잠깐. 여기 무대 뒤에선 방송 소리 안 들리지?",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "zoom",
@@ -290,7 +290,7 @@ const ALL := {
 			{
 				"speaker": "luna",
 				"slot": "center",
-				"text": "동네 소문 다 들었어. 첫판에 그 ‘교통사고’ 맞고도 아직 안 접었다며?",
+				"text": "나 첫판에 레밀리아 만났을 때 채팅 읽다가 첫 노트 놓쳤거든.",
 				"expr": "smug",
 				"motion": "tap",
 				"fx": "",
@@ -302,7 +302,7 @@ const ALL := {
 			{
 				"speaker": "luna",
 				"slot": "center",
-				"text": "솔직히 나도 저 위 스칼렛 성 보고 있거든. 그러니까 네 실력이 진짜인지 내 눈으로 확인해 봐야지!",
+				"text": "그래서 요샌 여기서 쳐. 다음에 만나면 내가 먼저 선곡할 거야.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "flash",
@@ -314,7 +314,7 @@ const ALL := {
 			{
 				"speaker": "luna",
 				"slot": "center",
-				"text": "현재 키 배치는 {keys}. 판정 흔들리면 내 풀콤보 기록 바로 들이민다? 자, 각오해!",
+				"text": "키는 {keys} 맞지? 한 판만. …져도 한 판만.",
 				"expr": "blush",
 				"motion": "cheer",
 				"fx": "",
@@ -328,7 +328,7 @@ const ALL := {
 	"ice_drop": {
 		"id": "ice_drop",
 		"chapter": "CHAPTER 5",
-		"title": "네온 빙결 콘서트",
+		"title": "방장님 냉각수",
 		"bg": "res://assets/battle_bg/frost.png",
 		"bgm": "snow",
 		"accent": "#42e5ff",
@@ -337,7 +337,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "차가운 얼음 동굴 안, 푸른 네온 조명이 천장의 고드름을 타고 흩어진다. 베이스 진동이 발바닥을 때린다.",
+				"text": "스피커 옆에 얼음이 가득 든 컵이 놓여 있다. 컵에 적힌 이름은 REMILIA.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -349,7 +349,7 @@ const ALL := {
 			{
 				"speaker": "icedj",
 				"slot": "center",
-				"text": "Yo, 플로어 온도 영하 12도. 여기까지 올라온 손가락치곤 꽤 따끈한데?",
+				"text": "그거 내 커피 아냐. 방장이 맡겨 둔 냉각수야.",
 				"expr": "smug",
 				"motion": "greet",
 				"fx": "zoom",
@@ -361,7 +361,7 @@ const ALL := {
 			{
 				"speaker": "icedj",
 				"slot": "center",
-				"text": "미리 말해 두는데, Reta 승급전부턴 기믹 같은 장난질 없어. 오직 BPM 174, 순수 실력 승부.",
+				"text": "얼음물에 커피 조금. 근데 여긴 놔두면 통째로 얼어.",
 				"expr": "normal",
 				"motion": "tap",
 				"fx": "",
@@ -373,7 +373,7 @@ const ALL := {
 			{
 				"speaker": "icedj",
 				"slot": "center",
-				"text": "트랙 이름은 Cold Brew. 드롭 터질 때 손 굳으면 그대로 프리징이야.",
+				"text": "그래서 이걸 틀어. Cold Brew, 174 BPM. 우퍼 바로 위에 올려놓고.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "flash",
@@ -385,7 +385,7 @@ const ALL := {
 			{
 				"speaker": "icedj",
 				"slot": "center",
-				"text": "목표 정확도 88%! 헤드폰 볼륨 최대로 올리고… 드롭 간다!",
+				"text": "Reta부터는 기믹 없어. 88% 넘겨 봐. 난 컵 좀 잡고 있을게.",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "impact",
@@ -408,7 +408,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "트기장 관중석이 떠나갈 듯한 함성으로 뒤덮인다. 무대 중앙 스포트라이트가 교차한다.",
+				"text": "일요일 저녁, 트기장 결승. 중계석에 마이크 하나가 비어 있다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "flash",
@@ -420,7 +420,7 @@ const ALL := {
 			{
 				"speaker": "champ",
 				"slot": "center",
-				"text": "이 함성 들리나, {player}? 일요일 오픈 매치 결승, 다들 오늘 이 판만 기다려 왔어.",
+				"text": "{player}, 결승 처음이지? 보통 저기서 레밀리아가 해설을 해.",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "zoom",
@@ -432,7 +432,7 @@ const ALL := {
 			{
 				"speaker": "champ",
 				"slot": "center",
-				"text": "예선에서 이름 날린 신입이라길래 좀 기대했는데… 눈빛 보니까 진짜배기군.",
+				"text": "지난번엔 내 연타 보고 쉽대. 치는 건 난데.",
 				"expr": "smug",
 				"motion": "tap",
 				"fx": "",
@@ -444,7 +444,7 @@ const ALL := {
 			{
 				"speaker": "champ",
 				"slot": "center",
-				"text": "Sunday Arena, Rlpha 결승! 내 풀 스로틀 가속을 끝까지 버티면 트로피는 네 거다!",
+				"text": "오늘은 네가 한번 받아 봐. Rlpha 결승, Sunday Arena!",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "impact",
@@ -458,7 +458,7 @@ const ALL := {
 	"arena_victory": {
 		"id": "arena_victory",
 		"chapter": "TOURNAMENT",
-		"title": "새 챔피언 탄생",
+		"title": "해설석의 박수",
 		"bg": "res://assets/battle_bg/arena_final.png",
 		"bgm": "town",
 		"accent": "#ffcf76",
@@ -467,7 +467,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "마지막 롱노트가 떨어지는 순간, 관중석 전체가 폭발하듯 기립한다!",
+				"text": "결과창이 뜬 뒤에도 해설석 쪽에서 박수 소리가 난다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "flash",
@@ -479,7 +479,7 @@ const ALL := {
 			{
 				"speaker": "champ",
 				"slot": "center",
-				"text": "하하… 완전 졌네, 완전 졌어! 마지막 콤보 밀어붙이는 거 보면서 나도 모르게 웃음 나오더라.",
+				"text": "아, 졌다. …야, 너 아까 그 연타 어떻게 쳤냐?",
 				"expr": "shock",
 				"motion": "shock",
 				"fx": "reset_cam",
@@ -491,7 +491,7 @@ const ALL := {
 			{
 				"speaker": "champ",
 				"slot": "center",
-				"text": "내 트로피 가져가라, {player}. 오늘 일요일 트기장의 주인공은 완벽하게 너야!",
+				"text": "트로피 여기. {player}, 잠깐만 들어 봐. 중계 카메라 저쪽이야.",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "zoom",
@@ -503,7 +503,7 @@ const ALL := {
 			{
 				"speaker": "champ",
 				"slot": "center",
-				"text": "백금 설원 게이트가 열릴 거다. 다음 일요일엔… 도전자로 네 앞에 설 테니까 각오해 둬!",
+				"text": "다음은 백금 설원이야. 난 일요일에 예선부터 다시 뛰어야겠네.",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "",
@@ -517,7 +517,7 @@ const ALL := {
 	"tower_keeper": {
 		"id": "tower_keeper",
 		"chapter": "CHAPTER 7",
-		"title": "탑 꼭대기의 문지기",
+		"title": "마지막 접속 기록",
 		"bg": "res://assets/battle_bg/castle_gate.png",
 		"bgm": "tower",
 		"accent": "#ff756b",
@@ -526,7 +526,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "거친 구름이 발밑을 스친다. 스칼렛 성으로 이어지는 마지막 문 앞에 붉은 머리의 기사가 서 있다.",
+				"text": "탑 꼭대기. 관리인이 두꺼운 출입 명부를 한 장 뒤로 넘긴다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -538,7 +538,7 @@ const ALL := {
 			{
 				"speaker": "keeper",
 				"slot": "center",
-				"text": "오랜만에 이 높이까지 발소리 울리는 도전자가 왔군.",
+				"text": "이름이 있군. {player}. 첫 대결 상대는 REMILIA.",
 				"expr": "normal",
 				"motion": "greet",
 				"fx": "zoom",
@@ -550,7 +550,7 @@ const ALL := {
 			{
 				"speaker": "keeper",
 				"slot": "center",
-				"text": "이 문 너머엔 네가 처음 넘어졌던 곳… 스칼렛 성이 있다. 그곳엔 기믹도, 요행도 통하지 않는다.",
+				"text": "그날 이후로 빈칸이야. 내가 이 명부를 덮은 것도 그날이지.",
 				"expr": "angry",
 				"motion": "tap",
 				"fx": "",
@@ -562,7 +562,7 @@ const ALL := {
 			{
 				"speaker": "keeper",
 				"slot": "center",
-				"text": "Relta 승급전, Crimson Rank. 190 BPM의 폭풍 속에서 92%를 증명해 보여라!",
+				"text": "한 줄 더 적어 볼까. Relta 승급전, Crimson Rank. 190 BPM에 정확도 92%다.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "impact",
@@ -576,7 +576,7 @@ const ALL := {
 	"noodle_temple": {
 		"id": "noodle_temple",
 		"chapter": "EXTRA STAGE",
-		"title": "가래떡 신전 개방",
+		"title": "떡메로 연타를 치면",
 		"bg": "res://assets/battle_bg/industrial.png",
 		"bgm": "tower",
 		"accent": "#ffe29a",
@@ -585,7 +585,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "신전 문을 열자마자 구수한 떡 찌는 김이 등불 빛 사이로 확 밀려온다. 쿵, 떡메 소리가 정박으로 울린다.",
+				"text": "쿵. 떡메가 내려올 때마다 벽에 걸린 키보드가 덜컹거린다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -597,7 +597,7 @@ const ALL := {
 			{
 				"speaker": "noodle_master",
 				"slot": "center",
-				"text": "크하하! 오, 거기 Reta 맛 좀 본 신입! 코끝에 쫄깃한 내음이 벌써 닿았구먼!",
+				"text": "레밀리아가 여기 오더니 떡메를 양손으로 번갈아 치더구나.",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "zoom",
@@ -609,7 +609,7 @@ const ALL := {
 			{
 				"speaker": "noodle_master",
 				"slot": "center",
-				"text": "쌀노트만 톡톡 두드리다 보면 손가락이 뻣뻣해지는 법! 진짜 4키의 풍미는 길~게 끄는 맛에 있느니라!",
+				"text": "연타는 잘하지. 근데 이건 늘일 때 손을 떼면 뚝 끊어져.",
 				"expr": "smile",
 				"motion": "tap",
 				"fx": "",
@@ -621,7 +621,7 @@ const ALL := {
 			{
 				"speaker": "noodle_master",
 				"slot": "center",
-				"text": "롱노트 비중 75% 이상! 쫄깃함으로 무장한 가래떡 보따리, 한 번도 안 끊고 버틸 자신 있나?!",
+				"text": "가래떡도 롱노트도 끝까지 잡고 있어야지. 자, 저쪽 끝 좀 잡아 봐라.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "impact",
@@ -644,7 +644,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "진홍의 왕좌. 촛불이 일제히 흔들리고, 처음 그날과 똑같은 붉은 스포트라이트가 켜진다.",
+				"text": "왕좌 옆 모니터에 첫날의 결과창이 떠 있다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "flash",
@@ -656,7 +656,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "……진짜로 여기까지 다시 올라왔네, {player}.",
+				"text": "{player} 님? 잠깐만요. 이거 꺼야 되는데.",
 				"expr": "shock",
 				"motion": "shock",
 				"fx": "zoom",
@@ -668,7 +668,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "품에서 복원된 블랙박스를 꺼내 들자, 작은 붉은 녹화등이 딸깍 켜진다. 고속도로에서 조각조각 모아 온 그날의 기록이다.",
+				"text": "블랙박스를 책상 위에 올려놓는다. 똑같은 결과창이 두 개가 됐다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -680,7 +680,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "……잠깐. 그거 첫날 매치장 바닥에 떨어졌던 블랙박스잖아? 조각난 걸 고속도로에서 다 주워 온 거야?",
+				"text": "아, 그거 갖고 오셨어요? 고속도로에서 다 부서졌다던데.",
 				"expr": "shock",
 				"motion": "tap",
 				"fx": "zoom",
@@ -692,7 +692,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "……사실 나도 성에 남은 백업 영상을 몇 번이나 돌려 봤어. 네가 화면 너머에서 판정선을 끝까지 노려보던 얼굴을.",
+				"text": "여기 좀 보세요. 곡은 끝났는데 손이 계속 움직이잖아요. 저 이거 몇 번을 돌려 봤어요.",
 				"expr": "sad",
 				"motion": "idle",
 				"fx": "reset_cam",
@@ -704,7 +704,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "예전엔 지고 나면 다들 웃으면서 ‘한 판 더!’ 하자고 졸랐거든. 근데 언제부턴가 이겨도 져도 싸움만 나더라.",
+				"text": "예전엔 저러고 있으면 누가 꼭 한 판 더 하자고 했거든요.",
 				"expr": "sad",
 				"motion": "tap",
 				"fx": "",
@@ -716,7 +716,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "그래서 내가 입구를 막아 버렸어. 아무도 즐겁게 치려 하지 않는 래더라면 차라리 닫아 두자고… 솔직히 좀 무서웠던 거지.",
+				"text": "언제부턴가 결과 뜨면 채팅부터 지워야 됐어요. 지는 쪽한테 뭐라고들 하니까. 그래서 제가 문 닫았어요.",
 				"expr": "sad",
 				"motion": "idle",
 				"fx": "",
@@ -728,7 +728,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "…근데 너는 그 블랙박스를 품에 안고, 웃으면서 진짜 여기까지 올라와 줬네.",
+				"text": "근데 저날 제가 뭐라고 했는지 아세요? 문은 제가 닫아 놓고, 다시 오라고.",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "",
@@ -740,7 +740,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "자, 그럼 이제 변명 없는 정면 승부야. 첫날 그 곡을 기믹도 롱노트도 없는 200 BPM으로 새로 편곡했어.",
+				"text": "…기다리면서 한 곡 손봤어요. 첫날 그 곡이요. 기믹이랑 롱노트 빼고 200으로 올렸어요.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "flash",
@@ -752,7 +752,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "Repsilon 최종전 — RE; OVER ME! 네 전부를 실어서 나를 뛰어넘어 봐!",
+				"text": "Repsilon, RE; OVER ME. 첫판처럼 제가 먼저 누를게요.",
 				"expr": "smug",
 				"motion": "cheer",
 				"fx": "impact",
@@ -775,7 +775,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "마지막 화음이 왕좌의 홀을 울리고, 성을 감싸던 붉은 안개가 스르르 걷혀 간다.",
+				"text": "결과창이 뜬다. 이번엔 레밀리아 쪽에서 키 소리가 난다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "flash",
@@ -787,7 +787,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "left",
-				"text": "하아… 진짜 뚫었네. 인정한다, 오늘 판은 네가 완벽하게 이겼어.",
+				"text": "아, 이걸 지네. 잠깐만요. 마지막에 그거 다시 한번만…",
 				"expr": "blush",
 				"motion": "tap",
 				"fx": "reset_cam",
@@ -799,7 +799,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "left",
-				"text": "이렇게 웃으면서 친 게 얼마 만인지 모르겠네. 축하해, {player}. 오늘부터 네가 Grand Master야!",
+				"text": "아 맞다, 축하부터. {player} 님, 그랜드 마스터예요.",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "zoom",
@@ -811,7 +811,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "right",
-				"text": "{player}! 해냈구나… 사돌 마을 광장에서 아기 사자들이랑 루나도, 트기장 관중들도 다 같이 환호하고 있어!",
+				"text": "야, {player}! 마을에서도 중계 다 봤어!",
 				"expr": "smile",
 				"motion": "greet",
 				"fx": "",
@@ -823,7 +823,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "right",
-				"text": "광산 반장님부터 렉카 기사, 낚시꾼, 조합장, 빙결 DJ, 마술사, 탑 관리자까지… 다들 네 얘기로 난리라니까!",
+				"text": "레밀리아, 방금 네 손 봤어? 곡 끝났는데 계속 치던데?",
 				"expr": "cheer",
 				"motion": "tap",
 				"fx": "",
@@ -835,7 +835,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "right",
-				"text": "REMILIA도 웃고, 너도 웃고… 그래, 이게 우리가 찾던 래더였지!",
+				"text": "나 블랙박스 켜 놨어.",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "",
@@ -847,7 +847,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "left",
-				"text": "래더 정문도 다시 열어 둘게. 근데 방심하지 마? 다음엔 내가 저격하러 갈 거니까!",
+				"text": "…그거 올리지 마세요. 래더 열었으니까 그냥 들어오세요.",
 				"expr": "smug",
 				"motion": "greet",
 				"fx": "",
@@ -859,7 +859,7 @@ const ALL := {
 			{
 				"speaker": "lion",
 				"slot": "right",
-				"text": "크하하! 그럼 이제 진짜 ‘한 판 더!’ 쇼타임 시작인가?",
+				"text": "그럼 선곡은 내가 할게. 쇼…",
 				"expr": "cheer",
 				"motion": "cheer",
 				"fx": "flash",
@@ -871,7 +871,7 @@ const ALL := {
 			{
 				"speaker": "",
 				"slot": "",
-				"text": "그날 이후, 래더에는 다시 웃음소리가 돌아왔다. 지는 사람도 이기는 사람도 ‘한 판 더!’를 외치는 곳으로.",
+				"text": "사돌이가 ‘타임’을 마저 말하기 전에 밴이 들어왔다.",
 				"expr": "normal",
 				"motion": "idle",
 				"fx": "reset_cam",

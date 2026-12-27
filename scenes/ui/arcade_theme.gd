@@ -2,16 +2,16 @@ class_name ArcadeTheme
 extends RefCounted
 ## Galmuri11과 함께 쓰는 불투명 캐비닛 패널과 난이도 스탬프.
 
-const BG_SHADOW := Color("#0b0812")
-const BASE := Color("#14101c")
-const SURFACE := Color("#1e1829")
-const SURFACE_ALT := Color("#2a2238")
-const INK := Color("#f3eee6")
-const INK_MUTED := Color("#b8adc8")
-const BORDER := Color("#4a3f5c")
-const CRIMSON := Color("#d9384a")
-const RED := Color("#ff6370")
-const GOLD := Color("#ffcf76")
+const BG_SHADOW := Color("#070714")
+const BASE := Color("#0d0d1c")
+const SURFACE := Color("#191728")
+const SURFACE_ALT := Color("#312339")
+const INK := Color("#fff4db")
+const INK_MUTED := Color("#cbc0d4")
+const BORDER := Color("#714055")
+const CRIMSON := Color("#b41d40")
+const RED := Color("#ff5464")
+const GOLD := Color("#ffd695")
 const MINT := Color("#61e5bd")
 const CYAN := Color("#42e5ff")
 
@@ -44,6 +44,23 @@ static func medal_meta(medal: int) -> Dictionary:
 			return {"short": "PP", "name": "PERFECT PLAY", "color": GOLD, "bg": CRIMSON}
 		_:
 			return {"short": "-", "name": "미클리어", "color": INK_MUTED, "bg": BASE}
+
+
+const QUILL := [
+	"          rr", "        rrrr", "      rrwrrr", "     rrwrrr",
+	"     rwr", "    rwrrrr", "    wrrrr", "   wrrr",
+	"  gw", "  g", " g", "g",
+]
+
+
+## 레밀리아 초상화의 붉은 깃펜. 좌표는 펜촉 기준.
+static func draw_quill(canvas: CanvasItem, tip: Vector2, pixel := 2) -> void:
+	for y in QUILL.size():
+		for x in QUILL[y].length():
+			var c: String = QUILL[y][x]
+			if c != " ":
+				var col := GOLD if c == "g" else (INK if c == "w" else RED)
+				canvas.draw_rect(Rect2(tip + Vector2(x, y - 11) * pixel, Vector2.ONE * pixel), col)
 
 
 static func make_pixel_box(bg := SURFACE, border := BORDER, border_px := 2) -> StyleBoxFlat:

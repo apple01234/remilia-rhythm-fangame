@@ -98,7 +98,7 @@ func _clear_actor() -> void:
 	_last_hit_area_id = ""
 
 
-func setup_character(char_id: String, force_cubism_id: String = "", target_height: float = 540.0, _cast_mode_override: int = -1) -> bool:
+func setup_character(char_id: String, force_cubism_id: String = "", target_height: float = 540.0, _cast_mode_override: int = -1, use_pixel_art := false) -> bool:
 	_clear_actor()
 	_char_id = char_id
 	_target_height = maxf(64.0, target_height)
@@ -121,6 +121,11 @@ func setup_character(char_id: String, force_cubism_id: String = "", target_heigh
 		_entry["title"] = story_meta.get("title", _entry.get("title", ""))
 		_entry["accent_color"] = story_meta.get("accent_color", _entry.get("accent_color", Color.WHITE))
 		_entry["reactions"] = story_meta.get("reactions", _entry.get("reactions", {}))
+
+	if use_pixel_art and not _entry.get("is_custom", false):
+		var sprite_path := "res://assets/battle_sprites/%s.png" % char_id
+		if ResourceLoader.exists(sprite_path):
+			_entry["rig_texture"] = sprite_path
 
 	var ok := false
 	if str(_entry.get("mode", "rig")) == "cubism" and ClassDB.class_exists("GDCubismUserModel"):

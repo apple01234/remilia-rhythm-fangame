@@ -143,7 +143,7 @@ func _ready() -> void:
 	pv_box.clip_contents = true
 	pv_box.add_theme_stylebox_override("panel", ArcadeTheme.make_pixel_box(A.BASE, A.CRIMSON, 3))
 	add_child(pv_box)
-	var pv_title := A.text(pv_box, "실시간 플레이 미리보기", Rect2(14, 10, 530, 30), 20, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var pv_title := A.text(pv_box, "판정선 미리보기", Rect2(14, 10, 530, 30), 20, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	pv_title.add_theme_stylebox_override("normal", A.make_stamp(Color(0.16, 0.08, 0.14, 0.9)))
 	_preview = Node2D.new()
 	_preview.position = Vector2(14, 46)

@@ -64,25 +64,25 @@ func talk_librarian() -> void:
 		unmark("librarian")
 		await say("librarian", [
 			"저에게 편지가요? ...사돌 마을 우체부님, 이런 곳까지.",
-			"\"성 밖 친구들이 레밀리아 아가씨 방송을 보면서 응원하고 있어요.\"",
-			"...아가씨께 꼭 전해 드릴게요. 기뻐하실 거예요.",
+			"\"성 밖 친구들이 레밀리아 방송을 보면서 응원하고 있어요.\"",
+			"...방장님께 꼭 전해 드릴게요. 기뻐하실 거예요.",
 		])
 		give_points(50)
 		await narrate(["편지를 전했다. (%d / %d)" % [mail_done(), MAIL.size()]])
 		return
 	if GameState.won("b12"):
 		await say("librarian", [
-			"그랜드 마스터 {player}님! 아가씨께서 그날 치신 RE; OVER ME 리플레이를 서고 귀빈석에 보관해 두셨어요.",
+			"그랜드 마스터 {player}님! 방장님께서 그날 치신 RE; OVER ME 리플레이를 서고 귀빈석에 보관해 두셨어요.",
 			"이제 성 밖 친구들과도 편지를 자주 주고받을 수 있겠네요. 감사해요!",
 		])
 	elif flag("library_gate"):
 		await say("librarian", [
 			"왕좌로 가는 계단이 열렸어요.",
-			"위층에서 아가씨께서 기믹도 롱노트도 없는 200 BPM의 RE; OVER ME 악보를 펼쳐 두고 기다리고 계세요.",
+			"위층에서 방장님께서 기믹도 롱노트도 없는 200 BPM의 RE; OVER ME 악보를 펼쳐 두고 기다리고 계세요.",
 		])
 	else:
 		await say("librarian", [
-			"아가씨(REMILIA)께서는 위층 왕좌에서 기다리고 계세요.",
+			"방장님께서는 위층 왕좌에서 기다리고 계세요.",
 			"서고 레버는 당기는 순서보다 '무엇을 당기는지'가 중요해요. 같은 레버를 두 번 당기면 제자리랍니다.",
 		])
 

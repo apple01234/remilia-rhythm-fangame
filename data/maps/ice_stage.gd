@@ -39,8 +39,8 @@ func setup() -> void:
 func talk_dj() -> void:
 	if GameState.won("b12"):
 		await say("icedj", [
-			"Yo, 그랜드 마스터 {player}! 스칼렛 성까지 뚫고 나니까 설원 플로어가 아예 핫해졌어!",
-			"래더 다시 열렸으니 기념으로 200 BPM 리믹스 세트 하나 준비해 뒀지. 언제든 놀러 와!",
+			"{player}, 레밀리아한테 여기 냉각수 좀 찾아가라고 해 줘.",
+			"방송 켤 때마다 새로 타더라. 여기 벌써 세 잔이야.",
 		])
 		return
 	if GameState.won("b09"):
@@ -62,7 +62,7 @@ func talk_dj() -> void:
 		return
 	set_tier(5)
 	await say("icedj", [
-		"끝까지 안 식네. 솔직히 좀 놀랐다.",
+		"…컵 좀 받아 줄래? 이거 한 손으로 치느라 혼났어.",
 		"다이아 동굴이랑 가래떡 신전 게이트 열어 뒀어. 편할 때 가 봐.",
 	])
 	open_boss_gate("래더 게이트에 다이아 동굴과 가래떡 신전이 열렸다!")

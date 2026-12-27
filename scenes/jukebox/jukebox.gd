@@ -36,8 +36,8 @@ func _ready() -> void:
 
 	_collect_cleared_songs()
 
-	var left := Ui.make_panel(self, Rect2(44, 42, 540, 636), "♪ 사돌마을 주크박스")
-	var sub := Ui.label("클리어 해금  %d / %d곡" % [_entries.size(), _total_songs], 18, A.MINT if not _entries.is_empty() else A.INK_MUTED)
+	var left := Ui.make_panel(self, Rect2(44, 42, 540, 636), "사돌단 주크박스")
+	var sub := Ui.label("다시 칠 수 있는 곡  %d / %d곡" % [_entries.size(), _total_songs], 18, A.MINT if not _entries.is_empty() else A.INK_MUTED)
 	left.add_child(sub)
 
 	_list = Ui.item_list([])

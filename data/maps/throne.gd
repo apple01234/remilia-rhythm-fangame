@@ -49,14 +49,14 @@ func talk_remilia() -> void:
 		await final_battle()
 		return
 	await say("remilia", [
-		"또 왔네, {player}? 스칼렛 성은 언제든 열려 있어.",
-		"그랜드 마스터한테 저격 한 판 신청해도 되지? RE; OVER ME, 다시 쳐 볼래?",
+		"{player} 님, 지금 큐 돌리셨어요?",
+		"저 오늘은 그랜드 마스터 저격하러 왔는데.",
 	])
 	if await ask("remilia", "왕좌에서 다시 한 판 붙어 볼래?", ["그만둔다", "다시 한 판! (Repsilon)"]) == 1:
-		await say("remilia", ["좋아, 그 말 기다렸어! 이번엔 안 봐줄 거니까 각오해!"])
+		await say("remilia", ["이번에도 RE; OVER ME로 갈게요."])
 		if await battle("b12"):
 			Game.autosave()
-			await say("remilia", ["크으, 역시 진짜배기네! 언제든 또 올라와, 한 판 더 하자!"])
+			await say("remilia", ["아니, 잠깐만. 이거 리플레이 좀 보고 갈게요."])
 
 
 func final_battle() -> void:
@@ -65,7 +65,7 @@ func final_battle() -> void:
 		set_flag("final_talk")
 		await Cutscene.play("throne_finale")
 	else:
-		await say("remilia", ["여기까지 올라왔으면 변명은 없지. 첫날 그 곡, 이번엔 제대로 쳐 봐.", "새로 편곡했어. RE; OVER ME!"])
+		await say("remilia", ["아까 그 부분부터 손이 꼬이죠? 다시 가 보죠.", "RE; OVER ME. 처음부터 갈게요."])
 	await narrate(["REMILIA가 판정선에 시선을 고정했다."])
 	if not await battle("b12"):
 		return

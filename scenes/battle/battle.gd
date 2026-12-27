@@ -473,7 +473,7 @@ func _build_hud(chart: RhythmChart) -> void:
 	_track_info = A.text($UI, _format_track_info(_display_speed()), Rect2(854, 87, 370, 30), 18, A.INK_MUTED)
 	_enemy_hp = A.text($UI, "", Rect2(920, 439, 292, 38), 18, A.RED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_player_hp = A.text($UI, "", Rect2(1018, 532, 194, 38), 20, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
-	A.text($UI, "PLAYER", Rect2(676, 532, 120, 38), 22)
+	A.text($UI, GameState.player_name(), Rect2(676, 532, 120, 38), 20)
 	_shield_badge = A.text($UI, "◆ SHIELD  방어 1회", Rect2(800, 538, 174, 26), 13, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
 	var sstamp := A.make_stamp(A.MINT)
 	sstamp.content_margin_top = 2
@@ -736,7 +736,7 @@ func _trigger_boss_gimmick() -> void:
 	var col := Color(String(_gimmick_def.get("color", "#ffd74b")))
 	_set_banner("⚡ %s — %s" % [String(_gimmick_def.get("name", "")), String(_gimmick_def.get("desc", ""))], col)
 	Game.play_sfx("rush_up", -5.0)
-	_play_live2d_cutin(String(def.get("enemy", "remilia")), "battle", "GIMMICK!", String(_gimmick_def.get("name", "")), col)
+	_play_live2d_cutin(String(def.get("enemy", "remilia")), "battle", "기믹 발동", String(_gimmick_def.get("name", "")), col)
 
 
 func _setup_live2d_cutin() -> void:
@@ -754,7 +754,7 @@ func _setup_live2d_cutin() -> void:
 	_cutin_root = panel
 
 	_cutin_actor_mount = Node2D.new()
-	_cutin_actor_mount.position = Vector2(430, 290)
+	_cutin_actor_mount.position = Vector2(430, 254)
 	panel.add_child(_cutin_actor_mount)
 
 	_cutin_flash = ColorRect.new()
@@ -781,7 +781,7 @@ func _play_live2d_cutin(char_id: String, expr: String, title_txt: String, sub_tx
 		_cutin_actor_id = target_id
 		_cutin_actor = LIVE2D_ACTOR.instantiate() as Node2D
 		_cutin_actor_mount.add_child(_cutin_actor)
-		_cutin_actor.call("setup_character", target_id, "", 320.0, -1)
+		_cutin_actor.call("setup_character", target_id, "", 320.0, -1, true)
 	_cutin_actor.call("set_expression", expr)
 	_cutin_actor.call("play_motion", "cheer" if expr == "cheer" else "attack", false)
 	_cutin_title.text = title_txt
@@ -1331,7 +1331,7 @@ func _level_up_rush() -> void:
 	if rush_level == RUSH_MAX:
 		_shield = true
 		_guard_flash = maxf(_guard_flash, 0.55)
-		_play_live2d_cutin("remilia", "cheer", "RUSH x5!", "OVERDRIVE + SHIELD!", A.GOLD)
+		_play_live2d_cutin("remilia", "cheer", "RUSH x5!", "한 번은 막아 드릴게요.", A.GOLD)
 
 
 func _add_rush_gauge(amount: float) -> void:
@@ -1566,7 +1566,7 @@ func _finish(result: String) -> void:
 		_blow = 0.001
 		Game.play_sfx("finish_blow" if _blow_on_enemy else "damage", -1.0)
 		if _blow_on_enemy:
-			_play_live2d_cutin("remilia", "cheer", "FINISH BLOW!", "STAGE CLEAR!", A.CRIMSON)
+			_play_live2d_cutin("remilia", "cheer", "클리어", song_label.text, A.RED)
 		await get_tree().create_timer(BLOW_TIME).timeout
 	Game.play_sfx("battle_win" if result == "win" else "battle_lose", -2.0)
 	result_label.show()
@@ -1585,7 +1585,7 @@ func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> voi
 	var tip := ""
 	if prologue:
 		title = "첫 대결 종료"
-		tip = "첫 승부는 여기까지! 이제 사돌이와 함께 실력을 키워 보세요."
+		tip = "첫판 상대가 REMILIA였다. 블랙박스에 빨간 불이 들어와 있다."
 	elif practice:
 		title = "연습 완료"
 		accent = A.MINT
@@ -1607,7 +1607,7 @@ func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> voi
 		tip = "AUTO로 클리어했습니다. 직접 연주한 최고 기록은 유지됩니다."
 	elif def.has("id") or def.has("replay_id"):
 		if previous <= 0.0:
-			tip = "직접 연주한 첫 기록입니다. 사돌 마을 주크박스에서 다시 도전해 보세요."
+			tip = "첫 기록을 남겼다. 사돌 마을 주크박스에서 다시 칠 수 있다."
 		elif accuracy > previous:
 			tip = "최고 기록 갱신!    %.2f%%  →  %.2f%%    (+%.2f%%p)" % [previous, accuracy, accuracy - previous]
 		else:
@@ -1663,6 +1663,8 @@ func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> voi
 	_can_retry = not prologue and (not won or def.has("replay_id") or practice)
 	var proceed := "재도전 / AUTO / 나가기" if not won and not prologue and not practice and def.has("id") else "계속"
 	var hints := ("[F5] 다시 도전      " if _can_retry else "") + "[Z] " + proceed
+	if badge == "PERFECT PLAY":
+		A.text(result_label, "ㄷㄷㄴㄲ", Rect2(30, 424, 180, 44), 26, A.RED)
 	A.text(result_label, hints, Rect2(30, 424, 800, 44), 20, A.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -1718,6 +1720,7 @@ func _draw() -> void:
 	elif _shield:
 		draw_rect(Rect2(656, 524, 576, 150), Color(A.MINT, 0.55), false, 2)
 	draw_rect(Rect2(676, 608, 536, 2), A.BORDER)
+	A.draw_quill(self, Vector2(586, 38))
 	var rush_color := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 	for i in 50:
 		var filled := rush_level == RUSH_MAX or i * 2 < rush_gauge

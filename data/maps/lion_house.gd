@@ -52,7 +52,7 @@ func on_enter() -> void:
 		await Dialogue.show_lines(Cast.name_of("lion"), ["나도 첫판엔 그랬어. 이번엔 같이 가자."], Cast.color_of("lion"), "lion", "silence")
 	await Dialogue.show_lines(Cast.name_of("lion"), [
 		"여긴 사돌 마을이야. Beginner는 다 여기서 시작해.",
-		"승급전 이기면 래더 게이트로 다음 지역이 열려.",
+		"광장에 빨간 깃펜이 있어. 레밀리아가 쓰던 펜이야. 그 표시가 래더 게이트야. 승급할 때마다 갈 곳이 늘어.",
 		"일단 동쪽 길 막고 있는 광산 수습생한테 가 보자.",
 		"아, 참! 우리 아기 사자 아홉 마리가 래더 여기저기서 길을 잃었거든. 모험하다 마주치면 집으로 보내 줘!",
 		"박자가 밀린다 싶으면 마을 조율 단말기에서 플레이테스트 돌려 봐.",

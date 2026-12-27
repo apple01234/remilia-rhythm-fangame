@@ -59,10 +59,7 @@ var _actor_stage: Node2D
 var _flash_rect: ColorRect
 var _bar_top: ColorRect
 var _bar_bottom: ColorRect
-var _banner: Panel
-var _banner_chapter: Label
-var _banner_title: Label
-var _mode_badge: Label
+var _scene_badge: Label
 var _progress_lbl: Label
 var _btn_auto: Button
 var _btn_log: Button
@@ -224,19 +221,18 @@ func _build_ui() -> void:
 	_bar_bottom.add_child(bot_rule)
 
 	# Top bar HUD (lives inside _bar_top so it slides smoothly with the letterbox)
-	_mode_badge = Label.new()
-	_mode_badge.position = Vector2(24, 20)
-	_mode_badge.size = Vector2(180, 32)
-	_mode_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mode_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_mode_badge.add_theme_font_size_override("font_size", 15)
-	_mode_badge.add_theme_color_override("font_color", Color.WHITE)
-	_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(ARCADE_THEME.SURFACE_ALT))
-	_mode_badge.text = "Live2D Rig"
-	_bar_top.add_child(_mode_badge)
+	_scene_badge = Label.new()
+	_scene_badge.position = Vector2(24, 20)
+	_scene_badge.size = Vector2(232, 32)
+	_scene_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scene_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scene_badge.add_theme_font_size_override("font_size", 15)
+	_scene_badge.add_theme_color_override("font_color", Color.WHITE)
+	_scene_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(ARCADE_THEME.SURFACE_ALT))
+	_bar_top.add_child(_scene_badge)
 
 	_progress_lbl = Label.new()
-	_progress_lbl.position = Vector2(218, 20)
+	_progress_lbl.position = Vector2(268, 20)
 	_progress_lbl.size = Vector2(140, 32)
 	_progress_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_progress_lbl.add_theme_font_size_override("font_size", 16)
@@ -256,35 +252,6 @@ func _build_ui() -> void:
 	_btn_skip.pressed.connect(_request_skip)
 	_bar_top.add_child(_btn_skip)
 
-	# Title banner card
-	_banner = Panel.new()
-	_banner.name = "ChapterBanner"
-	_banner.position = Vector2(360, 118)
-	_banner.size = Vector2(560, 108)
-	_banner.z_index = 45
-	_banner.modulate.a = 0.0
-	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.add_theme_stylebox_override("panel", ARCADE_THEME.make_pixel_box(Color(0.06, 0.04, 0.10, 0.90), _accent, 2))
-	add_child(_banner)
-
-	_banner_chapter = Label.new()
-	_banner_chapter.position = Vector2(20, 14)
-	_banner_chapter.size = Vector2(520, 28)
-	_banner_chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_chapter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_banner_chapter.add_theme_font_size_override("font_size", 16)
-	_banner_chapter.add_theme_color_override("font_color", ARCADE_THEME.GOLD)
-	_banner.add_child(_banner_chapter)
-
-	_banner_title = Label.new()
-	_banner_title.position = Vector2(20, 46)
-	_banner_title.size = Vector2(520, 46)
-	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_banner_title.add_theme_font_size_override("font_size", 32)
-	_banner_title.add_theme_color_override("font_color", ARCADE_THEME.INK)
-	_banner.add_child(_banner_title)
-
 	# Dialogue box (matching ArcadeTheme, sits cleanly above 72px bottom letterbox)
 	_dialogue_box = Panel.new()
 	_dialogue_box.name = "DialogueBox"
@@ -295,6 +262,7 @@ func _build_ui() -> void:
 	_dialogue_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dialogue_box.add_theme_stylebox_override("panel", ARCADE_THEME.make_pixel_box(Color(0.08, 0.06, 0.13, 0.95), ARCADE_THEME.BORDER, 3))
 	add_child(_dialogue_box)
+	_dialogue_box.draw.connect(ARCADE_THEME.draw_quill.bind(_dialogue_box, Vector2(1044, 16)))
 
 	_name_lbl = Label.new()
 	_name_lbl.name = "Nameplate"
@@ -412,16 +380,13 @@ func play_data(data: Dictionary, force_cast_mode := -1) -> void:
 	_speedline_alpha = 0.0
 	_flash_alpha = 0.0
 
-	# Update accent colors on letterbox rules and banner
+	# Update accent colors on letterbox rules
 	var top_rule := _bar_top.get_node_or_null("TopAccent") as ColorRect
 	if top_rule:
 		top_rule.color = Color(_accent.r, _accent.g, _accent.b, 0.85)
 	var bot_rule := _bar_bottom.get_node_or_null("BotAccent") as ColorRect
 	if bot_rule:
 		bot_rule.color = Color(_accent.r, _accent.g, _accent.b, 0.65)
-	_banner.add_theme_stylebox_override("panel", ARCADE_THEME.make_pixel_box(Color(0.06, 0.04, 0.10, 0.90), _accent, 2))
-	_banner_chapter.text = String(data.get("chapter", "SCENE"))
-	_banner_title.text = String(data.get("title", ""))
 
 	# Load backdrop
 	_set_backdrop(String(data.get("bg", "")))
@@ -438,7 +403,7 @@ func play_data(data: Dictionary, force_cast_mode := -1) -> void:
 			game_node.call("play_bgm", target_bgm)
 			_bgm_changed = true
 
-	_update_cast_mode_badge()
+	_scene_badge.text = String(data.get("title", ""))
 	_update_auto_button()
 
 	# Slide in letterboxes + fade in dialogue box
@@ -446,9 +411,6 @@ func play_data(data: Dictionary, force_cast_mode := -1) -> void:
 	intro_tw.tween_property(_bar_top, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	intro_tw.tween_property(_bar_bottom, "position:y", VIEW_H - LETTERBOX_H, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	intro_tw.tween_property(_dialogue_box, "modulate:a", 1.0, 0.28).set_delay(0.12)
-
-	# Show chapter title banner briefly
-	_show_title_banner()
 
 	if _steps.is_empty():
 		await get_tree().process_frame
@@ -463,19 +425,6 @@ func play_data(data: Dictionary, force_cast_mode := -1) -> void:
 		await _run_step(_steps[i])
 
 	await _finish(_skip_requested)
-
-
-func _show_title_banner() -> void:
-	if _banner_title.text.is_empty() and _banner_chapter.text.is_empty():
-		return
-	_banner.modulate.a = 0.0
-	_banner.position.y = 98.0
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(_banner, "modulate:a", 1.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_banner, "position:y", 118.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_interval(1.65)
-	tw.chain().tween_property(_banner, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _run_step(step: Dictionary) -> void:
@@ -529,7 +478,6 @@ func _run_step(step: Dictionary) -> void:
 				actor.call("react_hit", false)
 			elif fx == "shake":
 				actor.call("react_hit", true)
-		_update_cast_mode_badge()
 	else:
 		_active_slot = ""
 
@@ -605,7 +553,7 @@ func _ensure_actor(slot: String, char_id: String) -> void:
 	if actor == null:
 		return
 	_actor_stage.add_child(actor)
-	actor.call("setup_character", char_id, "", 540.0, _force_cast_mode)
+	actor.call("setup_character", char_id, "", 498.0, _force_cast_mode, true)
 	_slots[slot] = actor
 	_slot_char_ids[slot] = char_id
 	_animate_actor_enter(actor, slot)
@@ -688,29 +636,6 @@ func _trigger_fx(fx: String) -> void:
 			_speedline_alpha = 1.0
 
 
-func _update_cast_mode_badge() -> void:
-	var any_cubism := false
-	var any_layered := false
-	for s_key in _slots.keys():
-		var actor: Node2D = _slots[s_key]
-		if actor != null and is_instance_valid(actor):
-			if bool(actor.call("is_cubism_native")):
-				any_cubism = true
-				break
-			var info: Dictionary = actor.call("get_model_info")
-			if bool(info.get("is_layered_rig", false)):
-				any_layered = true
-	if any_cubism:
-		_mode_badge.text = "Custom Live2D"
-		_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(Color("#2a6f97")))
-	elif any_layered:
-		_mode_badge.text = "Live2D"
-		_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(_accent.darkened(0.18)))
-	else:
-		_mode_badge.text = "Story Stage"
-		_mode_badge.add_theme_stylebox_override("normal", ARCADE_THEME.make_stamp(_accent.darkened(0.28)))
-
-
 func _set_backdrop(path: String) -> void:
 	if path.is_empty():
 		_backdrop.texture = null
@@ -758,7 +683,6 @@ func _finish(skipped: bool) -> void:
 		out_tw.tween_property(_bar_top, "position:y", -LETTERBOX_H, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		out_tw.tween_property(_bar_bottom, "position:y", VIEW_H, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		out_tw.tween_property(_dialogue_box, "modulate:a", 0.0, 0.20)
-		out_tw.tween_property(_banner, "modulate:a", 0.0, 0.16)
 		out_tw.tween_property(_stage_root, "modulate:a", 0.0, 0.24)
 		await out_tw.finished
 

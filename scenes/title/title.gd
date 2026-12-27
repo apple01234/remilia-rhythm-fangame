@@ -20,10 +20,15 @@ func _ready() -> void:
 	var bg := TextureRect.new()
 	bg.texture = BACKGROUND
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.size = Vector2(1280, 720)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	add_child(bg)
-	_setup_vector_accents()
+	bg.position.x = 206
+	var shade := ColorRect.new()
+	shade.color = Color(A.BG_SHADOW, 0.64)
+	shade.size = Vector2(546, 720)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 	_apply_post_fx()
 	GameState.post_fx_changed.connect(_apply_post_fx)
 	_has_save = GameState.has_save()
@@ -41,16 +46,19 @@ func _ready() -> void:
 		logo.add_theme_color_override("font_shadow_color", Color("#731a35"))
 		logo.add_theme_constant_override("shadow_offset_y", 6)
 		logo.add_theme_constant_override("shadow_offset_x", 4)
-	var sub := A.text(self, "REMILIA 비공식 팬게임", Rect2(78, 294, 500, 32), 21, A.INK_MUTED)
+	var sub := A.text(self, "레밀리아 비공식 팬게임", Rect2(78, 294, 500, 32), 21, A.INK_MUTED)
 	sub.add_theme_color_override("font_shadow_color", A.BG_SHADOW)
 	sub.add_theme_constant_override("shadow_offset_x", 2)
 	sub.add_theme_constant_override("shadow_offset_y", 2)
 
+	var line := "“한 판 더 하실 거죠?”" if _has_save else "“첫판이신데 왜 저랑 잡혀요?”"
+	var invite := A.text(self, line, Rect2(76, 336, 510, 38), 23, A.GOLD)
+	invite.add_theme_color_override("font_shadow_color", A.BG_SHADOW)
 	var btn_count := 6 if _has_save else 5
 	var panel := PanelContainer.new()
 	panel.position = Vector2(76, 636 - btn_count * 41 - 14)
 	panel.custom_minimum_size.x = 294
-	panel.add_theme_stylebox_override("panel", A.make_pixel_box(A.SURFACE, A.CRIMSON, 3))
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(panel)
 	_menu.add_theme_constant_override("separation", 2)
 	panel.add_child(_menu)
@@ -109,28 +117,9 @@ func _apply_post_fx() -> void:
 	}, GameState.post_fx_mode)
 
 
-## ScalableVectorShape2D로 타이틀 상단·판정선 엠블럼 곡선 장식을 그린다
-func _setup_vector_accents() -> void:
-	if not PluginBridge.has_vector_shapes():
-		return
-	var accent_root := Node2D.new()
-	accent_root.name = "TitleVectorAccents"
-	add_child(accent_root)
-	PluginBridge.spawn_vector_curve(
-		accent_root,
-		PackedVector2Array([Vector2(66, 284), Vector2(280, 282), Vector2(560, 282), Vector2(680, 250)]),
-		Color(A.CRIMSON, 0.75), 3.0)
-	PluginBridge.spawn_vector_curve(
-		accent_root,
-		PackedVector2Array([Vector2(66, 290), Vector2(260, 290), Vector2(468, 288), Vector2(576, 276)]),
-		Color(A.GOLD, 0.45), 1.8)
-
-
 func _draw_mark(canvas: Control) -> void:
-	# 타이틀 아래의 4키 판정선
-	canvas.draw_rect(Rect2(76, 280, 390, 4), A.CRIMSON)
-	for i in 4:
-		canvas.draw_rect(Rect2(474 + 20 * i, 274, 14, 10), [A.INK, A.RED, A.RED, A.INK][i])
+	canvas.draw_rect(Rect2(76, 280, 414, 2), A.GOLD)
+	A.draw_quill(canvas, Vector2(494, 278), 5)
 
 
 func _add(caption: String, action: Callable) -> void:
@@ -144,16 +133,18 @@ func _add(caption: String, action: Callable) -> void:
 	for state in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("focus", A.make_stamp(A.CRIMSON))
+	b.draw.connect(func():
+		if b.has_focus():
+			A.draw_quill(b, Vector2(252, 30))
+	)
 	_menu.add_child(b)
 	_buttons.append(b)
 	b.focus_entered.connect(func():
-		b.text = "  ▶  " + caption
 		_summary.text = GameState.save_summary() if _has_save and b == _buttons[0] else ""
 		_summary.visible = not _summary.text.is_empty()
 		if _ready_done:
 			Game.play_sfx("cursor", -4.0)
 	)
-	b.focus_exited.connect(func(): b.text = "      " + caption)
 	b.mouse_entered.connect(func():
 		if not _busy:
 			b.grab_focus()
