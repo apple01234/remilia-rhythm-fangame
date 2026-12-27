@@ -208,10 +208,29 @@ func receive_donation(amount: int) -> void:
 		donation_penalty.emit(effect)
 
 
+func _apply_layout() -> void:
+	if in_battle:
+		_badge.position = Vector2(5, 8)
+		_badge.size = Vector2(112, 48)
+		_banner.position = Vector2(5, 508)
+		_banner.size = Vector2(112, 96)
+		_banner.clip_text = false
+		_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_banner.add_theme_font_size_override("font_size", 13)
+	else:
+		_badge.position = Vector2(738, 18)
+		_badge.size = Vector2(520, 38)
+		_banner.position = Vector2(738, 66)
+		_banner.size = Vector2(520, 50)
+		_banner.clip_text = true
+		_banner.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_banner.add_theme_font_size_override("font_size", 18)
+
+
 func _thanks(amount: int, effect: Dictionary) -> void:
 	# 시청자가 입력한 문자열이나 닉네임은 그대로 출력하지 않는다.
 	var now := Time.get_ticks_msec()
-	_banner.position = Vector2(684, 363) if in_battle else Vector2(738, 66)
+	_apply_layout()
 	var prefix := "[테스트]  " if demo else ""
 	var is_penalty := not effect.is_empty()
 	if is_penalty:
@@ -239,12 +258,12 @@ func _thanks(amount: int, effect: Dictionary) -> void:
 func begin_battle(allowed: bool) -> void:
 	in_battle = true
 	penalties_allowed = allowed
-	_banner.position = Vector2(684, 363)
+	_apply_layout()
 	_refresh_badge()
 
 
 func end_battle() -> void:
 	in_battle = false
 	penalties_allowed = false
-	_banner.position = Vector2(738, 66)
+	_apply_layout()
 	_refresh_badge()

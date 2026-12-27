@@ -33,10 +33,23 @@ func setup() -> void:
 	person("ranger", at("1"), talk_ranger, Vector2i.DOWN, not has_item("fishing_rod") and not GameState.won("b06"))
 	chest(at("2"), "lake_shore_chest", {"points": 80})
 	spawn("sign", Vector2i(6, 4), {"on_interact": lake_fishing})
-	sign_post(at(";"), ["은빛 호수", "동쪽 섬들을 지나면 낚시꾼의 선착장이 있다."])
+	spawn("sign", at(";"), {"on_interact": read_sign})
+
+
+func read_sign() -> void:
+	var lines := [
+		"은빛 호수",
+		"동쪽 섬들을 지나면 낚시꾼의 선착장이 있다.",
+	]
+	if not has_item("fishing_rod") and not has_item("silver_scale") and not GameState.won("b06"):
+		lines.append("※ 먼저 북서쪽 호수 관리인에게 들러 '은빛 낚싯대'를 빌려 가자!")
+	await narrate(lines)
 
 
 func talk_ranger() -> void:
+	if GameState.won("b12"):
+		await say("ranger", ["스칼렛 성까지 뚫고 왔다며? 호수 물결도 {player} 축하하는 것처럼 반짝이네!"])
+		return
 	if GameState.won("b06"):
 		await say("ranger", ["낚시꾼을 이겼다고? 그 양반 오늘 밤 잠 못 자겠네."])
 		return

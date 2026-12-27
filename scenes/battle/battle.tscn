@@ -43,13 +43,17 @@ clip_text = true
 text_overrun_behavior = 3
 
 [node name="Options" type="Label" parent="UI" unique_id=1810888270]
-offset_left = 676.0
-offset_top = 170.0
-offset_right = 1212.0
-offset_bottom = 202.0
+offset_left = 668.0
+offset_top = 400.0
+offset_right = 1220.0
+offset_bottom = 426.0
 theme_override_colors/font_outline_color = Color(0.05, 0.03, 0.08, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 18
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="FmodCredit" type="Label" parent="UI" unique_id=1060886279]
 offset_left = 656.0

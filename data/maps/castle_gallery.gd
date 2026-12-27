@@ -44,10 +44,25 @@ func setup() -> void:
 
 
 func talk_maid() -> void:
+	if GameState.won("b12"):
+		await say("maid", [
+			"아가씨께서 이제는 그 블랙박스 영상을 웃으면서 같이 보실 수 있게 됐어요.",
+			"회랑의 마지막 초상화도 곧 새로 그리신다더군요. 정말 감사해요, {player}님.",
+		])
+		return
+	if flag("gallery_open"):
+		await say("maid", [
+			"서고로 가는 문이 열렸어요. 그 블랙박스... 매치장 백업본을 아가씨도 혼자서 몇 번이나 돌려 보셨답니다.",
+			"아가씨께서 밤새 새로 편곡하신 악보가 서고 너머 왕좌에 놓여 있어요. 꼭 직접 보여 드려 주세요.",
+		])
+		return
 	if has_item("blackbox"):
-		await say("maid", ["그 블랙박스... 아가씨가 매일 돌려 보시던 영상과 같은 거네요.", "도전자가 다시 올라오는 장면만 골라서 보셨어요."])
+		await say("maid", [
+			"그 블랙박스... 래더가 닫히던 날 굴러떨어졌다던 그 기록이네요. 아가씨도 성에 남은 백업본을 매일 돌려 보셨어요.",
+			"서고로 가는 문은 저 발판을 바위로 눌러야 열려요.",
+		])
 	else:
-		await say("maid", ["왕좌로 가는 문은 저 발판을 눌러야 열려요."])
+		await say("maid", ["서고로 가는 문은 저 발판을 눌러야 열려요."])
 
 
 func on_boulder_moved() -> void:

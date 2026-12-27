@@ -50,7 +50,7 @@ func setup() -> void:
 	trader("kid", at("3"), "trade_2", "trade_3", ["사과 주스다! 내 주스 쿠폰 묶음 줄게, 바꾸자!"])
 	trader("metronome", at("4"), "trade_3", "trade_4", ["쿠폰 묶음이라... 마침 목이 말랐는데.", "이 낡은 헤드폰이랑 바꾸지. 음질은 의외로 좋다네."])
 	trader("dealer", at("5"), "trade_4", "trade_5", ["오, 그 헤드폰! 리듬게이머들 사이에서 전설인 모델인데?", "골드 레코드랑 바꿔 주지. 조합장이 탐내던 물건이야."])
-	sign_post(at(";"), ["황금 시장", "\"바꾸고, 또 바꾸고, 결국 금이 된다\"", "북쪽 건물: 상인 조합 (초대장 필요)", "동쪽 길: 시장 창고"])
+	sign_post(at(";"), ["황금 시장", "\"바꾸고, 또 바꾸고, 결국 금이 된다\"", "북쪽 건물: 상인 조합 (초대장 필요 · 코드잭과 '황금 호가' 정밀 감정 주의)", "동쪽 길: 시장 창고"])
 	chest(at("!"), "market_chest", {"points": 100})
 	person("merchant", Vector2i(19, 10), func():
 		await say("merchant", ["황금 시장 한정 스킨 부티크야! 시장에서만 파는 옷이랑 노트 보고 가."])
@@ -67,7 +67,9 @@ func trader(look: String, cell: Vector2i, need: String, give: String, lines: Arr
 	a.on_interact = func():
 		a.facing = -field.player.facing
 		if flag("traded_" + give):
-			if GameState.won("b07"):
+			if GameState.won("b12"):
+				await say(look, ["스칼렛 성 정복자 {player}! 래더가 다시 열려서 시장 매출이 두 배로 뛰었어!"])
+			elif GameState.won("b07"):
 				await say(look, ["조합장님까지 꺾은 단골 {player} 아니야? 다음엔 서비스 팍팍 챙겨 줄게!"])
 			else:
 				await say(look, ["좋은 거래였어!"])

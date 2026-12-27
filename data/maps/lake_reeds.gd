@@ -37,11 +37,39 @@ func setup() -> void:
 	GameState.key_preset_changed.connect(_relabel_stones)
 	person("reed_kid", at("5"), talk_kid, Vector2i.DOWN, not has_item("score_sheet"))
 	sign_post(at(";"), ["\"갈대 늪 수문\"", "\"징검다리 노래를 끝까지 부르면 수문이 열린다\"", "\"틀리면 처음부터\""])
-	person("ranger", at("8"), func(): await say("ranger", [
+	person("ranger", at("8"), talk_ranger)
+	cub(at("!"), "lake", ["개구리 따라왔다가 수문에 갇혔어... 고마워!"])
+
+
+func talk_ranger() -> void:
+	if GameState.won("b12"):
+		await say("ranger", ["스칼렛 성 정복자가 갈대 늪까지 다시 와 줬네! 수문 너머 선착장도 요즘 활기가 넘쳐."])
+		return
+	if GameState.won("b06"):
+		await say("ranger", ["낚시꾼을 이기고 Silver 승급까지 했구나! 그 양반, 네 롱노트 솜씨에 혀를 내두르더라."])
+		return
+	if not has_item("silver_scale"):
+		if not has_item("fishing_rod"):
+			await say("ranger", [
+				"잠깐! 선착장 낚시꾼은 전설의 은빛 비늘이 없으면 승부를 안 받아 줘.",
+				"먼저 서쪽 '은빛 호수 기슭' 북서쪽 관리인에게 낚싯대를 빌리고, '은빛 호수 섬' 끝에서 비늘을 낚아 와!",
+			])
+		else:
+			await say("ranger", [
+				"잠깐! 아직 전설의 은빛 비늘이 없네?",
+				"수문 너머 낚시꾼은 비늘이 있어야 상대해 줘. 서쪽 '은빛 호수 섬' 맨 끝 낚시 포인트에서 비늘부터 낚아 와!",
+			])
+		return
+	if flag("reeds_gate"):
+		await say("ranger", [
+			"수문도 열렸고 은빛 비늘도 챙겼네! 선착장 낚시꾼은 롱노트 기술과 '대어 입질' 정밀 판정이 특기야.",
+			"'대어 입질' 땐 PERFECT로 체력을 회복하고, 노미스로 버티면 RUSH 단계까지 오른다니 끝까지 놓지 말고 버텨 봐!",
+		])
+		return
+	await say("ranger", [
 		"수문 너머가 선착장이야. 낚시꾼이 거기서 기다려.",
 		"징검다리는 리듬게임 레인처럼 왼쪽부터 %s야." % GameState.key_text(GameState.active_4k_key_names()),
-	]))
-	cub(at("!"), "lake", ["개구리 따라왔다가 수문에 갇혔어... 고마워!"])
+	])
 
 
 func talk_kid() -> void:

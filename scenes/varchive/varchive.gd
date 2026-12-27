@@ -13,21 +13,34 @@ var _busy := false
 
 
 func _ready() -> void:
+	Ui.push_layer(self, 20)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.06, 0.78)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+
 	var v := Ui.make_panel(self, Rect2(240, 100, 800, 500), "V-ARCHIVE 단말기")
-	v.add_child(Ui.label("V-ARCHIVE 닉네임을 입력하세요. 게임 속 이름이 됩니다.", 20))
+	v.add_child(Ui.label("V-ARCHIVE 닉네임을 입력하세요. 게임 속 이름이 됩니다.", 20, ArcadeTheme.INK))
 	_edit.text = GameState.nickname
 	_edit.max_length = 20
 	_edit.placeholder_text = "닉네임"
 	_edit.add_theme_font_size_override("font_size", 26)
+	_edit.add_theme_stylebox_override("normal", ArcadeTheme.make_pixel_box(ArcadeTheme.BASE, ArcadeTheme.BORDER, 2))
+	_edit.add_theme_stylebox_override("focus", ArcadeTheme.make_pixel_box(ArcadeTheme.BASE, ArcadeTheme.CRIMSON, 2))
+	_edit.add_theme_stylebox_override("read_only", ArcadeTheme.make_pixel_box(ArcadeTheme.SURFACE_ALT, ArcadeTheme.BORDER, 2))
+	_edit.add_theme_color_override("font_color", ArcadeTheme.INK)
+	_edit.add_theme_color_override("font_placeholder_color", ArcadeTheme.INK_MUTED)
+	_edit.add_theme_color_override("caret_color", ArcadeTheme.GOLD)
+	_edit.add_theme_color_override("selection_color", Color(ArcadeTheme.CRIMSON, 0.55))
 	_edit.text_submitted.connect(func(_t): _lookup())
 	v.add_child(_edit)
-	_info = Ui.label("", 20, Color(1, 0.85, 0.5))
+	_info = Ui.label("", 20, ArcadeTheme.GOLD)
 	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_info)
 	v.add_child(Ui.hint_bar([
 		["key/enter_alt", "조회하고 저장", "Enter"],
 		["key/esc", "닫기", "Esc"],
-	], 16, Color(0.8, 0.8, 0.8)))
+	], 16, ArcadeTheme.INK_MUTED))
 	_http.timeout = 10.0
 	add_child(_http)
 	_show_card()
@@ -48,6 +61,7 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.pressed and key.physical_keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
+		Game.play_sfx("cancel", -3.0)
 		closed.emit()
 
 
@@ -55,6 +69,7 @@ func _lookup() -> void:
 	var nick := _edit.text.strip_edges()
 	if nick == "" or _busy:
 		return
+	Game.play_sfx("confirm", -3.0)
 	_busy = true
 	_edit.editable = false
 	GameState.nickname = nick
@@ -68,6 +83,7 @@ func _lookup() -> void:
 		var dj := await _fetch("djClass", nick)
 		card["dj_class"] = _dj_text(dj) if not dj.has("error") else "-"
 		GameState.varchive = card
+		Game.play_sfx("puzzle_ok", -3.0)
 		_show_card()
 	_edit.editable = true
 	_edit.grab_focus()

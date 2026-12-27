@@ -38,10 +38,28 @@ func setup() -> void:
 	lever(at("3"), "hall_red", check_levers)
 	lever(at("4"), "hall_blue", check_levers)
 	lever(at("5"), "hall_green", check_levers)
-	talker("maid", at("1"), ["붉은 레버, 푸른 레버, 초록 레버... 아가씨가 지으신 달의 노래에 답이 있대요."])
-	talker("maid", at("2"), ["레버는 다시 당기면 원래대로 돌아가요. 천천히 해 보세요."])
+	person("maid", at("1"), talk_maid_left)
+	person("maid", at("2"), talk_maid_right)
 	sign_post(at(";"), ["달의 노래", "\"붉은 달은 떠오르고, 푸른 달은 잠들고, 초록 달은 떠오른다\""])
 	chest(at("6"), "castle_chest", {"option": "onelife"})
+
+
+func talk_maid_left() -> void:
+	if GameState.won("b12"):
+		await say("maid", ["그랜드 마스터 {player}님! 성 홀에 다시 도전자분들 발소리가 울려서 저희도 기뻐요."])
+	elif flag("hall_open"):
+		await say("maid", ["위층 회랑 문이 열렸어요! 아가씨의 옛 초상화들이 걸려 있으니 천천히 둘러보세요."])
+	else:
+		await say("maid", ["붉은 레버, 푸른 레버, 초록 레버... 아가씨가 지으신 달의 노래에 답이 있대요."])
+
+
+func talk_maid_right() -> void:
+	if GameState.won("b12"):
+		await say("maid", ["아가씨께서 요즘 새 편곡 악보를 흥얼거리며 돌아다니신답니다. 다 {player}님 덕분이에요."])
+	elif flag("hall_open"):
+		await say("maid", ["달의 노래를 단번에 풀어 내셨네요. 위층으로 올라가시면 스칼렛 회랑이에요."])
+	else:
+		await say("maid", ["레버는 다시 당기면 원래대로 돌아가요. 천천히 해 보세요."])
 
 
 func check_levers() -> void:

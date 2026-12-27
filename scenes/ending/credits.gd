@@ -76,11 +76,72 @@ func _ready() -> void:
 	_box.size = Vector2(1280, 0)
 	_box.add_theme_constant_override("separation", 12)
 	add_child(_box)
-	for line in LINES:
-		var l := Ui.label(line[0], maxi(line[1], 12), Color(1, 0.8, 0.85) if line[1] >= 26 else Color.WHITE)
+	for line in _build_lines():
+		var size := int(line[1])
+		var col := Color(1.0, 0.84, 0.52) if size >= 30 else (Color(1, 0.8, 0.85) if size >= 26 else Color.WHITE)
+		var l := Ui.label(String(line[0]), maxi(size, 12), col)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.custom_minimum_size = Vector2(1280, 0)
 		_box.add_child(l)
+
+
+func _build_lines() -> Array:
+	var out: Array = []
+	# 타이틀 헤더 (기존 첫 5줄)
+	for i in mini(5, LINES.size()):
+		out.append(LINES[i])
+	out.append(["", 0])
+
+	# 플레이어 여정 요약 (세이브/플레이 진행이 있을 때)
+	var story_ids := ["b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b11", "b12"]
+	var story_clears := 0
+	for bid in story_ids:
+		if GameState.won(bid):
+			story_clears += 1
+	var has_journey := GameState.playtime > 0.0 or story_clears > 0 or GameState.flag("cleared")
+	if has_journey:
+		var opt_done := 0
+		if GameState.won("b13"):
+			opt_done += 1
+		if GameState.flag("luna_won"):
+			opt_done += 1
+		var extra_parts: Array[String] = []
+		if GameState.won("b13"):
+			extra_parts.append("가래떡 신전")
+		if GameState.flag("luna_won"):
+			extra_parts.append("루나 스파링")
+		var extra_str := ", ".join(extra_parts) if not extra_parts.is_empty() else "미도전"
+		out.append(["- 여정의 기록 -", 26])
+		out.append(["도전자  %s   (%s)" % [GameState.player_name(), GameState.tier_name()], 22])
+		out.append(["플레이 시간  %s   ·   스토리 클리어  %d / %d" % [GameState.format_time(GameState.playtime), story_clears, story_ids.size()], 20])
+		out.append(["돌아온 아기 사자  %d / %d   ·   우편 배달  %d / %d" % [MapScript.cubs_found(), MapScript.CUBS.size(), MapScript.mail_done(), MapScript.MAIL.size()], 20])
+		out.append(["엑스트라 도전  %d / 2  (%s)" % [opt_done, extra_str], 20])
+		var accidents := GameState.get_var("accidents")
+		if accidents > 0:
+			out.append(["구릿빛 고속도로 교통사고  %d회" % accidents, 18])
+		out.append(["", 0])
+
+	# 출연진 커튼콜
+	out.append(["- CAST -", 26])
+	out.append(["REMILIA   —   진홍의 왕좌 · Repsilon", 20])
+	out.append(["사돌이 & 아기 사자들   —   사돌 마을의 파트너", 20])
+	out.append(["루나   —   은빛 라이벌", 20])
+	out.append(["광산 수습생 · 광산 반장   —   고철 광산 (Iron)", 20])
+	out.append(["렉카 기사   —   구릿빛 고속도로 (Bronze)", 20])
+	out.append(["낚시꾼   —   은빛 호수 (Silver)", 20])
+	out.append(["상인 조합장   —   황금 시장 (Gold)", 20])
+	out.append(["트기장 챔피언   —   일요일 트기장 (Rlpha)", 20])
+	out.append(["빙결 DJ   —   백금 설원 (Reta)", 20])
+	out.append(["가래떡 장인   —   가래떡 신전 (Reta LN)", 20])
+	out.append(["룰렛 마술사   —   다이아 동굴 (Ramma)", 20])
+	out.append(["탑 관리자   —   마스터의 탑 (Relta)", 20])
+	out.append(["그리고 오늘의 주인공   —   %s" % GameState.player_name(), 22])
+	out.append(["", 0])
+
+	# 기존 라이선스·제작진·FMOD 크레딧 전부 보존
+	for i in range(5, LINES.size()):
+		out.append(LINES[i])
+	return out
 
 
 func _process(delta: float) -> void:

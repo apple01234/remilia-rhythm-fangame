@@ -52,7 +52,13 @@ func setup() -> void:
 
 func talk_spelunker() -> void:
 	if has_item("lamp"):
-		await say("spelunker", ["동굴 안쪽 룰렛 발판은 숫자가 계속 바뀌어. 밟는 순간의 숫자로 날아가니까 잘 봐!"])
+		if GameState.won("b12"):
+			await say("spelunker", ["스칼렛 성 정복자 {player}! 이제 이 수정 동굴도 네 안방 같겠네."])
+		else:
+			await say("spelunker", ["동굴 안쪽 룰렛 발판과 수정 스위치는 180 BPM Ramma 손전환 연습에 딱이야. 밟는 타이밍을 잘 봐!"])
+		if flag("reached_cave_boss"):
+			if await ask("spelunker", "이미 마술사의 방까지 다녀왔네! 지름길로 바로 내려갈래?", ["걸어간다", "마술사의 방으로 바로 이동"]) == 1:
+				await go("cave_boss", "{", Vector2i.UP)
 		return
 	await say("spelunker", ["동굴 깊은 곳은 칠흑같이 어두워. 이 수정 랜턴을 가져가.", "블록 길은 수정 스위치를 쳐서 열어야 해. 순서를 잘 생각해 봐."])
 	give_item("lamp")

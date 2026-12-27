@@ -5,13 +5,11 @@ extends Node2D
 signal finished(result: String)
 
 const A = preload("res://scenes/ui/arcade_theme.gd")
-const BASE_DAMAGE := 10.0
 const PLAYER_MAX_HP := 100.0
 ## RUSH: 맞힐 때마다 게이지가 정확도 x RUSH_GAIN만큼 차고, 가득 차면 단계가 오른다 (최대 x5).
-## 단계마다 피해 +15%. MISS가 나면 x1, 게이지 0으로 돌아간다.
+## RUSH x2 이상은 보스 돌파 보너스를 쌓고, x5 도달 시 방어 1회(SHIELD)가 충전된다. MISS가 나면 x1, 게이지 0으로 돌아간다.
 const RUSH_GAIN := 4.0
 const RUSH_MAX := 5
-const RUSH_BONUS := 0.15
 ## 판정선 히트 이펙트가 보이는 시간(초)
 const HIT_FX_TIME := 0.24
 const MAX_SPARKS := 72
@@ -20,6 +18,7 @@ const COMBO_MILESTONE := 50
 const BLOW_TIME := 0.7
 const RESUME_COUNT := 3.0
 const PERFECT_WINDOW_MS := 48.0
+const MAX_GIMMICK_BONUS_P := 30
 const HIT_FLASH := preload("res://scenes/fx/hit_flash.gdshader")
 const LIVE2D_ACTOR := preload("res://scenes/live2d/live2d_actor.tscn")
 const LIVE2D_REGISTRY := preload("res://data/live2d_registry.gd")
@@ -44,13 +43,22 @@ var _rank_badge: Label
 var _miss: Label
 var _enemy_hp: Label
 var _player_hp: Label
+var _shield_badge: Label = null
+var _boss_rush_badge: Label = null
 var _rush: Label
 var _track_info: Label
 var _track_format: String
 var _speed_toast: Label
 var _gimmick_banner: Label
+var _phase_toast: Label = null
+var _phase_toast_timer := 0.0
+var _cached_phase_toast_style: StyleBoxFlat = null
+var _intro_panel: Panel = null
+var _intro_done := false
 var _progress := 0.0
 var _length_ms := 1.0
+var _bpm := 120.0
+var _enemy_id := "challenger"
 
 var def: Dictionary = {}
 var enemy_name := ""
@@ -70,6 +78,7 @@ var slow_count := 0
 var _hit_errors: Array = [] # 최근 판정 오차 기록: [err_ms, age_sec]
 var _indicator_ema := 0.0
 var _accuracy_sum := 0.0
+var _combo_bonus_sum := 0.0
 var _judged_count := 0
 var _combo_mult := 1.0
 var rush_level := 1
@@ -101,6 +110,7 @@ var _player_trail := 1.0
 var _blow := 0.0 # 마지막 일격 뒤 흐른 시간. 0이면 아직
 var _blow_on_enemy := false
 var _enemy_draw_key := Vector4(-999.0, -1.0, -1.0, -1.0)
+var _enemy_draw_extra := Vector3(-1.0, -1.0, -1.0)
 var _enemy_draw_blow := -1.0
 var _enemy_draw_alt := false
 var _bg_redraw_acc := 0.0
@@ -130,6 +140,11 @@ var _gimmick_warn_active := false
 var _active_gimmick: Dictionary = {}
 var _gimmick_time_left := 0.0
 var _gimmick_flash := 0.0
+var _gimmick_hits := 0
+var _gimmick_misses := 0
+var _gimmick_bonus_p := 0
+var _b12_phase := 0
+var _b12_phase_flash := 0.0
 var _clear_acc := 80.0
 var _total_judgements := 1
 var _settings_dirty := false
@@ -143,6 +158,7 @@ var _resume_time := 0.0 # 다시 시작하기까지 남은 시간. 0이면 세�
 var _resume_label: Label
 
 var _ended := false
+var _won_battle := false
 var _result := ""
 var _can_retry := false
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
@@ -167,10 +183,63 @@ func setup(p_def: Dictionary) -> void:
 		enemy_look = def.get("look", Cast.get_person("challenger"))
 	enemy_attack = float(def.get("attack", 10))
 	_clear_acc = float(def.get("clear_acc", 75.0))
-	options = GameState.options_equipped.duplicate() if def.has("id") else []
+	if def.has("id"):
+		options = GameState.options_equipped.duplicate()
+	elif def.has("jukebox_options"):
+		options = Array(def.get("jukebox_options", [])).duplicate()
+	else:
+		options = []
 	for o in def.get("forced_options", []):
 		if not o in options:
 			options.append(o)
+
+
+func _is_practice() -> bool:
+	return bool(def.get("practice_no_fail", false))
+
+
+func _is_b12_finale() -> bool:
+	return String(def.get("id", def.get("replay_id", ""))) == "b12"
+
+
+func get_battle_summary() -> Dictionary:
+	var won := _won_battle
+	var acc := get_accuracy()
+	var is_auto := playfield.auto_play if is_instance_valid(playfield) else false
+	var practice := _is_practice()
+	var risky := false
+	for o in options:
+		if Options.is_risky(o):
+			risky = true
+			break
+	var medal := 0
+	if won:
+		if is_auto:
+			medal = 1
+		elif counts["MISS"] == 0 and _judged_count > 0 and _full_rate_count == _judged_count:
+			medal = 5
+		elif counts["MISS"] == 0 and _judged_count > 0:
+			medal = 4
+		elif acc >= 97.0:
+			medal = 3
+		else:
+			medal = 2
+	return {
+		"won": won,
+		"accuracy": acc,
+		"rank": rank_of(acc),
+		"medal": medal,
+		"max_combo": max_combo,
+		"best_rush": _best_rush,
+		"counts": counts.duplicate(),
+		"risky_clear": won and risky and not is_auto and not practice,
+		"bonus_points": _gimmick_bonus_p if (won and not is_auto and not practice) else 0,
+		"player_hp": player_hp,
+		"player_max_hp": player_max_hp,
+		"auto_play": is_auto,
+		"practice": practice,
+		"battle_id": String(def.get("id", def.get("replay_id", ""))),
+	}
 
 
 func _ready() -> void:
@@ -181,13 +250,13 @@ func _ready() -> void:
 
 	enemy_label.text = enemy_name
 	var bg_name := String(def.get("bg", "arena"))
-	var enemy_id := String(def.get("enemy", "challenger"))
+	_enemy_id = String(def.get("enemy", "challenger"))
 	_stage = load("res://assets/battle_bg/%s.png" % bg_name)
 	if def.get("id", "") == "b01":
 		_sprite = A.sprite("battle_sprites", "remilia_prologue")
 	if _sprite == null:
-		_sprite = A.sprite("battle_sprites", enemy_id)
-	_sprite_alt = A.sprite("battle_sprites", enemy_id + "_alt")
+		_sprite = A.sprite("battle_sprites", _enemy_id)
+	_sprite_alt = A.sprite("battle_sprites", _enemy_id + "_alt")
 	for vk in ["hit_perfect", "hit_great", "hit_miss"]:
 		_vfx_textures[vk] = A.sprite("vfx", vk)
 	result_label.hide()
@@ -241,6 +310,7 @@ func _ready() -> void:
 		return
 	song_label.text = chart.get_title()
 	_length_ms = maxf(1.0, chart.get_last_note_ms())
+	_bpm = maxf(40.0, chart.get_bpm())
 	_key_count = chart.get_key_count()
 	if _key_count == 4 and "custom_keys" in playfield:
 		playfield.set("custom_keys", GameState.active_4k_keys())
@@ -254,15 +324,26 @@ func _ready() -> void:
 	judge_label.position = Vector2(_lane_x, clampf(380.0 + GameState.judge_y_offset, 120.0, 560.0))
 	judge_label.size = Vector2(_lane_width, 46)
 	judge_label.pivot_offset = judge_label.size / 2.0
-	_gimmick_def = def.get("gimmick", {})
-	_gimmick_times = def.get("gimmick_times_ms", [])
+	_gimmick_def = {} if def.get("disable_gimmick", false) else def.get("gimmick", {})
+	_gimmick_times = [] if _gimmick_def.is_empty() else def.get("gimmick_times_ms", [])
 	_gimmick_next_idx = 0
 	_gimmick_warn_idx = 0
 	_gimmick_warn_active = false
 	_active_gimmick.clear()
 	_gimmick_time_left = 0.0
+	_gimmick_hits = 0
+	_gimmick_misses = 0
+	_gimmick_bonus_p = 0
+	_b12_phase = 0
+	_b12_phase_flash = 0.0
+	_combo_bonus_sum = 0.0
 	_enemy_hp_penalty = 0.0
+	_shield = false
+	_won_battle = false
 	_apply_options(_key_count)
+	var carry_max := float(def.get("carry_max_hp", -1.0))
+	if carry_max > 0.0:
+		player_max_hp = carry_max
 	_base_scroll_speed = playfield.scroll_speed
 	_base_fade_in = playfield.fade_in
 	_base_judge_scale = playfield.judge_scale
@@ -276,7 +357,9 @@ func _ready() -> void:
 		push_warning("소리 파일 %d개를 읽지 못했습니다: %s" % [playfield.get_failed_sound_count(), path])
 	enemy_max_hp = 100.0
 	enemy_hp = 100.0
-	player_hp = player_max_hp
+	var carry_hp := float(def.get("carry_hp", -1.0))
+	player_hp = clampf(carry_hp, 1.0, player_max_hp) if carry_hp > 0.0 else player_max_hp
+	_player_trail = player_hp / maxf(player_max_hp, 1.0)
 	Audience.begin_battle(not def.get("forced_loss", false))
 	Audience.stopped.connect(_stop_support)
 	Audience.donation_penalty.connect(_on_donation_penalty)
@@ -316,6 +399,8 @@ func _battle_post_fx_profile(bg_name: String) -> Dictionary:
 
 func _apply_options(key_count: int) -> void:
 	var names := []
+	if _is_practice():
+		names.append("PRACTICE")
 	if playfield.auto_play:
 		names.append("AUTO")
 	for o in options:
@@ -326,35 +411,65 @@ func _apply_options(key_count: int) -> void:
 			"combo": _combo_mult = 1.5
 			"fade": playfield.fade_in = 0.45
 			"fast": playfield.scroll_speed = GameState.scroll_speed * 1.5
-			"mirror":
-				var m := PackedInt32Array()
-				for i in key_count:
-					m.append(key_count - 1 - i)
-				playfield.lane_map = m
-			"random":
-				var lanes := range(key_count)
-				lanes.shuffle()
-				playfield.lane_map = PackedInt32Array(lanes)
+	# random과 mirror가 함께 들어온 경우 random이 우선한다
+	if "random" in options:
+		var lanes := range(key_count)
+		lanes.shuffle()
+		playfield.lane_map = PackedInt32Array(lanes)
+	elif "mirror" in options:
+		var m := PackedInt32Array()
+		for i in key_count:
+			m.append(key_count - 1 - i)
+		playfield.lane_map = m
 	option_label.text = "   ".join(names)
+	if names.is_empty():
+		option_label.hide()
+	else:
+		var pill := A.make_pixel_box(Color(0.06, 0.04, 0.11, 0.80), A.BORDER, 1)
+		pill.shadow_size = 0
+		pill.content_margin_left = 10
+		pill.content_margin_right = 10
+		pill.content_margin_top = 2
+		pill.content_margin_bottom = 2
+		option_label.add_theme_stylebox_override("normal", pill)
+		option_label.show()
+
+
+func _format_track_info(shown_speed: float) -> String:
+	var speed_str := "SPD %.1f" % shown_speed
+	if "fast" in options:
+		speed_str += " (x1.5)"
+	return _track_format % speed_str
 
 
 func _build_hud(chart: RhythmChart) -> void:
 	var track: Dictionary = def
 	if not def.has("id") and def["chart_path"].begins_with("res://songs/story/"):
 		track = Battles.TRACKS.data.get(def["chart_path"].get_file().get_basename(), {})
+	var rush_label := String(def.get("boss_rush_label", ""))
+	if not rush_label.is_empty():
+		_boss_rush_badge = A.text($UI, rush_label, Rect2(1036, 3, 196, 21), 13, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var bstamp := A.make_stamp(A.CRIMSON)
+		bstamp.content_margin_top = 1
+		bstamp.content_margin_bottom = 1
+		_boss_rush_badge.add_theme_stylebox_override("normal", bstamp)
 	var stamp_txt := String(track.get("tier", "FREE"))
 	var stamp_fs := 21 if stamp_txt.length() >= 8 else 25
 	var stamp := A.text($UI, stamp_txt, Rect2(676, 46, 162, 72), stamp_fs, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
 	stamp.add_theme_stylebox_override("normal", A.make_stamp(Color(track.get("color", "#b8adc8"))))
-	_track_format = "%dK    %d BPM    SPD %%.1f" % [_key_count, roundi(chart.get_bpm())]
+	_track_format = "%dK    %d BPM    %%s" % [_key_count, roundi(chart.get_bpm())]
 	if "random" in def.get("forced_options", []):
 		_track_format += "    RANDOM"
-	elif track.get("style") == "overjoy":
-		_track_format += "    OVERDRIVE"
-	_track_info = A.text($UI, _track_format % _display_speed(), Rect2(854, 87, 370, 30), 18, A.INK_MUTED)
+	_track_info = A.text($UI, _format_track_info(_display_speed()), Rect2(854, 87, 370, 30), 18, A.INK_MUTED)
 	_enemy_hp = A.text($UI, "", Rect2(920, 439, 292, 38), 18, A.RED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_player_hp = A.text($UI, "", Rect2(1026, 532, 186, 38), 20, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
-	A.text($UI, "PLAYER", Rect2(676, 532, 314, 38), 22)
+	_player_hp = A.text($UI, "", Rect2(1018, 532, 194, 38), 20, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
+	A.text($UI, "PLAYER", Rect2(676, 532, 120, 38), 22)
+	_shield_badge = A.text($UI, "◆ SHIELD  방어 1회", Rect2(800, 538, 174, 26), 13, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
+	var sstamp := A.make_stamp(A.MINT)
+	sstamp.content_margin_top = 2
+	sstamp.content_margin_bottom = 2
+	_shield_badge.add_theme_stylebox_override("normal", sstamp)
+	_shield_badge.hide()
 	A.text($UI, "ACC", Rect2(676, 614, 62, 46), 19, A.INK_MUTED)
 	_accuracy = A.text($UI, "", Rect2(734, 614, 134, 46), 24, A.GOLD)
 	_rank_badge = A.text($UI, "-", Rect2(870, 621, 46, 32), 18, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
@@ -366,9 +481,13 @@ func _build_hud(chart: RhythmChart) -> void:
 	_speed_toast = A.text($UI, "", Rect2(_lane_x, 112, _lane_width, 36), 22, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_speed_toast.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.08, 0.06, 0.14, 0.88), A.GOLD, 2))
 	_speed_toast.hide()
-	_gimmick_banner = A.text($UI, "", Rect2(666, 166, 556, 36), 16, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_gimmick_banner = A.text($UI, "", Rect2(666, 164, 556, 34), 15, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_gimmick_banner.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.09, 0.05, 0.16, 0.90), A.GOLD, 2))
 	_gimmick_banner.hide()
+	_phase_toast = A.text($UI, "", Rect2(666, 164, 556, 34), 15, A.MINT, HORIZONTAL_ALIGNMENT_CENTER)
+	_phase_toast.add_theme_stylebox_override("normal", A.make_pixel_box(Color(0.07, 0.05, 0.14, 0.92), A.MINT, 2))
+	_phase_toast.hide()
+	_build_intro_overlay(track)
 	_rush.pivot_offset = _rush.size / 2.0
 	_resume_label = A.text($UI, "", Rect2(_lane_x, 250, _lane_width, 120), 88, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_resume_label.add_theme_constant_override("outline_size", 12)
@@ -379,9 +498,50 @@ func _build_hud(chart: RhythmChart) -> void:
 		["key/f5", "재시작", "F5"],
 		["key/esc", "일시정지", "ESC"],
 	], 14, A.INK_MUTED, BoxContainer.ALIGNMENT_END)
-	hud_hints.position = Vector2(656, 672)
-	hud_hints.size = Vector2(576, 24)
+	hud_hints.position = Vector2(656, 676)
+	hud_hints.size = Vector2(576, 20)
 	$UI.add_child(hud_hints)
+
+
+## 리드인(song_ms < 0) 동안 보스 스테이지 영역에 등장 오버레이를 띄운다
+func _build_intro_overlay(track: Dictionary) -> void:
+	_intro_panel = Panel.new()
+	_intro_panel.name = "BossIntroOverlay"
+	_intro_panel.position = Vector2(658, 158)
+	_intro_panel.size = Vector2(572, 272)
+	_intro_panel.clip_contents = true
+	_intro_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var accent := Color(String(track.get("color", "#ffcf76")))
+	var box := A.make_pixel_box(Color(0.05, 0.03, 0.09, 0.84), accent, 2)
+	box.shadow_size = 0
+	_intro_panel.add_theme_stylebox_override("panel", box)
+	$UI.add_child(_intro_panel)
+	var tier_txt := String(track.get("tier", "FREE"))
+	var goal_txt := "프롤로그 · 버티기" if def.get("forced_loss", false) else ("PRACTICE · 무실패 연습" if _is_practice() else "목표 정확도  %.0f%%" % _clear_acc)
+	var badge := A.text(_intro_panel, tier_txt, Rect2(20, 22, 138, 30), 16, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
+	badge.add_theme_stylebox_override("normal", A.make_stamp(accent))
+	A.text(_intro_panel, goal_txt, Rect2(170, 22, 382, 30), 17, A.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	var vs_lbl := A.text(_intro_panel, "VS  %s" % enemy_name, Rect2(20, 82, 532, 54), 34, A.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	vs_lbl.add_theme_constant_override("outline_size", 6)
+	vs_lbl.add_theme_color_override("font_outline_color", A.BG_SHADOW)
+	var hint_txt := ""
+	var hint_col := A.INK_MUTED
+	if not _gimmick_def.is_empty():
+		hint_txt = "⚡ %s — %s" % [String(_gimmick_def.get("name", "")), String(_gimmick_def.get("desc", ""))]
+		hint_col = Color(String(_gimmick_def.get("color", "#ffcf76")))
+	elif _is_b12_finale():
+		hint_txt = "FINAL STAGE · 순수 실력 승부 (기믹 없음)"
+		hint_col = A.GOLD
+	elif def.has("id") and not def.get("forced_loss", false):
+		hint_txt = "순수 실력 승부 (기믹 없음)"
+		hint_col = A.MINT
+	else:
+		hint_txt = song_label.text
+	var hint_lbl := A.text(_intro_panel, hint_txt, Rect2(24, 152, 524, 52), 16, hint_col, HORIZONTAL_ALIGNMENT_CENTER)
+	hint_lbl.clip_text = false
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not _motion_fx():
+		_intro_panel.modulate.a = 0.92
 
 
 ## RUSH 탱크 내부에 반응형 Liquid2D 에너지 수면을 띄운다 (화면 효과 끄기면 생략)
@@ -419,7 +579,7 @@ func _display_speed() -> float:
 
 func _adjust_live_speed(delta_step: int) -> void:
 	var shown := GameState.step_scroll_speed(delta_step)
-	_track_info.text = _track_format % shown
+	_track_info.text = _format_track_info(shown)
 	var mult := 1.5 if "fast" in options else 1.0
 	_base_scroll_speed = GameState.scroll_speed * mult
 	_apply_penalty_modifiers()
@@ -436,15 +596,27 @@ func _adjust_live_speed(delta_step: int) -> void:
 	Game.play_sfx("cursor", -6.0)
 
 
-func _recompute_enemy_hp() -> void:
+func _capped_combo_bonus() -> float:
+	var cap_ratio := 0.06 if "combo" in options else 0.04
+	return minf(_combo_bonus_sum, float(_total_judgements) * cap_ratio)
+
+
+func _effective_accuracy() -> float:
+	var base_eff := (_accuracy_sum + _capped_combo_bonus()) / maxi(_judged_count, 1) * 100.0
+	var burst_bonus := maxf(0.0, -_enemy_hp_penalty) * (_clear_acc / 100.0)
+	return base_eff + burst_bonus
+
+
+func _recompute_enemy_hp(final_eval := false) -> void:
 	if def.get("forced_loss", false):
 		enemy_hp = 100.0
 		return
 	if _judged_count <= 0:
 		enemy_hp = 100.0
 		return
-	var target_sum := maxf(1.0, float(_total_judgements) * (_clear_acc / 100.0))
-	var progress := clampf(_accuracy_sum / target_sum, 0.0, 1.0)
+	var denom_notes := _judged_count if final_eval else _total_judgements
+	var target_sum := maxf(1.0, float(denom_notes) * (_clear_acc / 100.0))
+	var progress := clampf((_accuracy_sum + _capped_combo_bonus()) / target_sum, 0.0, 1.0)
 	enemy_hp = clampf((1.0 - progress) * 100.0 + _enemy_hp_penalty, 0.0, 100.0)
 
 
@@ -461,7 +633,10 @@ func _update_stats() -> void:
 		_enemy_hp.text = "목표 달성  ·  곡 끝까지 버티기"
 	else:
 		_enemy_hp.text = "목표 %.0f%% | HP %d%%" % [_clear_acc, ceili(maxf(0.0, enemy_hp))]
-	_player_hp.text = "HP  %d / %d" % [maxf(0, player_hp), player_max_hp]
+	var shown_hp := ceili(player_hp) if player_hp > 0.0 else 0
+	_player_hp.text = "HP  %d / %d" % [shown_hp, roundi(player_max_hp)]
+	if _shield_badge:
+		_shield_badge.visible = _shield
 
 
 func _active_speed_mult() -> float:
@@ -489,7 +664,10 @@ func _apply_playfield_modifiers() -> void:
 		speed_mult *= float(_active_gimmick.get("speed_mult", 1.0))
 		fade_in = maxf(fade_in, float(_active_gimmick.get("fade_in", 0.0)))
 		judge_mult *= float(_active_gimmick.get("judge_scale", 1.0))
-	playfield.scroll_speed = _base_scroll_speed * speed_mult
+	# 기믹·후원·고속 옵션이 겹쳐도 노트 시인성을 해치지 않도록 합산 배속 상한 적용
+	speed_mult = minf(speed_mult, 1.6)
+	var max_total_speed := maxf(GameState.scroll_speed, 0.01) * 2.2
+	playfield.scroll_speed = minf(_base_scroll_speed * speed_mult, max_total_speed)
 	playfield.fade_in = clampf(fade_in, 0.0, 0.55)
 	playfield.judge_scale = clampf(_base_judge_scale * judge_mult, 0.65, 1.5)
 
@@ -497,6 +675,9 @@ func _apply_playfield_modifiers() -> void:
 func _set_banner(text: String, col: Color, bg := Color(0.09, 0.05, 0.16, 0.92)) -> void:
 	if not _gimmick_banner:
 		return
+	if _phase_toast:
+		_phase_toast.hide()
+		_phase_toast_timer = 0.0
 	if _cached_banner_style == null:
 		_cached_banner_style = A.make_pixel_box(bg, col, 2)
 	else:
@@ -506,6 +687,21 @@ func _set_banner(text: String, col: Color, bg := Color(0.09, 0.05, 0.16, 0.92)) 
 	_gimmick_banner.add_theme_color_override("font_color", col)
 	_gimmick_banner.add_theme_stylebox_override("normal", _cached_banner_style)
 	_gimmick_banner.show()
+
+
+func _show_phase_toast(text: String, col: Color, duration := 2.4, bg := Color(0.07, 0.05, 0.14, 0.92)) -> void:
+	if not _phase_toast:
+		return
+	if _cached_phase_toast_style == null:
+		_cached_phase_toast_style = A.make_pixel_box(bg, col, 2)
+	else:
+		_cached_phase_toast_style.bg_color = bg
+		_cached_phase_toast_style.border_color = col
+	_phase_toast.text = text
+	_phase_toast.add_theme_color_override("font_color", col)
+	_phase_toast.add_theme_stylebox_override("normal", _cached_phase_toast_style)
+	_phase_toast.show()
+	_phase_toast_timer = duration
 
 
 func _show_gimmick_warning(rem_sec: float) -> void:
@@ -524,6 +720,8 @@ func _trigger_boss_gimmick() -> void:
 	_active_gimmick = _gimmick_def.duplicate(true)
 	_gimmick_time_left = float(_gimmick_def.get("duration", 8.0))
 	_gimmick_flash = 1.0
+	_gimmick_hits = 0
+	_gimmick_misses = 0
 	_apply_playfield_modifiers()
 	var col := Color(String(_gimmick_def.get("color", "#ffd74b")))
 	_set_banner("⚡ %s — %s" % [String(_gimmick_def.get("name", "")), String(_gimmick_def.get("desc", ""))], col)
@@ -610,9 +808,10 @@ func _clear_live2d_cutin() -> void:
 	_cutin_root = null
 
 
-func _end_boss_gimmick() -> void:
+func _end_boss_gimmick(natural_end := false) -> void:
 	if _active_gimmick.is_empty() and _gimmick_time_left <= 0.0 and not _gimmick_warn_active:
 		return
+	var ended_gimmick := _active_gimmick.duplicate(true)
 	_active_gimmick.clear()
 	_gimmick_time_left = 0.0
 	_gimmick_flash = 0.0
@@ -620,6 +819,45 @@ func _end_boss_gimmick() -> void:
 	if _gimmick_banner:
 		_gimmick_banner.hide()
 	_apply_playfield_modifiers()
+	if natural_end and not _ended and not ended_gimmick.is_empty():
+		var gname := String(ended_gimmick.get("name", ""))
+		var zero_miss := _gimmick_misses == 0 and _gimmick_hits > 0
+		var zm_heal := float(ended_gimmick.get("zero_miss_heal", 0.0))
+		var zm_rush := float(ended_gimmick.get("zero_miss_rush", 0.0))
+		var hold_req := int(ended_gimmick.get("hold_rush_shield", 0))
+		if zm_heal > 0.0 or zm_rush > 0.0:
+			if zero_miss:
+				player_hp = minf(player_max_hp, player_hp + zm_heal)
+				if zm_rush > 0.0:
+					_add_rush_gauge(zm_rush)
+				_show_phase_toast("✓ %s 방어 성공!  HP +%d · RUSH +%d" % [gname, roundi(zm_heal), roundi(zm_rush)], A.MINT)
+				Game.play_sfx("puzzle_ok", -4.0)
+			else:
+				_show_phase_toast("%s 종료 (MISS %d)" % [gname, _gimmick_misses], A.INK_MUTED, 1.8)
+		elif bool(ended_gimmick.get("zero_miss_rush_up", false)):
+			if zero_miss:
+				_level_up_rush()
+				_show_phase_toast("✓ %s 대성공!  RUSH x%d" % [gname, rush_level], A.GOLD)
+			else:
+				_show_phase_toast("%s 종료 (MISS %d)" % [gname, _gimmick_misses], A.INK_MUTED, 1.8)
+		elif hold_req > 0:
+			if rush_level >= hold_req:
+				_shield = true
+				_guard_flash = maxf(_guard_flash, 0.85)
+				_show_phase_toast("✓ %s 돌파!  방어 1회(SHIELD) 획득" % gname, A.MINT)
+				Game.play_sfx("puzzle_ok", -4.0)
+			else:
+				_show_phase_toast("%s 종료 (RUSH x%d)" % [gname, rush_level], A.INK_MUTED, 1.8)
+		elif int(ended_gimmick.get("perfect_bonus_p", 0)) > 0:
+			_show_phase_toast("✓ %s 종료!  누적 보너스 +%dP" % [gname, _gimmick_bonus_p], A.GOLD)
+		elif bool(ended_gimmick.get("stage_spotlight", false)):
+			if zero_miss:
+				_show_phase_toast("✓ %s 완벽 소화!" % gname, A.GOLD)
+			else:
+				_show_phase_toast("%s 종료" % gname, A.INK_MUTED, 1.8)
+		else:
+			_show_phase_toast("✓ %s 완료!" % gname, Color(String(ended_gimmick.get("color", "#61e5bd"))), 1.8)
+		_update_stats()
 
 
 func _clear_penalties() -> void:
@@ -642,6 +880,7 @@ func _on_donation_penalty(effect: Dictionary) -> void:
 	if _ended or not Audience.penalties_allowed or effect.is_empty():
 		return
 	if bool(effect.get("rush_reset", false)):
+		rush_level = 1
 		rush_gauge = 0.0
 	var rush_drain := float(effect.get("rush_drain", 0.0))
 	if rush_drain > 0.0:
@@ -768,14 +1007,51 @@ func _exit_tree() -> void:
 	GameState.apply_fps()
 
 
+func _update_intro_overlay(song_ms: float) -> void:
+	if _intro_done or not is_instance_valid(_intro_panel):
+		return
+	if song_ms >= 0.0 or _ended:
+		_intro_panel.hide()
+		_intro_done = true
+		return
+	if not _motion_fx():
+		_intro_panel.visible = song_ms < -150.0
+		return
+	var lead_in := maxf(500.0, float(playfield.get("lead_in_ms"))) if ("lead_in_ms" in playfield) else 2000.0
+	var elapsed := song_ms + lead_in
+	var fade_in_a := clampf(elapsed / 240.0, 0.0, 1.0)
+	var fade_out_a := clampf(-song_ms / 380.0, 0.0, 1.0)
+	_intro_panel.modulate.a = minf(fade_in_a, fade_out_a)
+	_intro_panel.visible = _intro_panel.modulate.a > 0.02
+
+
+func _check_b12_phase() -> void:
+	if not _is_b12_finale():
+		return
+	if _b12_phase < 1 and _progress >= 0.33:
+		_b12_phase = 1
+		_b12_phase_flash = 1.0
+		_show_phase_toast("PHASE II — OVERDRIVE", A.CRIMSON, 2.8, Color(0.16, 0.03, 0.08, 0.94))
+		_play_live2d_cutin("remilia", "battle", "PHASE II", "OVERDRIVE", A.CRIMSON)
+		Game.play_sfx("rush_up", -4.0)
+	elif _b12_phase < 2 and _progress >= 0.66:
+		_b12_phase = 2
+		_b12_phase_flash = 1.0
+		_show_phase_toast("FINAL PHASE — RE; OVER ME", A.GOLD, 3.2, Color(0.18, 0.05, 0.06, 0.94))
+		_play_live2d_cutin("remilia", "cheer", "FINAL PHASE", "RE; OVER ME", A.GOLD)
+		Game.play_sfx("rush_up", -2.0)
+
+
 func _process(delta: float) -> void:
 	if _resume_time > 0.0:
 		_tick_resume(delta)
 	if _paused:
 		return
+	var song_ms := playfield.get_song_time_ms() if is_instance_valid(playfield) else 0.0
 	if not _ended:
-		var song_ms := playfield.get_song_time_ms()
+		_update_intro_overlay(song_ms)
 		_progress = clampf(song_ms / _length_ms, 0, 1)
+		_check_b12_phase()
 		var second := maxf(0.0, song_ms / 1000.0)
 		var song_dt := maxf(0.0, second - _last_second)
 		if Audience.active:
@@ -795,7 +1071,7 @@ func _process(delta: float) -> void:
 		if _gimmick_time_left > 0.0:
 			_gimmick_time_left -= song_dt
 			if _gimmick_time_left <= 0.0:
-				_end_boss_gimmick()
+				_end_boss_gimmick(true)
 		_last_second = second
 	for lane in _flash.keys():
 		_flash[lane][0] -= delta
@@ -805,6 +1081,10 @@ func _process(delta: float) -> void:
 		_speed_toast_timer = maxf(0.0, _speed_toast_timer - delta)
 		if _speed_toast_timer <= 0.0:
 			_speed_toast.hide()
+	if _phase_toast_timer > 0.0:
+		_phase_toast_timer = maxf(0.0, _phase_toast_timer - delta)
+		if _phase_toast_timer <= 0.0 and _phase_toast:
+			_phase_toast.hide()
 	for ei in range(_hit_errors.size() - 1, -1, -1):
 		_hit_errors[ei][1] += delta
 		if _hit_errors[ei][1] >= 2.2:
@@ -831,16 +1111,18 @@ func _process(delta: float) -> void:
 		var rcol := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 		PluginBridge.set_prop(_rush_liquid, "color", Color(rcol, 0.46 if rush_level >= 2 else 0.34))
 	_bg_redraw_acc += delta
-	var hud_sig := Vector4(enemy_hp + _enemy_trail, player_hp + _player_trail, float(rush_level) + rush_gauge * 0.001, _player_hurt + _guard_flash + _penalty_flash + _gimmick_flash)
+	var hud_sig := Vector4(enemy_hp + _enemy_trail, player_hp + _player_trail, float(rush_level) + rush_gauge * 0.001 + (10.0 if _shield else 0.0), _player_hurt + _guard_flash + _penalty_flash + _gimmick_flash + _b12_phase_flash)
 	if hud_sig != _last_hud_sig or _bg_redraw_acc >= 0.066:
 		_last_hud_sig = hud_sig
 		_bg_redraw_acc = 0.0
 		queue_redraw()
 	var use_alt := _should_use_alt_sprite()
-	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
-	var draw_key := Vector4(bob, _enemy_recoil, _enemy_flash, _enemy_lunge)
-	if draw_key != _enemy_draw_key or _blow != _enemy_draw_blow or use_alt != _enemy_draw_alt:
+	var anim := _enemy_anim_params(song_ms)
+	var draw_key := Vector4(anim.x, _enemy_recoil, _enemy_flash, _enemy_lunge)
+	var draw_extra := Vector3(anim.y, anim.z, anim.w)
+	if draw_key != _enemy_draw_key or draw_extra != _enemy_draw_extra or _blow != _enemy_draw_blow or use_alt != _enemy_draw_alt:
 		_enemy_draw_key = draw_key
+		_enemy_draw_extra = draw_extra
 		_enemy_draw_blow = _blow
 		_enemy_draw_alt = use_alt
 		_enemy.queue_redraw()
@@ -859,9 +1141,10 @@ func _tick_impact(delta: float) -> void:
 	_guard_flash = move_toward(_guard_flash, 0.0, delta / 0.45)
 	_penalty_flash = move_toward(_penalty_flash, 0.0, delta / 0.45)
 	_gimmick_flash = move_toward(_gimmick_flash, 0.0, delta / 0.65)
+	_b12_phase_flash = move_toward(_b12_phase_flash, 0.0, delta / 0.9)
 	var follow := 1.0 - exp(-5.0 * delta)
 	_enemy_trail = maxf(enemy_hp / maxf(enemy_max_hp, 1.0), lerpf(_enemy_trail, enemy_hp / maxf(enemy_max_hp, 1.0), follow))
-	_player_trail = maxf(player_hp / player_max_hp, lerpf(_player_trail, player_hp / player_max_hp, follow))
+	_player_trail = maxf(player_hp / maxf(player_max_hp, 1.0), lerpf(_player_trail, player_hp / maxf(player_max_hp, 1.0), follow))
 	if _blow > 0.0:
 		_blow += delta
 	for hi in range(_enemy_hits.size() - 1, -1, -1):
@@ -1024,22 +1307,28 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_pause()
 
 
-## 모두 100%로 쳤을 때의 피해 합 (RUSH 포함). 적 HP는 이 값 x hp_ratio
-func _perfect_damage(judgments: int) -> float:
-	var total := 0.0
-	var level := 1
-	var gauge := 0.0
-	for c in range(1, judgments + 1):
-		total += _hit_damage(1.0, c, level)
-		gauge += RUSH_GAIN
-		if gauge >= 100.0:
-			gauge = 0.0
-			level = mini(level + 1, RUSH_MAX)
-	return total
+func _level_up_rush() -> void:
+	if rush_level >= RUSH_MAX:
+		return
+	rush_level += 1
+	_best_rush = maxi(_best_rush, rush_level)
+	_rush_flash = 0.6
+	if _player_hurt <= 0.05:
+		_enemy_flash = 0.75
+	_pop(_rush, 1.7, 0.22)
+	Game.play_sfx("rush_up", -3.0)
+	PluginBridge.splash_liquid(_rush_liquid, 0.5, -9.0)
+	if rush_level == RUSH_MAX:
+		_shield = true
+		_guard_flash = maxf(_guard_flash, 0.55)
+		_play_live2d_cutin("remilia", "cheer", "RUSH x5!", "OVERDRIVE + SHIELD!", A.GOLD)
 
 
-func _hit_damage(rate: float, p_combo: int, level: int) -> float:
-	return BASE_DAMAGE * rate * (1.0 + minf(p_combo, 100) * 0.01 * _combo_mult) * (1.0 + (level - 1) * RUSH_BONUS)
+func _add_rush_gauge(amount: float) -> void:
+	rush_gauge += amount
+	if rush_gauge >= 100.0:
+		rush_gauge = 0.0
+		_level_up_rush()
 
 
 func _on_judged(judge: String, accuracy: float, lane: int) -> void:
@@ -1075,28 +1364,51 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 		max_combo = maxi(max_combo, combo)
 		if accuracy >= 1.0:
 			_full_rate_count += 1
-		if judge == "PERFECT" and "heal" in options:
-			player_hp = minf(player_max_hp, player_hp + player_max_hp * 0.005)
-		rush_gauge += accuracy * RUSH_GAIN
-		if rush_gauge >= 100.0:
-			rush_gauge = 0.0
-			if rush_level < RUSH_MAX:
-				rush_level += 1
-				_best_rush = maxi(_best_rush, rush_level)
-				_rush_flash = 0.6
-				if _player_hurt <= 0.05:
-					_enemy_flash = 0.75
-				_pop(_rush, 1.7, 0.22)
-				Game.play_sfx("rush_up", -3.0)
-				PluginBridge.splash_liquid(_rush_liquid, 0.5, -9.0)
-				if rush_level == RUSH_MAX:
-					_play_live2d_cutin("remilia", "cheer", "RUSH x5!", "OVERDRIVE BURST!", A.GOLD)
+		if not _active_gimmick.is_empty():
+			_gimmick_hits += 1
+		var break_mult := float(_active_gimmick.get("break_mult", 1.0))
+		if rush_level >= 2:
+			_combo_bonus_sum += accuracy * float(rush_level - 1) * 0.012 * _combo_mult * break_mult
+		if _enemy_hp_penalty > 0.0 and (judge == "PERFECT" or judge == "GREAT"):
+			var chip := 0.20 * (1.0 + float(rush_level - 1) * 0.25) * break_mult
+			_enemy_hp_penalty = maxf(0.0, _enemy_hp_penalty - chip)
+		if judge == "PERFECT":
+			if "heal" in options:
+				player_hp = minf(player_max_hp, player_hp + player_max_hp * 0.005)
+			var g_heal := float(_active_gimmick.get("perfect_heal", 0.0))
+			if g_heal > 0.0:
+				player_hp = minf(player_max_hp, player_hp + g_heal)
+			var g_bonus_p := int(_active_gimmick.get("perfect_bonus_p", 0))
+			if g_bonus_p > 0 and _gimmick_bonus_p < MAX_GIMMICK_BONUS_P:
+				_gimmick_bonus_p = mini(MAX_GIMMICK_BONUS_P, _gimmick_bonus_p + g_bonus_p)
+				if _gimmick_banner and _gimmick_banner.visible:
+					_gimmick_banner.text = "⚡ %s — 정밀 판정 · +%d/%dP" % [String(_active_gimmick.get("name", "")), _gimmick_bonus_p, MAX_GIMMICK_BONUS_P]
+		if combo > 0 and combo % COMBO_MILESTONE == 0:
+			if "combo" in options:
+				_enemy_hp_penalty = maxf(-6.0, _enemy_hp_penalty - 2.0)
+				_enemy_flash = maxf(_enemy_flash, 0.9)
+				_enemy_recoil = maxf(_enemy_recoil, 0.95)
+				for _bi in 2:
+					if _enemy_hits.size() >= 6:
+						_enemy_hits.pop_front()
+					_enemy_hits.append([Vector2(randf_range(-40.0, 40.0), randf_range(-44.0, 44.0)), 0.24, "hit_perfect"])
+				Game.play_sfx("rush_up", -6.0)
+			if "heal" in options:
+				player_hp = minf(player_max_hp, player_hp + player_max_hp * 0.02)
+		var rush_mult := (1.35 if "combo" in options else 1.0) * (1.15 if "fade" in options else 1.0)
+		rush_mult *= float(_active_gimmick.get("rush_mult", 1.0))
+		if judge == "PERFECT":
+			rush_mult *= float(_active_gimmick.get("perfect_rush_mult", 1.0))
+		_add_rush_gauge(accuracy * RUSH_GAIN * rush_mult)
 		if judge == "PERFECT":
 			PluginBridge.splash_liquid(_rush_liquid, randf_range(0.25, 0.75), -4.0)
 		_hit_enemy(vfx_key, accuracy)
 		_spawn_sparks(lane, _rate_color(accuracy), 6 if judge == "PERFECT" else 3)
 	else:
-		_play_hit_sound("hit_miss", -4.0)
+		if GameState.keysound_volume > 0.01:
+			_play_hit_sound("hit_miss", ks_db)
+		if not _active_gimmick.is_empty():
+			_gimmick_misses += 1
 		combo = 0
 		rush_level = 1
 		rush_gauge = 0.0
@@ -1108,11 +1420,17 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 			_guard_flash = 1.0
 			Game.play_sfx("puzzle_ok", -4.0)
 		else:
-			player_hp -= enemy_attack
+			var atk_mult := float(_active_gimmick.get("attack_mult", 1.0))
+			var extra_dmg := float(_active_gimmick.get("miss_extra_dmg", 0.0))
+			var tough_mult := 0.8 if "tough" in options else 1.0
+			var miss_dmg := (enemy_attack * atk_mult + extra_dmg) * tough_mult
+			player_hp -= miss_dmg
 			if "onelife" in options:
 				player_hp = 0.0
+			if _is_practice():
+				player_hp = maxf(1.0, player_hp)
 			_miss_fx_timer = 0.18
-			if enemy_attack > 0.0:
+			if miss_dmg > 0.0:
 				_enemy_lunge = 1.0
 				_player_hurt = 1.0
 	_update_stats()
@@ -1121,7 +1439,7 @@ func _on_judged(judge: String, accuracy: float, lane: int) -> void:
 	_show_combo()
 	PluginBridge.set_fx(_post_fx, "bloom", clampf(0.16 + float(rush_level - 1) * 0.08 + minf(0.10, float(combo) * 0.0008), 0.14, 0.42))
 
-	if player_hp <= 0.0:
+	if player_hp <= 0.0 and not _is_practice():
 		_finish("lose")
 
 
@@ -1188,8 +1506,10 @@ func rank_of(rate: float) -> String:
 
 func _on_chart_finished() -> void:
 	if not _ended:
-		_recompute_enemy_hp()
-		var cleared: bool = not def.get("forced_loss", false) and get_accuracy() >= _clear_acc
+		_recompute_enemy_hp(true)
+		var effective_acc := _effective_accuracy()
+		var acc_ok := get_accuracy() >= _clear_acc or effective_acc >= _clear_acc
+		var cleared: bool = not def.get("forced_loss", false) and acc_ok and enemy_hp <= 0.0
 		_finish("win" if cleared else "lose")
 
 
@@ -1199,6 +1519,13 @@ func get_accuracy() -> float:
 
 func _finish(result: String) -> void:
 	_ended = true
+	_won_battle = result == "win"
+	if is_instance_valid(_intro_panel):
+		_intro_panel.hide()
+		_intro_done = true
+	if _phase_toast:
+		_phase_toast.hide()
+		_phase_toast_timer = 0.0
 	_close_pause()
 	_end_boss_gimmick()
 	_stop_support()
@@ -1208,7 +1535,7 @@ func _finish(result: String) -> void:
 		enemy_hp = 0.0
 		_enemy_hp.text = "클리어  ·  HP 0%"
 	else:
-		_recompute_enemy_hp()
+		_recompute_enemy_hp(player_hp > 0.0)
 	enemy_hp = maxf(enemy_hp, 0.0)
 	player_hp = maxf(player_hp, 0.0)
 	playfield.stop()
@@ -1217,9 +1544,13 @@ func _finish(result: String) -> void:
 	var id: String = def.get("id", def.get("replay_id", ""))
 	var previous: float = GameState.records.get(id, 0.0)
 	var points := 0
-	if result == "win":
+	var bonus_p := 0
+	if result == "win" and not _is_practice():
 		points = Game.record_win(def, 0.0 if playfield.auto_play else get_accuracy())
-	_build_result(result == "win", points, previous)
+		if not playfield.auto_play and _gimmick_bonus_p > 0:
+			bonus_p = _gimmick_bonus_p
+			GameState.points += bonus_p
+	_build_result(result == "win", points, previous, bonus_p)
 	if result == "win" or player_hp <= 0.0:
 		_blow_on_enemy = result == "win"
 		_blow = 0.001
@@ -1235,8 +1566,9 @@ func _finish(result: String) -> void:
 
 
 ## 결과가 확정된 뒤 한 번만 만든다. 프롤로그와 중도 탈락은 완주 기록과 구분한다.
-func _build_result(won: bool, points: int, previous: float) -> void:
+func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> void:
 	var prologue: bool = def.get("forced_loss", false)
+	var practice := _is_practice()
 	var accuracy := get_accuracy()
 	var accent := A.GOLD if prologue else (A.MINT if won else A.RED)
 	var title := "클리어!" if won else ("체력 소진" if player_hp <= 0.0 else "목표 정확도 미달")
@@ -1244,13 +1576,19 @@ func _build_result(won: bool, points: int, previous: float) -> void:
 	if prologue:
 		title = "첫 대결 종료"
 		tip = "첫 승부는 여기까지! 이제 사돌이와 함께 실력을 키워 보세요."
+	elif practice:
+		title = "연습 완료"
+		accent = A.MINT
+		tip = "PRACTICE 모드는 기록과 보상에 반영되지 않습니다."
 	elif not won:
 		if player_hp <= 0.0:
 			tip = "곡 진행률 %.0f%%   ·   체력을 남기고 끝까지 연주하세요." % (_progress * 100)
 			if "onelife" in options:
 				tip = "원라이프는 MISS 한 번에 종료됩니다. 메뉴에서 옵션을 해제할 수 있어요."
+		elif accuracy >= _clear_acc and enemy_hp > 0.0:
+			tip = "후원 회복으로 보스 체력이 %d%% 남았습니다. 높은 RUSH로 체력을 깎아 보세요." % ceili(enemy_hp)
 		else:
-			tip = "목표까지 %.2f%%p 남았습니다." % (_clear_acc - accuracy)
+			tip = "목표까지 %.2f%%p 남았습니다." % maxf(0.0, _clear_acc - accuracy)
 		if slow_count > fast_count * 2 and slow_count >= 10:
 			tip += "  조금 더 일찍 눌러 보세요."
 		elif fast_count > slow_count * 2 and fast_count >= 10:
@@ -1274,19 +1612,28 @@ func _build_result(won: bool, points: int, previous: float) -> void:
 	result_label.add_theme_color_override("font_color", accent)
 	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	result_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	result_label.text = title + ("   AUTO" if playfield.auto_play else "")
+	var title_suffix := ""
+	if playfield.auto_play:
+		title_suffix += "   AUTO"
+	if practice:
+		title_suffix += "   PRACTICE"
+	result_label.text = title + title_suffix
 	A.text(result_label, song_label.text, Rect2(408, 16, 422, 44), 24, A.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 	var rank := A.text(result_label, rank_of(accuracy), Rect2(30, 82, 144, 104), 64, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
 	rank.add_theme_stylebox_override("normal", A.make_stamp(accent))
 	A.text(result_label, "%.2f%%" % accuracy, Rect2(202, 74, 330, 72), 50)
-	var goal := "프롤로그" if prologue else "목표 정확도  %.0f%%" % _clear_acc
+	var goal := "프롤로그" if prologue else ("연습 모드" if practice else "목표 정확도  %.0f%%" % _clear_acc)
 	A.text(result_label, goal, Rect2(205, 148, 320, 36), 19, A.INK_MUTED)
 	var badge := ""
-	if won and not playfield.auto_play and counts["MISS"] == 0 and _judged_count > 0:
+	if won and not playfield.auto_play and not practice and counts["MISS"] == 0 and _judged_count > 0:
 		badge = "PERFECT PLAY" if _full_rate_count == _judged_count else "FULL COMBO"
 	A.text(result_label, badge, Rect2(535, 86, 295, 48), 28, A.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	if points > 0:
+	if points > 0 and bonus_p > 0:
+		A.text(result_label, "+%d P (보너스 +%dP)" % [points + bonus_p, bonus_p], Rect2(505, 142, 325, 38), 20, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
+	elif points > 0:
 		A.text(result_label, "+%d P" % points, Rect2(535, 142, 295, 38), 23, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
+	elif bonus_p > 0:
+		A.text(result_label, "+%d P (기믹 보너스)" % bonus_p, Rect2(505, 142, 325, 38), 20, A.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	var judgments := ["PERFECT", "GREAT", "GOOD", "MISS"]
 	for index in judgments.size():
@@ -1303,8 +1650,8 @@ func _build_result(won: bool, points: int, previous: float) -> void:
 	if not playfield.auto_play:
 		A.text(result_label, "FAST  %d      SLOW  %d" % [fast_count, slow_count], Rect2(470, 304, 360, 48), 19, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	A.text(result_label, tip, Rect2(30, 362, 800, 50), 18, A.GOLD)
-	_can_retry = not prologue and (not won or def.has("replay_id"))
-	var proceed := "재도전 / AUTO / 나가기" if not won and not prologue and def.has("id") else "계속"
+	_can_retry = not prologue and (not won or def.has("replay_id") or practice)
+	var proceed := "재도전 / AUTO / 나가기" if not won and not prologue and not practice and def.has("id") else "계속"
 	var hints := ("[F5] 다시 도전      " if _can_retry else "") + "[Z] " + proceed
 	A.text(result_label, hints, Rect2(30, 424, 800, 44), 20, A.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -1333,6 +1680,19 @@ func _draw() -> void:
 		# BGA Dim 오버레이로 노트·캐릭터 시인성 확보
 		if GameState.bga_dim > 0.01:
 			draw_rect(Rect2(658, 158, 572, 272), Color(0.04, 0.02, 0.08, GameState.bga_dim * 0.72))
+	if bool(_active_gimmick.get("stage_spotlight", false)) and _motion_fx():
+		# 쇼타임 앙코르: 스테이지 중앙 스포트라이트 (레인 영역에는 영향 없음)
+		var pulse := 0.14 + 0.06 * sin(Time.get_ticks_msec() / 160.0)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(900, 158),
+			Vector2(988, 158),
+			Vector2(1140, 430),
+			Vector2(748, 430),
+		]), Color(1.0, 0.52, 0.74, pulse))
+	if _b12_phase >= 1 and _motion_fx():
+		var p_pulse := 0.55 + 0.35 * sin(Time.get_ticks_msec() / 220.0)
+		var rim_col := A.GOLD.lerp(A.CRIMSON, 0.45) if _b12_phase >= 2 else A.CRIMSON
+		draw_rect(Rect2(656, 156, 576, 360), Color(rim_col, clampf(0.42 * p_pulse + _b12_phase_flash * 0.5, 0.0, 1.0)), false, 4)
 	if _penalty_flash > 0.0 and _motion_fx():
 		draw_rect(Rect2(656, 156, 576, 360), Color(A.CRIMSON, _penalty_flash * 0.8), false, 4)
 	if _gimmick_flash > 0.0 and _motion_fx():
@@ -1340,11 +1700,13 @@ func _draw() -> void:
 		draw_rect(Rect2(656, 156, 576, 360), Color(gcol, _gimmick_flash * 0.9), false, 4)
 	_draw_bar(Vector2(676, 480), 536, enemy_hp / maxf(enemy_max_hp, 1.0), _enemy_trail, A.RED)
 	var hurt_x := roundf(sin(_player_hurt * 28.0) * 6.0 * _player_hurt) if _motion_fx() else 0.0
-	_draw_bar(Vector2(676 + hurt_x, 574), 536, player_hp / player_max_hp, _player_trail, A.MINT)
+	_draw_bar(Vector2(676 + hurt_x, 574), 536, player_hp / maxf(player_max_hp, 1.0), _player_trail, A.MINT)
 	if _guard_flash > 0.0:
 		draw_rect(Rect2(656, 524, 576, 150), Color(A.MINT, _guard_flash), false, 4)
 	elif _player_hurt > 0.0:
 		draw_rect(Rect2(656, 524, 576, 150), Color(A.RED, _player_hurt), false, 4)
+	elif _shield:
+		draw_rect(Rect2(656, 524, 576, 150), Color(A.MINT, 0.55), false, 2)
 	draw_rect(Rect2(676, 608, 536, 2), A.BORDER)
 	var rush_color := A.RED.lerp(A.GOLD, (rush_level - 1) / float(RUSH_MAX - 1))
 	for i in 50:
@@ -1361,25 +1723,58 @@ func _should_use_alt_sprite() -> bool:
 	return _sprite_alt != null and (_enemy_lunge > 0.05 or enemy_hp < enemy_max_hp * 0.5 or rush_level >= 3)
 
 
+## x=bob, y=intro_x, z=stretch_step, w=victory_hop
+func _enemy_anim_params(song_ms: float) -> Vector4:
+	if not _motion_fx():
+		return Vector4(0.0, 0.0, 0.0, 0.0)
+	var beat_sec := 60.0 / maxf(_bpm, 40.0)
+	var phase := maxf(0.0, song_ms / 1000.0) / beat_sec
+	var wave := sin(phase * TAU)
+	var bob := roundf(wave * 3.5)
+	var stretch_step := roundf(wave * 10.0) / 10.0
+	var intro_x := 0.0
+	if song_ms < 0.0 and not _ended:
+		var lead_in := maxf(500.0, float(playfield.get("lead_in_ms"))) if ("lead_in_ms" in playfield) else 2000.0
+		var slide_t := clampf((song_ms + lead_in) / 550.0, 0.0, 1.0)
+		intro_x = roundf((1.0 - ease(slide_t, 0.35)) * 120.0)
+	var hop := 0.0
+	if _ended and not _blow_on_enemy:
+		hop = roundf(absf(sin(Time.get_ticks_msec() / 220.0)) * 8.0)
+	return Vector4(bob, intro_x, stretch_step, hop)
+
+
 func _draw_enemy() -> void:
-	var bob := roundf(sin(Time.get_ticks_msec() / 260.0) * 3.0)
-	var offset := Vector2(0, -bob)
+	var song_ms := playfield.get_song_time_ms() if is_instance_valid(playfield) else 0.0
+	var anim := _enemy_anim_params(song_ms)
+	var offset := Vector2(anim.y, -anim.x - anim.w)
 	var flash := _enemy_flash
 	var tint := Color.WHITE
+	var squash := 1.0 - anim.z * 0.022
+	var stretch := 1.0 + anim.z * 0.026
 	if _blow > 0.0 and _blow_on_enemy:
 		# 하얗게 굳었다가 떨면서 밀려나고 어두워진다
 		var t := clampf((_blow - 0.12) / 0.4, 0.0, 1.0)
 		flash = 1.0 - t
 		offset = Vector2(sin(_blow * 90.0) * 7.0 * (1.0 - t) + 26.0 * t, 14.0 * t)
 		tint = Color.WHITE.lerp(Color(0.42, 0.36, 0.5), t)
+		squash = 1.0
+		stretch = 1.0
 	elif _motion_fx():
 		offset += Vector2(12.0 * _enemy_recoil * _enemy_recoil - 34.0 * sin(_enemy_lunge * PI), 10.0 * sin(_enemy_lunge * PI))
 	offset = offset.round()
 	_enemy.modulate = tint
 	_enemy.material.set_shader_parameter("flash", flash if _motion_fx() else 0.0)
-	var tex := _sprite_alt if _should_use_alt_sprite() else _sprite
+	var use_alt := _should_use_alt_sprite()
+	var tex := _sprite_alt if use_alt else _sprite
+	if _enemy_id == "noodle_master" and use_alt and _motion_fx() and _blow <= 0.0:
+		var glow_r := 92.0 + 6.0 * anim.z
+		_enemy.draw_circle(Vector2(944, 298) + offset, glow_r, Color(1.0, 0.86, 0.40, 0.16))
+		_enemy.draw_circle(Vector2(944, 298) + offset, glow_r * 0.72, Color(1.0, 0.94, 0.65, 0.14))
 	if tex:
-		_enemy.draw_texture_rect(tex, Rect2(Vector2(816, 165) + offset, Vector2(256, 256)), false)
+		var draw_w := roundf(256.0 * squash)
+		var draw_h := roundf(256.0 * stretch)
+		var draw_pos := Vector2(944.0 - draw_w * 0.5, 421.0 - draw_h) + offset
+		_enemy.draw_texture_rect(tex, Rect2(draw_pos, Vector2(draw_w, draw_h)), false)
 	else:
 		Cast.draw_person(_enemy, enemy_look, Vector2i.DOWN, 3.4, -offset.y, Vector2(944 + offset.x, 318))
 

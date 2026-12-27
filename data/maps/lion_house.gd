@@ -33,7 +33,9 @@ func setup() -> void:
 	var k := 0
 	for id in CUBS:
 		if flag("cub_" + id):
-			person("cub", spots[k], cub_home, Vector2i.DOWN, GameState.get_var("cubs_rewarded") < cubs_found())
+			var c := person("cub", spots[k], cub_home, Vector2i.DOWN)
+			if GameState.get_var("cubs_rewarded") < cubs_found():
+				c.data["mark"] = "★"
 			k += 1
 	door(Vector2i(5, 6), "town", "{", Vector2i.DOWN)
 
@@ -52,6 +54,7 @@ func on_enter() -> void:
 		"여긴 사돌 마을이야. Beginner는 다 여기서 시작해.",
 		"승급전 이기면 래더 게이트로 다음 지역이 열려.",
 		"일단 동쪽 길 막고 있는 광산 수습생한테 가 보자.",
+		"아, 참! 우리 아기 사자 아홉 마리가 래더 여기저기서 길을 잃었거든. 모험하다 마주치면 집으로 보내 줘!",
 		"박자가 밀린다 싶으면 마을 조율 단말기에서 플레이테스트 돌려 봐.",
 		"저장은 X 눌러서 메뉴 열면 되고, 챕터 깰 때마다 자동저장도 돼.",
 	], Cast.color_of("lion"), "lion", "silence")
@@ -65,7 +68,12 @@ func cub_home() -> void:
 	var found := cubs_found()
 	var paid := GameState.get_var("cubs_rewarded")
 	if found <= paid:
-		await say("cub", ["집이 최고야! 사돌단 만세!"])
+		if GameState.won("b12"):
+			await say("cub", ["{player} 덕분에 래더가 다시 열렸대! 우리도 이제 사돌단 정식 단원이야!"])
+		elif found == CUBS.size():
+			await say("cub", ["아홉 마리 전부 모였어! 집이 최고야, 사돌단 만세!"])
+		else:
+			await say("cub", ["집이 최고야! 아직 못 돌아온 친구들도 찾아 줘! (%d / %d)" % [found, CUBS.size()]])
 		return
 	await say("cub", ["데려다줘서 고마워! 이거, 우리가 모은 거야."])
 	GameState.set_var("cubs_rewarded", found)

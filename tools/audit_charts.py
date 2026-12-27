@@ -172,7 +172,7 @@ def audit_all() -> int:
     header = (
         f"{'ID':9s} {'Tier':9s} {'Style':11s} {'Tgt':>4s} {'Avg':>5s} {'Pk':>2s} "
         f"{'Notes':>5s} {'LN':>4s} {'LN%':>5s} {'1stMs':>5s} {'Aud0':>5s} "
-        f"{'Op10':>5s} {'Med4s':>5s} {'MinAct':>6s} {'Motif%':>6s} {'L%':>4s} {'Status'}"
+        f"{'Op10':>5s} {'Med4s':>5s} {'MinAct':>6s} {'Motif%':>6s} {'rRMS':>5s} {'MinG':>4s} {'SHH':>3s} {'L%':>4s} {'Status'}"
     )
     print(header)
     print("-" * len(header))
@@ -216,9 +216,9 @@ def audit_all() -> int:
                     win.popleft()
                 win.append(t)
                 peak = max(peak, len(win))
+            if peak > tr["peak"]:
+                errs.append(f"Peak NPS exceeds cap: {peak} > {tr['peak']}")
             if sid in ("b01", "b12"):
-                if peak > tr["peak"]:
-                    errs.append(f"Peak NPS exceeds cap: {peak} > {tr['peak']}")
                 if any(tail >= dur * 1000 for _, _, tail in notes):
                     errs.append("Notes extend beyond the audio")
                 step = 60000 / float(tr["bpm"]) / 8
@@ -228,17 +228,56 @@ def audit_all() -> int:
             # Opening 10s NPS starting from first audible audio
             op10 = sum(1 for t, _, _ in notes if aud0 - 100 <= t < aud0 + 9900) / 10.0
 
-            # Active 4s sliding windows (step 2s) where window mean RMS >= 0.30 of song p90
+            # Active 4s sliding windows (step 2s) + audio-RMS vs chart-NPS correlation (rRMS)
             act_wins = []
+            rms_w = []
+            nps_w = []
             for t0 in range(aud0, int(dur * 1000) - 4500, 2000):
                 lo = int(np.searchsorted(feat["times_ms"], t0))
                 hi = int(np.searchsorted(feat["times_ms"], t0 + 4000))
                 w_rms = float(np.mean(feat["rms"][lo:hi])) if hi > lo else 0.0
+                cnt = sum(1 for t, _, _ in notes if t0 <= t < t0 + 4000) / 4.0
+                if hi > lo:
+                    rms_w.append(w_rms)
+                    nps_w.append(cnt)
                 if w_rms >= 0.30:
-                    cnt = sum(1 for t, _, _ in notes if t0 <= t < t0 + 4000) / 4.0
                     act_wins.append(cnt)
             med4s = float(np.median(act_wins)) if act_wins else avg_nps
             min_act = min(act_wins) if act_wins else avg_nps
+            r_rms = (
+                float(np.corrcoef(rms_w, nps_w)[0, 1])
+                if len(rms_w) > 2 and np.std(rms_w) > 1e-6 and np.std(nps_w) > 1e-6
+                else 0.0
+            )
+            if r_rms < 0.35:
+                errs.append(f"Low audio-energy correlation rRMS={r_rms:.2f} < 0.35")
+
+            # Compute min_same_lane_ms and same-hand hold overlap count (SHHld)
+            last_t = [-100000] * 4
+            min_same_lane_ms = 999999
+            rows_by_t: dict[int, list[tuple[int, int]]] = {}
+            for t, l, tail in notes:
+                rows_by_t.setdefault(t, []).append((l, tail))
+                if last_t[l] >= 0:
+                    min_same_lane_ms = min(min_same_lane_ms, t - last_t[l])
+                last_t[l] = t
+            if min_same_lane_ms == 999999:
+                min_same_lane_ms = 0
+            hold_end = [-100000] * 4
+            shh = 0
+            for t in sorted(rows_by_t):
+                row = rows_by_t[t]
+                for l, _tail in row:
+                    if t < hold_end[l ^ 1]:
+                        shh += 1
+                for l, tail in row:
+                    if tail > t:
+                        hold_end[l] = max(hold_end[l], tail)
+
+            if sid in ("b08", "b09", "b10", "b11") and min_same_lane_ms < 95:
+                errs.append(f"Unintentional sub-95ms same-lane repeat: {min_same_lane_ms}ms < 95ms")
+            if sid == "b08" and shh > 0:
+                errs.append(f"b08 same-hand hold tap conflicts: SHHld={shh} > 0")
 
             rep_b, tot_b, motif_pct = compute_motif_repetition(notes, bpm, offset)
 
@@ -282,6 +321,8 @@ def audit_all() -> int:
             if sid in ("b02", "b03", "b04", "b05", "b06", "b07", "b08", "luna_spar"):
                 if ln_pct < 3.0 or ln_pct > 32.0:
                     errs.append(f"Pre-Reta LN% out of natural musical range: {ln_pct:.1f}%")
+                if sid == "b06" and ln_pct < 16.0:
+                    errs.append(f"b06 ln_tech LN% too low: {ln_pct:.1f}% < 16.0%")
                 if consec_ln > 0:
                     errs.append(f"Consecutive same-lane LN->LN found: {consec_ln}")
             elif sid in ("b09", "b10", "b11", "b12"):
@@ -297,7 +338,7 @@ def audit_all() -> int:
             print(
                 f"{sid:9s} {tr['tier']:9s} {tr['style']:11s} {tr['nps']:4.1f} {avg_nps:5.1f} {peak:2d} "
                 f"{len(notes):5d} {ln_cnt:4d} {ln_pct:5.1f} {first_t:5d} {aud0:5d} "
-                f"{op10:5.1f} {med4s:5.1f} {min_act:6.1f} {motif_pct:5.1f}% {left_pct:4.0f} {status}"
+                f"{op10:5.1f} {med4s:5.1f} {min_act:6.1f} {motif_pct:5.1f}% {r_rms:5.2f} {min_same_lane_ms:4d} {shh:3d} {left_pct:4.0f} {status}"
             )
 
     print("\n--- Extra Read-Only Chart Integrity Checks ---")

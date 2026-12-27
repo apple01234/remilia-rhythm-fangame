@@ -33,6 +33,8 @@ var script_obj: MapScript
 var rows: Array = []
 var marks: Dictionary = {} # 표시 문자 -> [Vector2i, ...]
 
+static var _objective_hud_hidden := false
+
 var _cam_profile: Dictionary = {}
 var _cam_base_zoom := 1.7
 var _look_ahead_px := 10.0
@@ -43,6 +45,11 @@ var _shake_duration := 0.0
 var _rumble_timer := 0.0
 var _fx_layer: CanvasLayer
 var _fx_overlay: Control
+var _obj_layer: CanvasLayer = null
+var _obj_panel: PanelContainer = null
+var _obj_badge: Label = null
+var _obj_label: Label = null
+var _last_objective := ""
 var _pcam_host: Node = null
 var _pcam_main: Node2D = null
 var _pcam_focus: Node2D = null
@@ -105,9 +112,20 @@ func _exit_tree() -> void:
 		GameState.skin_changed.disconnect(_sync_player_skin_light)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.is_echo():
+		var code: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+		if code == KEY_TAB and map_id != "prologue" and not Dialogue.is_open and not Cutscene.is_playing and not Game.busy:
+			_objective_hud_hidden = not _objective_hud_hidden
+			_update_objective_hud()
+			Game.play_sfx("cursor", -6.0)
+			get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	_fx_clock += delta
 	_tick_lit_lights(delta)
+	_update_objective_hud()
 	# 플레이어 시선 방향으로 부드럽게 선행 카메라 오프셋 이동
 	var target_look := Vector2(player.facing) * _look_ahead_px
 	if Dialogue.is_open:
@@ -401,6 +419,13 @@ func _place_object_sprite(cell: Vector2i, obj_key: String) -> void:
 
 
 func _map_camera_profile(id: String) -> Dictionary:
+	# 가래떡 신전: 따뜻한 황금빛 신전 조명 + 향연/등불 먼지
+	if id == "noodle_temple":
+		return {
+			"zoom": 1.88, "smooth": 6.5, "look_ahead": 16.0,
+			"tint": Color(1.06, 0.96, 0.82), "ambient": Color(0.68, 0.58, 0.44), "player_light": 0.68,
+			"vignette": 0.34, "fx": "incense", "entry_zoom": 0.22, "rumble": 0.0,
+		}
 	# 실내 공간: 아늑한 근접 줌 + 따뜻한 조명
 	if id in ["lion_house", "roulette_shop", "market_hall", "market_warehouse"]:
 		return {
@@ -464,6 +489,13 @@ func _map_camera_profile(id: String) -> Dictionary:
 			"tint": Color(1.02, 0.96, 1.04), "ambient": Color(0.68, 0.62, 0.74), "player_light": 0.45,
 			"vignette": 0.30, "fx": "spotlight", "entry_zoom": 0.20, "rumble": 0.0,
 		}
+	# 얼음 동굴: 야외 눈발이 아닌 어둡고 차가운 빙결 동굴 + 수정 반짝임
+	if id == "snow_cave":
+		return {
+			"zoom": 1.82, "smooth": 6.5, "look_ahead": 18.0,
+			"tint": Color(0.84, 0.92, 1.06), "ambient": Color(0.56, 0.66, 0.80), "player_light": 0.74,
+			"vignette": 0.34, "fx": "crystal", "entry_zoom": 0.0, "rumble": 0.0,
+		}
 	# 설원 & 빙결 무대
 	if id == "ice_stage":
 		return {
@@ -498,10 +530,14 @@ func _map_camera_profile(id: String) -> Dictionary:
 			"vignette": 0.34, "fx": "embers", "entry_zoom": 0.24, "rumble": 0.0,
 		}
 	if id.begins_with("tower"):
+		var floor_num := clampi(int(id.trim_prefix("tower_")), 1, 5)
+		var t := float(floor_num - 1) / 4.0
 		return {
 			"zoom": 1.76, "smooth": 7.0, "look_ahead": 18.0,
-			"tint": Color(0.96, 0.94, 1.02), "ambient": Color(0.68, 0.65, 0.76), "player_light": 0.60,
-			"vignette": 0.26, "fx": "dust", "entry_zoom": 0.0, "rumble": 0.0,
+			"tint": Color(lerpf(0.95, 0.99, t), lerpf(0.96, 0.90, t), lerpf(1.03, 1.07, t)),
+			"ambient": Color(lerpf(0.70, 0.62, t), lerpf(0.68, 0.56, t), lerpf(0.78, 0.76, t)),
+			"player_light": lerpf(0.56, 0.66, t),
+			"vignette": lerpf(0.24, 0.32, t), "fx": "dust", "entry_zoom": 0.0, "rumble": 0.0,
 		}
 	# 사돌 마을 및 기본 야외
 	return {
@@ -541,7 +577,75 @@ func _setup_camera_and_fx() -> void:
 	_fx_overlay.setup(String(_cam_profile.get("fx", "")), float(_cam_profile.get("vignette", 0.15)))
 	_fx_layer.add_child(_fx_overlay)
 
+	_setup_objective_hud()
 	_connect_settings()
+
+
+func _setup_objective_hud() -> void:
+	_obj_layer = CanvasLayer.new()
+	_obj_layer.name = "FieldObjectiveHud"
+	_obj_layer.layer = 12
+	add_child(_obj_layer)
+
+	_obj_panel = PanelContainer.new()
+	_obj_panel.position = Vector2(14, 14)
+	_obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := ArcadeTheme.make_pixel_box(Color(ArcadeTheme.BASE, 0.86), ArcadeTheme.BORDER, 2)
+	box.content_margin_left = 10
+	box.content_margin_right = 12
+	box.content_margin_top = 5
+	box.content_margin_bottom = 5
+	_obj_panel.add_theme_stylebox_override("panel", box)
+	_obj_layer.add_child(_obj_panel)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	_obj_panel.add_child(row)
+
+	_obj_badge = Label.new()
+	_obj_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_badge.add_theme_font_size_override("font_size", 13)
+	_obj_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_obj_badge)
+
+	_obj_label = Label.new()
+	_obj_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_label.add_theme_font_size_override("font_size", 14)
+	_obj_label.add_theme_color_override("font_color", ArcadeTheme.INK)
+	_obj_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_obj_label.clip_text = true
+	_obj_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_obj_label)
+
+	_update_objective_hud()
+
+
+func _update_objective_hud() -> void:
+	if _obj_panel == null:
+		return
+	var show_pill: bool = not _objective_hud_hidden and map_id != "prologue" and not Dialogue.is_open and not Cutscene.is_playing and not Game.busy
+	_obj_panel.visible = show_pill
+	if not show_pill:
+		return
+	var obj_text := World.objective()
+	if obj_text == _last_objective:
+		return
+	_last_objective = obj_text
+	var has_main := not World.next_objective().is_empty()
+	_obj_badge.text = "목표" if has_main else "완료"
+	var stamp := ArcadeTheme.make_stamp(ArcadeTheme.CRIMSON if has_main else ArcadeTheme.MINT)
+	stamp.content_margin_left = 6
+	stamp.content_margin_right = 6
+	stamp.content_margin_top = 2
+	stamp.content_margin_bottom = 2
+	_obj_badge.add_theme_stylebox_override("normal", stamp)
+	_obj_badge.add_theme_color_override("font_color", ArcadeTheme.GOLD if has_main else ArcadeTheme.BASE)
+	_obj_label.text = obj_text
+	var font: Font = _obj_label.get_theme_font("font")
+	var text_w := font.get_string_size(obj_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if font != null else float(obj_text.length() * 14)
+	_obj_label.custom_minimum_size = Vector2(clampf(ceilf(text_w) + 6.0, 96.0, 410.0), 20.0)
+	_obj_panel.reset_size()
 
 
 func _connect_settings() -> void:
@@ -572,6 +676,9 @@ func _apply_post_fx() -> void:
 	_fx_overlay.set_vignette(vignette * 0.25 if _post_fx.has("vignette") else vignette)
 	_rebuild_lit_lighting()
 	_rebuild_liquid_water()
+	for child in actors.get_children():
+		if child is Actor and not child.is_queued_for_deletion():
+			child.sync_animation_state()
 
 
 func _clear_lit_lighting() -> void:
@@ -619,7 +726,7 @@ func _rebuild_lit_lighting() -> void:
 			player, Vector2(0, -6), skin_col, p_energy, 270.0, 1.65)
 		PluginBridge.set_prop(_lit_player_light, "height", 44.0)
 
-	# 맵 타일 광원 (가로등 L, 동굴/광산 수정 *)
+	# 맵 타일 광원 (가로등 L, 동굴/광산 수정 *, 가래떡 신전 등불 *)
 	var light_budget := 0
 	for y in rows.size():
 		for x in rows[y].length():
@@ -633,7 +740,14 @@ func _rebuild_lit_lighting() -> void:
 				if l:
 					_lit_dynamic_lights.append([l, null, 0.95, float(x * 7 + y * 13), "lamp"])
 					light_budget += 1
-			elif ch == "*" and (map_id.begins_with("cave") or map_id.begins_with("mine") or map_id == "ice_stage"):
+			elif ch == "*" and map_id == "noodle_temple":
+				var nl := PluginBridge.spawn_point_light(
+					_lit_root, cell_to_pos(Vector2i(x, y)),
+					Color(1.0, 0.78, 0.38), 0.86, 195.0, 1.2)
+				if nl:
+					_lit_dynamic_lights.append([nl, null, 0.86, float(x * 5 + y * 11), "lamp"])
+					light_budget += 1
+			elif ch == "*" and (map_id.begins_with("cave") or map_id.begins_with("mine") or map_id in ["ice_stage", "snow_cave"]):
 				var c := PluginBridge.spawn_point_light(
 					_lit_root, cell_to_pos(Vector2i(x, y)),
 					Color(0.42, 0.82, 1.0), 0.72, 170.0, 1.3)
@@ -671,13 +785,16 @@ func _rebuild_lit_lighting() -> void:
 					_lit_dynamic_lights.append([sl, a, 0.65, float(a.cell.x + a.cell.y), "sparkle"])
 
 	# 보스/결전 무대 스포트라이트
-	if map_id in ["prologue", "throne", "arena", "ice_stage", "mine_boss", "cave_boss", "tower_top"] and marks.has("1"):
-		var boss_pos := cell_to_pos(marks["1"][0])
-		var spot_col := Color(1.0, 0.35, 0.45) if map_id in ["prologue", "throne"] else (
-			Color(0.55, 0.88, 1.0) if map_id in ["ice_stage", "cave_boss"] else Color(1.0, 0.86, 0.52))
-		var bl := PluginBridge.spawn_point_light(_lit_root, boss_pos + Vector2(0, -12), spot_col, 1.2, 300.0, 1.05)
-		if bl:
-			_lit_dynamic_lights.append([bl, null, 1.2, 1.7, "boss"])
+	if map_id in ["prologue", "throne", "arena", "ice_stage", "mine_boss", "cave_boss", "tower_top", "highway_3", "highway_4", "lake_dock", "market_hall", "noodle_temple"]:
+		var spot_mark := "?" if (map_id == "highway_4" and marks.has("?")) else "1"
+		if marks.has(spot_mark):
+			var boss_pos := cell_to_pos(marks[spot_mark][0])
+			var spot_col := Color(1.0, 0.35, 0.45) if map_id in ["prologue", "throne"] else (
+				Color(0.55, 0.88, 1.0) if map_id in ["ice_stage", "cave_boss", "lake_dock"] else (
+					Color(1.0, 0.80, 0.40) if map_id == "noodle_temple" else Color(1.0, 0.86, 0.52)))
+			var bl := PluginBridge.spawn_point_light(_lit_root, boss_pos + Vector2(0, -12), spot_col, 1.2, 300.0, 1.05)
+			if bl:
+				_lit_dynamic_lights.append([bl, null, 1.2, 1.7, "boss"])
 
 
 ## 래더 게이트 조명. 보스를 이긴 뒤 새로 열린 게이트에도 붙인다
@@ -839,6 +956,23 @@ func _setup_phantom_camera(lim_l: int, lim_t: int, lim_r: int, lim_b: int) -> vo
 
 func _post_fx_profile(id: String) -> Dictionary:
 	# 필드 스크롤 최적화: 지역당 최대 2패스(ColorGrade + Bloom)로 압축 (비네트는 _FieldAtmosphere 담당)
+	if id == "noodle_temple":
+		return {
+			"bloom": 0.22, "bloom_threshold": 0.82,
+			"grade": {"exposure": 1.03, "contrast": 1.07, "saturation": 1.08, "tint": Color(1.08, 0.97, 0.84)},
+		}
+	if id == "snow_cave":
+		return {
+			"bloom": 0.20, "bloom_threshold": 0.84,
+			"grade": {"exposure": 1.01, "contrast": 1.08, "saturation": 1.06, "tint": Color(0.88, 0.96, 1.09)},
+		}
+	if id in ["lion_house", "roulette_shop", "market_hall", "market_warehouse"]:
+		var warm := Color(1.06, 1.00, 0.92) if id in ["lion_house", "market_hall"] else Color(1.02, 0.97, 0.94)
+		return {
+			"bloom": 0.16 if id in ["roulette_shop", "market_hall"] else 0.12,
+			"bloom_threshold": 0.86,
+			"grade": {"exposure": 1.03, "contrast": 1.05, "saturation": 1.04, "tint": warm},
+		}
 	if id in ["prologue", "throne"]:
 		return {
 			"bloom": 0.24, "bloom_threshold": 0.82,
@@ -868,6 +1002,19 @@ func _post_fx_profile(id: String) -> Dictionary:
 		return {
 			"bloom": 0.10, "bloom_threshold": 0.90,
 			"grade": {"exposure": 1.01, "contrast": 1.04, "saturation": 1.04, "tint": Color(0.95, 0.99, 1.05)},
+		}
+	if id.begins_with("tower_") and id != "tower_top":
+		var floor_num := clampi(int(id.trim_prefix("tower_")), 1, 5)
+		var t := float(floor_num - 1) / 4.0
+		return {
+			"bloom": lerpf(0.15, 0.21, t),
+			"bloom_threshold": lerpf(0.87, 0.83, t),
+			"grade": {
+				"exposure": lerpf(1.02, 1.00, t),
+				"contrast": lerpf(1.04, 1.08, t),
+				"saturation": lerpf(1.03, 1.08, t),
+				"tint": Color(lerpf(0.95, 1.01, t), lerpf(0.97, 0.91, t), lerpf(1.05, 1.10, t)),
+			},
 		}
 	if id in ["arena", "ice_stage", "tower_top"]:
 		return {
@@ -977,6 +1124,7 @@ class _FieldAtmosphere extends Control:
 				"embers": count = 18
 				"fireflies": count = 16
 				"crystal": count = 14
+				"incense": count = 14
 				"wind": count = 12
 				"leaves": count = 10
 				"dust": count = 12
@@ -1012,6 +1160,9 @@ class _FieldAtmosphere extends Control:
 				"embers":
 					p["x"] = fposmod(float(p["x"]) + sin(_time * 2.0 + float(p["p"])) * 18.0 * dt, 1280.0)
 					p["y"] = fposmod(float(p["y"]) - float(p["v"]) * 0.85 * dt, 720.0)
+				"incense":
+					p["x"] = fposmod(float(p["x"]) + sin(_time * 1.4 + float(p["p"])) * 12.0 * dt, 1280.0)
+					p["y"] = fposmod(float(p["y"]) - float(p["v"]) * 0.42 * dt, 720.0)
 				"fireflies", "crystal":
 					p["x"] = fposmod(float(p["x"]) + cos(_time * 1.1 + float(p["p"])) * 14.0 * dt, 1280.0)
 					p["y"] = fposmod(float(p["y"]) + sin(_time * 1.3 + float(p["p"])) * 12.0 * dt, 720.0)
@@ -1062,6 +1213,8 @@ class _FieldAtmosphere extends Control:
 					draw_rect(Rect2(pos, Vector2(sz, sz)), Color(0.94, 0.97, 1.0, 0.72))
 				"embers":
 					draw_rect(Rect2(pos, Vector2(sz, sz)), Color(1.0, 0.32 + 0.35 * blink, 0.28, 0.45 + 0.4 * blink))
+				"incense":
+					draw_rect(Rect2(pos, Vector2(sz, sz)), Color(1.0, 0.82, 0.44, 0.20 + 0.36 * blink))
 				"fireflies":
 					draw_rect(Rect2(pos, Vector2(sz, sz)), Color(0.75, 1.0, 0.65, 0.25 + 0.55 * blink))
 				"crystal":

@@ -13,6 +13,37 @@ const CRIMSON := Color("#d9384a")
 const RED := Color("#ff6370")
 const GOLD := Color("#ffcf76")
 const MINT := Color("#61e5bd")
+const CYAN := Color("#42e5ff")
+
+const MEDAL_NONE := 0
+const MEDAL_AUTO := 1
+const MEDAL_CLEAR := 2
+const MEDAL_S := 3
+const MEDAL_FC := 4
+const MEDAL_PP := 5
+
+
+static func rank_of(rate: float) -> String:
+	for r in [[99.0, "S+"], [97.0, "S"], [93.0, "A"], [85.0, "B"], [75.0, "C"]]:
+		if rate >= r[0]:
+			return r[1]
+	return "D"
+
+
+static func medal_meta(medal: int) -> Dictionary:
+	match medal:
+		MEDAL_AUTO:
+			return {"short": "AUTO", "name": "AUTO 클리어", "color": INK_MUTED, "bg": SURFACE_ALT}
+		MEDAL_CLEAR:
+			return {"short": "CLR", "name": "클리어", "color": MINT, "bg": Color("#13332c")}
+		MEDAL_S:
+			return {"short": "S", "name": "S 랭크", "color": GOLD, "bg": Color("#382b12")}
+		MEDAL_FC:
+			return {"short": "FC", "name": "FULL COMBO", "color": CYAN, "bg": Color("#0f2e3b")}
+		MEDAL_PP:
+			return {"short": "PP", "name": "PERFECT PLAY", "color": GOLD, "bg": CRIMSON}
+		_:
+			return {"short": "-", "name": "미클리어", "color": INK_MUTED, "bg": BASE}
 
 
 static func make_pixel_box(bg := SURFACE, border := BORDER, border_px := 2) -> StyleBoxFlat:

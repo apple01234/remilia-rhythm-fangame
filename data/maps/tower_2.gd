@@ -40,7 +40,28 @@ func setup() -> void:
 	else:
 		boulder(at("3"))
 		boulder(at("4"))
-	sign_post(at(";"), ["바위는 당길 수 없다. 미는 방향을 잘 생각하라.", "막히면 아래층에 내려갔다 오면 바위가 제자리로 돌아간다."])
+	spawn("sign", at(";"), {"on_interact": read_sign})
+
+
+func read_sign() -> void:
+	await narrate([
+		"마스터의 탑 제2시련 — 배치와 수읽기",
+		"바위는 당길 수 없다. 코드잭 배치를 미리 읽듯 미는 방향을 먼저 계산하라.",
+	])
+	if flag("tower2_gate"):
+		return
+	if await ask("system", "바위가 막혔다면 제자리로 되돌릴까?", ["닫기", "바위 제자리로 되돌리기"]) == 1:
+		var init_cells: Array[Vector2i] = [at("3"), at("4")]
+		var idx := 0
+		for a in field.actors.get_children():
+			if a is Actor and a.kind == "boulder" and idx < init_cells.size():
+				a.cell = init_cells[idx]
+				idx += 1
+		if Field.pos_to_cell(field.player.position) in init_cells:
+			field.player.reset_to(at("{"), Vector2i.UP)
+		_redraw_all()
+		Game.play_sfx("puzzle_ok", -3.0)
+		Dialogue.toast("바위를 제자리로 되돌렸다!")
 
 
 func on_boulder_moved() -> void:

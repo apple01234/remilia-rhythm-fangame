@@ -40,14 +40,23 @@ func setup() -> void:
 		place_boss_gate()
 
 
+func on_enter() -> void:
+	set_flag("reached_throne")
+
+
 func talk_remilia() -> void:
 	if not GameState.won("b12"):
 		await final_battle()
 		return
 	await say("remilia", [
-		"또 왔네? 한 판 더 할까?",
-		"스칼렛 성은 언제든 열려 있어. 다시 도전하고 싶으면 언제든 올라와!",
+		"또 왔네, {player}? 스칼렛 성은 언제든 열려 있어.",
+		"그랜드 마스터한테 저격 한 판 신청해도 되지? RE; OVER ME, 다시 쳐 볼래?",
 	])
+	if await ask("remilia", "왕좌에서 다시 한 판 붙어 볼래?", ["그만둔다", "다시 한 판! (Repsilon)"]) == 1:
+		await say("remilia", ["좋아, 그 말 기다렸어! 이번엔 안 봐줄 거니까 각오해!"])
+		if await battle("b12"):
+			Game.autosave()
+			await say("remilia", ["크으, 역시 진짜배기네! 언제든 또 올라와, 한 판 더 하자!"])
 
 
 func final_battle() -> void:

@@ -38,12 +38,18 @@ func setup() -> void:
 
 
 func talk_foreman() -> void:
+	if GameState.won("b12"):
+		await say("foreman", [
+			"허, {player}! 스칼렛 성의 REMILIA까지 뚫고 돌아왔다고?",
+			"래더가 다시 열렸다는 소식에 광부 녀석들이 곡괭이 내려놓고 4키 연습하고 있어. 잘해 줬다, 신입!",
+		])
+		return
 	if GameState.won("b03"):
 		await say("foreman", ["구릿빛 고속도로는 래더 게이트로 가면 된다.", "거긴 교통사고가 잦은 곳이야. 차 조심하고."])
 		return
 	await say("foreman", [
 		"수습생을 이기고 여기까지 왔다고?",
-		"헬멧부터 써라. 여긴 대충 눌러서 넘어갈 수 있는 데가 아냐.",
+		"헬멧부터 써라. 여긴 묵직한 동시치기(점프스트림)와 '채굴 압력'을 견뎌야 통과하는 곳이다.",
 		"Iron 승급전이다. 녹슬었다고 무시하지 마라!",
 	])
 	if await ask("foreman", "승급전을 시작할까?", ["시작!", "준비하고 올게요"]) != 0:

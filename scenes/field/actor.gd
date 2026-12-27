@@ -4,6 +4,13 @@ extends Node2D
 ## 맵 스크립트(MapScript)의 도우미 함수로 만든다. 동작은 Callable로 넣는다.
 ##   on_interact: 플레이어가 바라보고 Z   on_step: 플레이어가 이 칸에 들어옴   on_bump: 막혀서 부딪힘
 
+const IDLE_BOB_IDS := [
+	"remilia", "lion", "luna", "trainee",
+	"foreman", "wrecker", "fisher", "guild", "champ",
+	"icedj", "magician", "keeper", "noodle_master",
+	"dealer", "merchant", "arena_host",
+]
+
 var kind := "person"
 var cell := Vector2i.ZERO:
 	set(v):
@@ -12,13 +19,18 @@ var cell := Vector2i.ZERO:
 var facing := Vector2i.DOWN
 var look: Dictionary = {}
 var solid := true
-var data: Dictionary = {}
+var data: Dictionary = {}:
+	set(v):
+		data = v
+		if is_inside_tree():
+			sync_animation_state()
 var on_interact: Callable
 var on_step: Callable
 var on_bump: Callable
 
 var _time := 0.0
 var _redraw_acc := 0.0
+var _idle_phase := 0.0
 var _portal_ring: Node2D = null
 
 
@@ -26,14 +38,50 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	use_parent_material = true
 	add_to_group("actors")
+	_idle_phase = float((cell.x * 37 + cell.y * 19) % 62) * 0.1
 	if kind == "portal" and PluginBridge.has_vector_shapes():
 		_portal_ring = PluginBridge.spawn_vector_ellipse(
 			self, Vector2.ZERO, Vector2(46, 46),
 			Color(0.95, 0.18, 0.36, 0.18), Color(1.0, 0.78, 0.38, 0.85), 2.5)
 		if _portal_ring:
 			_portal_ring.z_index = -1
-	if not (kind in ["car", "pad", "portal", "sparkle", "crystal"]):
-		set_process(false)
+	sync_animation_state()
+	call_deferred("sync_animation_state")
+
+
+func _mark_glyph() -> String:
+	var m: Variant = data.get("mark", false)
+	if m is bool:
+		return "!" if m else ""
+	if m is String:
+		var s := String(m)
+		if s == "main":
+			return "!"
+		if s == "side":
+			return "★"
+		return s
+	return ""
+
+
+func _is_idle_bob_person() -> bool:
+	return kind == "person" and String(data.get("id", "")) in IDLE_BOB_IDS
+
+
+func _has_person_motion() -> bool:
+	if GameState.post_fx_mode == GameState.POST_FX_OFF:
+		return false
+	return _is_idle_bob_person() or _mark_glyph() != ""
+
+
+func sync_animation_state() -> void:
+	if kind in ["car", "pad", "portal", "sparkle", "crystal"]:
+		set_process(true)
+		return
+	if kind == "person":
+		set_process(_has_person_motion())
+		queue_redraw()
+		return
+	set_process(false)
 
 
 ## 지금 이 칸을 막고 있는지 (상태에 따라 바뀌는 문, 블록 포함)
@@ -66,6 +114,16 @@ func _process(delta: float) -> void:
 				_portal_ring.scale = Vector2(pulse, pulse)
 				_portal_ring.rotation = _time * 0.7
 			queue_redraw()
+		"person":
+			if not _has_person_motion():
+				set_process(false)
+				queue_redraw()
+				return
+			_redraw_acc += delta
+			if _redraw_acc < 0.05:
+				return
+			_redraw_acc = 0.0
+			queue_redraw()
 
 
 func _move_car(delta: float) -> void:
@@ -89,14 +147,33 @@ func pad_target() -> Vector2i:
 	return targets[int(_time / data["period"]) % targets.size()]
 
 
+func _draw_overhead_mark(glyph: String, fx_on: bool) -> void:
+	var bob := roundf(sin(_time * 4.2 + _idle_phase) * 2.5) if fx_on else 0.0
+	var my := -50.0 - bob
+	var is_main := glyph == "!"
+	var box := Rect2(-10, my - 13, 20, 20)
+	draw_rect(Rect2(box.position + Vector2(2, 2), box.size), ArcadeTheme.BG_SHADOW)
+	if is_main:
+		draw_rect(box, ArcadeTheme.CRIMSON)
+		draw_rect(box, ArcadeTheme.GOLD, false, 2.0)
+		draw_string(ThemeDB.fallback_font, Vector2(-10, my + 3), "!", HORIZONTAL_ALIGNMENT_CENTER, 20, 18, ArcadeTheme.GOLD)
+	else:
+		draw_rect(box, ArcadeTheme.BASE)
+		draw_rect(box, ArcadeTheme.MINT, false, 2.0)
+		draw_string(ThemeDB.fallback_font, Vector2(-10, my + 3), glyph, HORIZONTAL_ALIGNMENT_CENTER, 20, 16, ArcadeTheme.MINT)
+
+
 func _draw() -> void:
 	match kind:
 		"person":
 			var pid: String = data.get("id", "")
-			if pid == "" or not ArcadeTheme.draw_field_sprite(self, pid, facing):
-				Cast.draw_person(self, look, facing)
-			if data.get("mark", false):
-				draw_string(ThemeDB.fallback_font, Vector2(-5, -44), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.YELLOW)
+			var fx_on := GameState.post_fx_mode != GameState.POST_FX_OFF
+			var idle_bob := roundf((0.5 + 0.5 * sin(_time * 2.8 + _idle_phase)) * 2.0) if (fx_on and _is_idle_bob_person()) else 0.0
+			if pid == "" or not ArcadeTheme.draw_field_sprite(self, pid, facing, idle_bob):
+				Cast.draw_person(self, look, facing, 1.0, idle_bob)
+			var glyph := _mark_glyph()
+			if glyph != "":
+				_draw_overhead_mark(glyph, fx_on)
 		"sign":
 			var stex := ArcadeTheme.sprite("sprites", "prop_sign")
 			if stex:

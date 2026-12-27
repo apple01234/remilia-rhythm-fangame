@@ -40,12 +40,17 @@ func setup() -> void:
 		"목표 정확도 88%를 넘기면 통과. 손가락 쥐 나기 전에 숨 골라라.",
 	])
 	person("combo_sage", at("2"), talk_disciple, Vector2i.RIGHT)
-	person("noodle_master", at("1"), talk_master, Vector2i.DOWN, not GameState.won("b13"))
+	var master := person("noodle_master", at("1"), talk_master, Vector2i.DOWN)
+	if not GameState.won("b13"):
+		master.data["mark"] = "★"
 	if GameState.won("b13"):
 		place_boss_gate()
 
 
 func talk_disciple() -> void:
+	if GameState.won("b12") and GameState.won("b13"):
+		await say("combo_sage", ["쌀노트의 정점 Repsilon에 가래떡 신전까지 정복하다니... {player}, 넌 진짜 4키의 달인이야."])
+		return
 	if GameState.won("b13"):
 		await say("combo_sage", ["아니 {player}, 그 가래떡 뭉치를 씹지도 않고 삼켜 버리다니...", "이제 손가락에 떡 반죽 냄새 배었겠네. 대단하다."])
 		return
@@ -58,11 +63,17 @@ func talk_disciple() -> void:
 
 func talk_master() -> void:
 	if GameState.won("b13"):
-		await say("noodle_master", [
-			"허허... {player}, 네 손가락은 참 쫄깃하구나.",
-			"또 가래떡 맛보고 싶으면 언제든 덤벼. 이 신전 떡은 안 식는다.",
-		])
-		if await ask("noodle_master", "가래떡 한 판 더 뽑아 볼까?", ["좋아, 다시!", "오늘은 그만"]) == 0:
+		if GameState.won("b12"):
+			await say("noodle_master", [
+				"크하하! 스칼렛 성의 REMILIA까지 뚫고 다시 찾아왔구나, {player}!",
+				"어제는 REMILIA 녀석도 야식으로 떡 한 줄 몰래 뜯어 가더구먼. 자, 그랜드 마스터 손맛으로 한 판 더 뽑아 볼 텐가?",
+			])
+		else:
+			await say("noodle_master", [
+				"허허... {player}, 네 손가락은 참 쫄깃하구나.",
+				"또 가래떡 맛보고 싶으면 언제든 덤벼. 이 신전 떡은 안 식는다.",
+			])
+		if await ask("noodle_master", "가래떡 한 판 더 뽑아 볼까?", ["오늘은 그만", "좋아, 다시! (Reta LN)"]) == 1:
 			if await battle("b13"):
 				Game.autosave()
 		return
@@ -78,6 +89,7 @@ func talk_master() -> void:
 		return
 	if not await battle("b13"):
 		return
+	unmark("noodle_master")
 	await say("noodle_master", [
 		"크하! 내 평생 이렇게 깔끔하게 떡을 썰어 버리는 녀석은 처음 봤다!",
 		"이제 가래떡 장인 칭호는 네 거다, {player}. 이거 챙겨 가!",

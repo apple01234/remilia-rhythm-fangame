@@ -37,6 +37,12 @@ func setup() -> void:
 
 
 func talk_dj() -> void:
+	if GameState.won("b12"):
+		await say("icedj", [
+			"Yo, 그랜드 마스터 {player}! 스칼렛 성까지 뚫고 나니까 설원 플로어가 아예 핫해졌어!",
+			"래더 다시 열렸으니 기념으로 200 BPM 리믹스 세트 하나 준비해 뒀지. 언제든 놀러 와!",
+		])
+		return
 	if GameState.won("b09"):
 		await say("icedj", [
 			"아직도 손끝에 열기 안 식었네, {player}.",

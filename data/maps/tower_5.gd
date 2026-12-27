@@ -40,15 +40,27 @@ func setup() -> void:
 		var cell: Vector2i = c
 		_notes[cell] = note(cell, "♪", func(): await step_note(cell))
 		_notes[cell].data["lit"] = flag("tower5_gate")
-	sign_post(at(";"), ["\"콤보 계단\"", "\"모든 노트를 한 번씩. 같은 노트를 두 번 밟으면 콤보가 끊긴다\""])
-	talker("combo_sage", at("4"), [
-		"콤보란 끊기지 않는 것. 한 번 밟은 노트는 다시 밟지 말게.",
-		"입구에서 시작해, 모든 노트를 딱 한 번씩 밟아야 문이 열리지.",
-		"힌트를 주자면... 처음엔 왼쪽으로 가게. 기둥 사이는 지그재그로.",
-		"끊기면 그 자리부터 다시 세니, 처음으로 돌아올 필요는 없네.",
-	], Vector2i.LEFT)
+	sign_post(at(";"), [
+		"마스터의 탑 제5시련 — 콤보 계단",
+		"\"모든 노트 25칸을 단 한 번씩. 끊기지 않는 FULL COMBO가 Relta 정상의 마지막 관문이다.\"",
+	])
+	person("combo_sage", at("4"), talk_sage, Vector2i.LEFT)
 	chest(at("$"), "tower5_chest", {"points": 150})
 	cub(at("!"), "tower", ["계단을 올라오다 보니 너무 높이 와 버렸어... 내려갈 수가 없어."])
+
+
+func talk_sage() -> void:
+	if GameState.won("b12"):
+		await say("combo_sage", ["끊기지 않는 마음으로 결국 스칼렛 성 정상까지 이었구먼, {player}. 훌륭한 풀 콤보 인생이야!"])
+	elif flag("tower5_gate"):
+		await say("combo_sage", ["25노트 FULL COMBO를 해냈군! 위층 탑 관리자의 190 BPM Relta 승부에서도 그 집중력을 잃지 말게."])
+	else:
+		await say("combo_sage", [
+			"콤보란 끊기지 않는 것. 한 번 밟은 노트는 다시 밟지 말게.",
+			"입구에서 시작해, 모든 노트를 딱 한 번씩 밟아야 문이 열리지.",
+			"힌트를 주자면... 처음엔 왼쪽으로 가게. 기둥 사이는 지그재그로.",
+			"끊기면 그 자리부터 다시 세니, 처음으로 돌아올 필요는 없네.",
+		])
 
 
 func step_note(cell: Vector2i) -> void:

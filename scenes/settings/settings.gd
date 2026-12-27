@@ -556,9 +556,10 @@ func _refresh() -> void:
 	_list.select(idx)
 	_list.ensure_current_is_visible()
 	_update_desc(idx)
+	var is_circle := GameState.note_shape == 1 or GameState.equipped_note_skin == "note_circle_prism"
 	_preview_info.text = "SPD %.1f | %s | %s | %s | %dHz | KS %d%%" % [
 		GameState.display_speed(),
-		"CIRCLE" if GameState.note_shape == 1 else "BAR",
+		"CIRCLE" if is_circle else "BAR",
 		_resolution_label().replace(" ", ""),
 		_fps_label(),
 		GameState.polling_rate_hz,

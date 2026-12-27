@@ -35,7 +35,10 @@ func setup() -> void:
 	chest(at("!"), "castle_gate_chest", {"points": 200})
 	sign_post(at(";"), ["스칼렛 성", "진홍빛 달 아래, 래더의 정상."])
 	person("dealer", Vector2i(14, 8), func():
-		await say("dealer", ["여기까지 올라오다니 대단한데? 스칼렛 성 한정 코트랑 네온 노트 구경하고 가."])
+		if GameState.won("b12"):
+			await say("dealer", ["그랜드 마스터 {player}! 스칼렛 성 한정 코트랑 네온 노트, 오늘따라 더 잘 어울리겠는데?"])
+		else:
+			await say("dealer", ["여기까지 올라오다니 대단한데? 스칼렛 성 한정 코트랑 네온 노트 구경하고 가."])
 		await open_skin_shop("castle")
 	, Vector2i.LEFT)
 
@@ -53,9 +56,12 @@ func open_gate() -> void:
 
 func talk_maid() -> void:
 	if GameState.won("b12"):
-		await say("maid", ["아가씨가 요즘 래더에서 자주 웃으세요. 고마워요."])
-		return
-	await say("maid", [
-		"어서 오세요, 도전자님. 아가씨께서 기다리고 계십니다.",
-		"성 안은 조금 복잡하답니다. 홀의 레버는 달의 노래를 따라 당기세요.",
-	])
+		await say("maid", ["아가씨가 요즘 래더에서 자주 웃으세요. 정말 고마워요, {player}님."])
+	else:
+		await say("maid", [
+			"어서 오세요, 도전자님. 아가씨께서 기다리고 계십니다.",
+			"성 안은 조금 복잡하답니다. 홀의 레버는 달의 노래를 따라 당기세요.",
+		])
+	if flag("reached_throne"):
+		if await ask("maid", "왕좌까지 길을 여셨군요. 지름길로 바로 모셔다 드릴까요?", ["걸어간다", "진홍의 왕좌로 바로 이동"]) == 1:
+			await go("throne", "{", Vector2i.UP)

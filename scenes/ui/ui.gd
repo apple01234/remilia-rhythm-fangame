@@ -5,15 +5,18 @@ static var _layer_stack: Array[CanvasLayer] = []
 
 
 ## 새로 연 UI CanvasLayer를 항상 현재 열려 있는 모든 UI보다 높은 레이어에 배치한다.
+## 이미 더 높은 layer가 지정된 화면(Settings 24, Calibration/Audience 26, ChannelLogin 28, Pause 30 등)은 낮추지 않는다.
 static func push_layer(node: CanvasLayer, min_layer := 20) -> int:
 	_prune_layers()
 	_layer_stack.erase(node)
-	var next_layer := maxi(min_layer, top_layer() + 2)
-	node.layer = next_layer
+	var target := maxi(node.layer, maxi(min_layer, top_layer() + 2))
+	if node.layer < 35 and min_layer < 35:
+		target = mini(target, 34)
+	node.layer = target
 	_layer_stack.append(node)
 	if not node.tree_exited.is_connected(_on_layer_exited.bind(node)):
 		node.tree_exited.connect(_on_layer_exited.bind(node), CONNECT_ONE_SHOT)
-	return next_layer
+	return target
 
 
 static func top_layer() -> int:
@@ -46,7 +49,9 @@ static func panel_style() -> StyleBoxFlat:
 ## 화면 가운데 패널과 그 안의 세로 상자를 만들어 parent에 붙인다
 static func make_panel(parent: Node, rect: Rect2, title: String) -> VBoxContainer:
 	if parent is CanvasLayer:
-		push_layer(parent)
+		_prune_layers()
+		if not _layer_stack.has(parent):
+			push_layer(parent)
 	var p := PanelContainer.new()
 	p.position = rect.position
 	p.size = rect.size

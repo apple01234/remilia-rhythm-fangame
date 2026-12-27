@@ -37,4 +37,7 @@ func setup() -> void:
 	crystal(at("1"))
 	crystal(at("3"))
 	chest(at("2"), "tower3_chest", {"option": "heal"})
-	sign_post(at(";"), ["\"빨강이 서면 파랑이 눕고, 파랑이 서면 빨강이 눕는다\""])
+	sign_post(at(";"), [
+		"마스터의 탑 제3시련 — 순간 전환",
+		"\"빨강이 서면 파랑이 눕고, 파랑이 서면 빨강이 눕는다 — 3K·4K 화음 전환처럼 망설이지 마라.\"",
+	])

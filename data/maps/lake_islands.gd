@@ -43,13 +43,13 @@ func fish() -> void:
 		await narrate(["물결이 잔잔하다. 전설의 물고기는 이미 만났다."])
 		return
 	if not has_item("fishing_rod"):
-		await narrate(["낚시 포인트. 물속에서 은빛이 번쩍인다.", "낚싯대가 있으면 좋을 텐데."])
+		await narrate(["낚시 포인트. 물속에서 은빛이 번쩍인다.", "서쪽 '은빛 호수 기슭' 북서쪽 관리인에게 낚싯대를 빌려 오자."])
 		return
-	await narrate(["낚싯대를 던졌다..."])
+	await narrate(["낚싯대를 던졌다... 롱노트처럼 성급하게 떼지 말고 입질을 기다리자."])
 	for q: String in ["찌가 살짝 흔들린다...", "찌가 또 살짝 흔들린다...", "찌가 쑥 들어갔다!"]:
 		var choice := await ask("system", q, ["당긴다!", "기다린다"])
 		if (choice == 0) != q.contains("쑥"):
-			await narrate(["놓쳤다... 물고기가 도망갔다. 다시 던져 보자."])
+			await narrate(["놓쳤다... 물고기가 도망갔다. 끝까지 버티는 감각으로 다시 던져 보자."])
 			return
 	await narrate(["월척이다! 은빛 비늘이 반짝이는 전설의 물고기를 낚았다.", "비늘 하나를 기념으로 챙기고 물고기는 놓아주었다."])
 	give_item("silver_scale")
