@@ -754,7 +754,6 @@ func _setup_live2d_cutin() -> void:
 	_cutin_root = panel
 
 	_cutin_actor_mount = Node2D.new()
-	_cutin_actor_mount.position = Vector2(430, 254)
 	panel.add_child(_cutin_actor_mount)
 
 	_cutin_flash = ColorRect.new()
@@ -781,7 +780,10 @@ func _play_live2d_cutin(char_id: String, expr: String, title_txt: String, sub_tx
 		_cutin_actor_id = target_id
 		_cutin_actor = LIVE2D_ACTOR.instantiate() as Node2D
 		_cutin_actor_mount.add_child(_cutin_actor)
-		_cutin_actor.call("setup_character", target_id, "", 320.0, -1, true)
+		# 사돌이는 정사각형 초상 전체를, 전신 도트는 상반신을 보여 준다.
+		var height := 108.0 if target_id == "lion" else 232.0
+		_cutin_actor_mount.position = Vector2(430, height + 16)
+		_cutin_actor.call("setup_character", target_id, "", height, -1, true)
 	_cutin_actor.call("set_expression", expr)
 	_cutin_actor.call("play_motion", "cheer" if expr == "cheer" else "attack", false)
 	_cutin_title.text = title_txt

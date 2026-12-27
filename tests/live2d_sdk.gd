@@ -142,13 +142,16 @@ func _test_live2d_actor_modes() -> void:
 		a.queue_free()
 		await get_tree().process_frame
 
-	for char_id in PIXEL_CAST:
+	for char_id in PIXEL_CAST + LAYERED_CAST:
 		var a: Node = ACTOR_SCENE.instantiate()
 		add_child(a)
-		var ok := bool(a.call("setup_character", char_id, "", 540.0, 0))
+		var ok := bool(a.call("setup_character", char_id, "", 540.0, 0, true))
 		await get_tree().process_frame
 		check(ok and not bool(a.call("is_cubism_native")), "Live2DActor pixel cast %s init (no Cubism fallback)" % char_id)
 		_exercise_actor_api(a, "pixel[%s]" % char_id)
+		var sprites := a.find_children("*", "Sprite2D", true, false)
+		check(sprites.size() == 1 and sprites[0].texture.resource_path == "res://assets/battle_sprites/%s.png" % char_id,
+			"기본 컷신은 분할 변형 없이 원본 전투 도트 한 장을 표시한다 (%s)" % char_id)
 		a.queue_free()
 		await get_tree().process_frame
 

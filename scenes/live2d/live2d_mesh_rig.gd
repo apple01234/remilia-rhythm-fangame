@@ -16,14 +16,10 @@ extends Node2D
 ##        side hair locks, front bangs, animal ears, and bat wings.
 ##      - Real eye saccades + look-at tracking, physical eyelid blinking, eyebrow
 ##        articulation, animated lip-sync mouth, and 2.5D head-turn parallax.
-##   2. Single-Sheet Grid Mesh Fallback (for legacy/pixel sprites without part
-##      decomposition manifests).
+##   2. Pixel sprites keep their original silhouette and move as a unit.
 
 const SHADER_PATH := "res://scenes/live2d/live2d_mesh_rig.gdshader"
 const EXPRESSIONS_DIR := "res://assets/live2d/rigs/expressions"
-
-const GRID_COLS := 12
-const GRID_ROWS := 16
 
 const DEFAULT_EXPRESSIONS := {
 	"normal": {
@@ -315,14 +311,7 @@ var _target_height: float = 540.0
 var _is_layered: bool = false
 var _part_count: int = 1
 
-# Legacy single-sheet fallback nodes
-var _mesh_node: Polygon2D = null
-var _texture: Texture2D = null
-var _base_width: float = 512.0
-var _base_height: float = 512.0
-var _base_verts := PackedVector2Array()
-var _base_uvs := PackedVector2Array()
-var _deformed_verts := PackedVector2Array()
+var _pixel_sprite: Sprite2D
 
 # Layered rig hierarchy
 var _canvas_w: float = 512.0
@@ -441,7 +430,7 @@ func _ensure_shader() -> void:
 func _clear_rig_nodes() -> void:
 	for c in get_children():
 		c.queue_free()
-	_mesh_node = null
+	_pixel_sprite = null
 	_body_root = null
 	_head_back_group = null
 	_head_front_group = null
@@ -492,24 +481,17 @@ func setup(texture_path: String, accent_color: Color, target_height: float = 540
 			_apply_layered_pose()
 			return true
 
-	# 2. Legacy single-sheet fallback (for 128x128 pixel sprites without part decomposition)
-	_texture = _load_texture(texture_path)
-	if _texture == null:
+	# 한 장짜리 도트는 얼굴 위치를 추정해 변형하지 않고 발밑을 기준으로 놓는다.
+	var texture := _load_texture(texture_path)
+	if texture == null:
 		return false
-
-	_mesh_node = Polygon2D.new()
-	_mesh_node.name = "RigMesh"
-	_mesh_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# 도트 원화에는 얼굴 위치가 고정된 눈·입 효과와 발광선을 덧씌우지 않는다.
-	add_child(_mesh_node)
-
-	var sz := _texture.get_size()
-	_base_width = maxf(1.0, sz.x)
-	_base_height = maxf(1.0, sz.y)
-	_mesh_node.texture = _texture
-	_build_grid_mesh()
+	_pixel_sprite = Sprite2D.new()
+	_pixel_sprite.texture = texture
+	_pixel_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_pixel_sprite.offset.y = -texture.get_height() * 0.5
+	_pixel_sprite.scale = Vector2.ONE * (_target_height / texture.get_height())
+	add_child(_pixel_sprite)
 	set_expression("normal")
-	_apply_legacy_deformation()
 	return true
 
 
@@ -905,44 +887,6 @@ func _create_mouth_assembly(parent: Node2D, base_dir: String, mouth_meta: Dictio
 	_mouth_open_node.tongue_color = Color(float(tc[0]), float(tc[1]), float(tc[2]))
 	_mouth_open_node.visible = false
 	_mouth_root.add_child(_mouth_open_node)
-
-
-# ---------------------------------------------------------------------------
-# Legacy Single-Sheet Grid Mesh Builder
-# ---------------------------------------------------------------------------
-
-func _build_grid_mesh() -> void:
-	var scale_f := _target_height / _base_height
-	var draw_w := _base_width * scale_f
-	var draw_h := _base_height * scale_f
-
-	_base_verts.clear()
-	_base_uvs.clear()
-	var polys: Array = []
-
-	for r in range(GRID_ROWS + 1):
-		var v := float(r) / float(GRID_ROWS)
-		var y := -draw_h * (1.0 - v)
-		for c in range(GRID_COLS + 1):
-			var u := float(c) / float(GRID_COLS)
-			var x := (u - 0.5) * draw_w
-			_base_verts.append(Vector2(x, y))
-			_base_uvs.append(Vector2(u * _base_width, v * _base_height))
-
-	var stride := GRID_COLS + 1
-	for r in range(GRID_ROWS):
-		for c in range(GRID_COLS):
-			var i0 := r * stride + c
-			var i1 := i0 + 1
-			var i2 := i0 + stride + 1
-			var i3 := i0 + stride
-			polys.append(PackedInt32Array([i0, i1, i2]))
-			polys.append(PackedInt32Array([i0, i2, i3]))
-
-	_deformed_verts = _base_verts.duplicate()
-	_mesh_node.polygon = _deformed_verts
-	_mesh_node.uv = _base_uvs
-	_mesh_node.polygons = polys
 
 
 # ---------------------------------------------------------------------------
@@ -1343,9 +1287,9 @@ func _process(delta: float) -> void:
 
 	if _is_layered:
 		_apply_layered_pose()
-	else:
-		_apply_legacy_deformation()
-	_update_shader(blink_val)
+		_update_shader(blink_val)
+	elif _pixel_sprite != null:
+		_pixel_sprite.position = Vector2(sin(_time * 75.0) * _shake_amp, _bounce_y).round()
 
 
 # ---------------------------------------------------------------------------
@@ -1634,88 +1578,6 @@ func _apply_layered_pose() -> void:
 		else:
 			# Foreground accessory (headset + mic boom) with extra 2.5D depth parallax
 			sp.position = base_pos + p_off
-
-
-# ---------------------------------------------------------------------------
-# Legacy Single-Sheet Fallback Deformation
-# ---------------------------------------------------------------------------
-
-func _apply_legacy_deformation() -> void:
-	if _mesh_node == null or _base_verts.is_empty():
-		return
-	var ax := float(_params["ParamAngleX"]) / 30.0
-	var ay := float(_params["ParamAngleY"]) / 30.0
-	var az := deg_to_rad(float(_params["ParamAngleZ"]))
-	var bx := float(_params["ParamBodyAngleX"]) / 10.0
-	var bz := deg_to_rad(float(_params["ParamBodyAngleZ"]))
-	var breath := float(_params["ParamBreath"])
-	var hair_f := float(_params["ParamHairFront"])
-	var hair_s := float(_params["ParamHairSide"])
-	var mouth := float(_params["ParamMouthOpenY"])
-	var eye_smile := (float(_params["ParamEyeLSmile"]) + float(_params["ParamEyeRSmile"])) * 0.5
-
-	var draw_w := _base_width * (_target_height / _base_height)
-	var draw_h := _target_height
-	var shake_x := sin(_time * 75.0) * _shake_amp
-	var beat_scale := 1.0 + _beat_pulse * 0.032
-
-	var count := _base_verts.size()
-	if _deformed_verts.size() != count:
-		_deformed_verts.resize(count)
-
-	for i in range(count):
-		var bp := _base_verts[i]
-		var u := (bp.x / draw_w) + 0.5
-		var v := 1.0 + (bp.y / draw_h)
-		var h := clampf(1.0 - v, 0.0, 1.0)
-
-		var head_w := smoothstep(0.58, 0.22, v)
-		var chest_w := exp(-pow((v - 0.62) / 0.24, 2.0))
-		var edge_x := absf(u - 0.5) * 2.0
-		var hair_w := clampf(smoothstep(0.75, 0.25, v) * (0.35 + edge_x * 0.85), 0.0, 1.0)
-		var mouth_w := exp(-pow((u - 0.5) / 0.14, 2.0) - pow((v - 0.37) / 0.08, 2.0))
-
-		var x := bp.x * beat_scale
-		var y := bp.y * beat_scale
-
-		x *= 1.0 + breath * 0.012 * chest_w
-		y -= breath * 5.5 * (chest_w * 0.8 + head_w * 0.65)
-
-		x += bx * 7.5 * h
-		var body_rot := bz * h * 0.6
-		if absf(body_rot) > 0.0001:
-			var cb := cos(body_rot)
-			var sb := sin(body_rot)
-			var rx := x * cb - y * sb
-			var ry := x * sb + y * cb
-			x = rx
-			y = ry
-
-		var depth := cos((u - 0.5) * PI * 0.9)
-		var turn_dx := ax * (11.0 + 9.0 * depth) * head_w
-		var turn_dy := -ay * (8.5 + 4.0 * depth) * head_w
-		x += turn_dx + ax * (u - 0.5) * -9.0 * head_w * signf(u - 0.5)
-		y += turn_dy + ay * (u - 0.5) * (u - 0.5) * 7.0 * head_w
-
-		if head_w > 0.01 and absf(az) > 0.0001:
-			var pivot_y := -draw_h * 0.56
-			var lx := x
-			var ly := y - pivot_y
-			var ch := cos(az * head_w)
-			var sh := sin(az * head_w)
-			x = lx * ch - ly * sh
-			y = pivot_y + lx * sh + ly * ch
-
-		x += (hair_s * 12.0 + hair_f * 5.5) * hair_w
-		y += absf(hair_s) * 2.5 * hair_w
-		y += mouth * 5.5 * mouth_w
-		y -= eye_smile * 3.0 * head_w * edge_x
-		x += shake_x
-		y += _bounce_y * (0.45 + 0.55 * h)
-
-		_deformed_verts[i] = Vector2(x, y)
-
-	_mesh_node.polygon = _deformed_verts
 
 
 func _update_shader(blink_val: float) -> void:
