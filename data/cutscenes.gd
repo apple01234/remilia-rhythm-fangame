@@ -77,7 +77,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "따로 튜토리얼 따윈 없어. 곡은 Over Me, BPM 160.",
+				"text": "왼쪽부터 {keys}. 노트가 판정선에 닿을 때 맞춰 눌러 봐.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "flash",
@@ -89,7 +89,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "자, 맛보기로 한 판만 버텨 봐. 박자 놓치면 진짜 아플걸?",
+				"text": "첫 곡은 Over Me, BPM 160. 자, 어디까지 버티나 볼까?",
 				"expr": "smug",
 				"motion": "cheer",
 				"fx": "impact",
@@ -124,7 +124,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "어라, 벌써 끝났네? 그래도 마지막 줄까지는 눈 뜨고 버텼잖아.",
+				"text": "후후, 첫판부터 내 선곡은 좀 매웠지?",
 				"expr": "smile",
 				"motion": "tap",
 				"fx": "reset_cam",

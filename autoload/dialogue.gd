@@ -135,7 +135,7 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 
 
 ## 선택지. 고른 번호(0부터)를 돌려준다. X를 누르면 마지막 선택지.
-func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "", mood := "") -> int:
+func choose(speaker: String, question: String, options: Array, face_color: Color = Color.DIM_GRAY, speaker_id := "", mood := "", initial_choice := 0) -> int:
 	is_open = true
 	layer = maxi(35, Ui.top_layer() + 4)
 	_focus_active_field()
@@ -154,13 +154,13 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	if _arrow_icon:
 		_arrow_icon.hide()
 	_choices = options
-	_choice_index = 0
+	_choice_index = initial_choice
 	for c in _choice_list.get_children():
 		_choice_list.remove_child(c)
 		c.queue_free()
 	for o in options:
 		var l := Label.new()
-		l.custom_minimum_size = Vector2(228, 38)
+		l.custom_minimum_size = Vector2(228, 34 if options.size() > 10 else 38)
 		l.add_theme_font_size_override("font_size", 20)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_choice_list.add_child(l)

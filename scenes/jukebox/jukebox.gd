@@ -130,7 +130,7 @@ func _ready() -> void:
 	note_panel.add_theme_stylebox_override("panel", A.make_pixel_box(A.BASE, A.BORDER, 2))
 	_detail_box.add_child(note_panel)
 	_note_lbl = Ui.label(
-		"리플레이 모드: 스토리 진행·컷신·플래그에 영향 없이 자유롭게 다시 플레이할 수 있어요.\n곡이 끝나거나 나가면 사돌 마을로 바로 돌아옵니다.",
+		"직접 연주로 최고 기록을 경신하면 자동 저장합니다.\nAUTO는 기록에 남지 않아요. 주크박스에서는 포인트를 주지 않아요.",
 		16,
 		A.INK_MUTED
 	)
@@ -215,7 +215,7 @@ func _refresh_detail() -> void:
 	_portrait_frame.visible = tex != null
 
 	_opponent_lbl.text = "상대: %s" % Cast.name_of(e["enemy"])
-	var best_line := "최고 기록: %.2f%%  [%s]" % [e["best_acc"], e["best_rank"]] if e["best_acc"] > 0.0 else "최고 기록: 클리어 완료"
+	var best_line := "최고 기록: %.2f%%  [%s]" % [e["best_acc"], e["best_rank"]] if e["best_acc"] > 0.0 else "AUTO 클리어  ·  직접 연주 기록 없음"
 	_stats_lbl.text = "목표 정확도: %.0f%% 이상\n%s" % [e["clear_acc"], best_line]
 
 	var g: Dictionary = e["gimmick"]
@@ -237,6 +237,7 @@ func _launch_selected() -> void:
 	var replay_def: Dictionary = Battles.get_def(id)
 	# id를 제거해 리플레이(자유 플레이) 모드로 실행한다 — 스토리 플래그/컷신/중복 진행 없음
 	replay_def.erase("id")
+	replay_def["replay_id"] = id
 	Game.play_sfx("confirm", -3.0)
 	closed.emit({"id": id, "battle_def": replay_def})
 

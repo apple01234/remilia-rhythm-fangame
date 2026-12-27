@@ -45,6 +45,8 @@ var _miss: Label
 var _enemy_hp: Label
 var _player_hp: Label
 var _rush: Label
+var _track_info: Label
+var _track_format: String
 var _speed_toast: Label
 var _gimmick_banner: Label
 var _progress := 0.0
@@ -142,6 +144,7 @@ var _resume_label: Label
 
 var _ended := false
 var _result := ""
+var _can_retry := false
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
 
 @onready var playfield: RhythmPlayfield = $Playfield
@@ -204,7 +207,7 @@ func _ready() -> void:
 
 	# DJMAX / EZ2ON 필수 플레이필드 설정 적용 (구버전 네이티브 바이너리와도 호환되도록 안전 체크)
 	playfield.offset_ms = GameState.audio_offset_ms
-	playfield.auto_play = GameState.auto_play
+	playfield.auto_play = GameState.auto_play or def.get("auto_once", false)
 	playfield.scroll_speed = GameState.scroll_speed
 	playfield.volume = GameState.volume
 	playfield.judge_y = 600.0 + GameState.judge_line_offset
@@ -343,12 +346,12 @@ func _build_hud(chart: RhythmChart) -> void:
 	var stamp_fs := 21 if stamp_txt.length() >= 8 else 25
 	var stamp := A.text($UI, stamp_txt, Rect2(676, 46, 162, 72), stamp_fs, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
 	stamp.add_theme_stylebox_override("normal", A.make_stamp(Color(track.get("color", "#b8adc8"))))
-	var info := "%dK    %d BPM    SPD %.1f" % [_key_count, roundi(chart.get_bpm()), _display_speed()]
+	_track_format = "%dK    %d BPM    SPD %%.1f" % [_key_count, roundi(chart.get_bpm())]
 	if "random" in def.get("forced_options", []):
-		info += "    RANDOM"
+		_track_format += "    RANDOM"
 	elif track.get("style") == "overjoy":
-		info += "    OVERDRIVE"
-	A.text($UI, info, Rect2(854, 87, 370, 30), 18, A.INK_MUTED)
+		_track_format += "    OVERDRIVE"
+	_track_info = A.text($UI, _track_format % _display_speed(), Rect2(854, 87, 370, 30), 18, A.INK_MUTED)
 	_enemy_hp = A.text($UI, "", Rect2(920, 439, 292, 38), 18, A.RED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_player_hp = A.text($UI, "", Rect2(1026, 532, 186, 38), 20, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
 	A.text($UI, "PLAYER", Rect2(676, 532, 314, 38), 22)
@@ -416,6 +419,7 @@ func _display_speed() -> float:
 
 func _adjust_live_speed(delta_step: int) -> void:
 	var shown := GameState.step_scroll_speed(delta_step)
+	_track_info.text = _track_format % shown
 	var mult := 1.5 if "fast" in options else 1.0
 	_base_scroll_speed = GameState.scroll_speed * mult
 	_apply_penalty_modifiers()
@@ -452,7 +456,9 @@ func _update_stats() -> void:
 	_miss.text = "MAX %d   MISS %d" % [max_combo, counts["MISS"]]
 	_rush.text = "x%d" % rush_level
 	if def.get("forced_loss", false):
-		_enemy_hp.text = "HP  100%"
+		_enemy_hp.text = "프롤로그  ·  버티기"
+	elif enemy_hp <= 0.0:
+		_enemy_hp.text = "목표 달성  ·  곡 끝까지 버티기"
 	else:
 		_enemy_hp.text = "목표 %.0f%% | HP %d%%" % [_clear_acc, ceili(maxf(0.0, enemy_hp))]
 	_player_hp.text = "HP  %d / %d" % [maxf(0, player_hp), player_max_hp]
@@ -989,12 +995,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			match idx:
 				0: _start_resume()
 				1: _leave("retry")
-				2: _leave("lose")
+				2: _leave("quit")
 		return
 
-	if _result != "" and event.is_action_pressed("interact"):
-		get_viewport().set_input_as_handled()
-		finished.emit(_result)
+	if _result != "":
+		var retry: bool = _can_retry and event is InputEventKey and event.pressed and event.keycode == KEY_F5
+		if retry or event.is_action_pressed("interact"):
+			get_viewport().set_input_as_handled()
+			var outcome := "retry" if retry else _result
+			_result = ""
+			finished.emit(outcome)
 		return
 
 	if not _ended and event is InputEventKey and event.pressed:
@@ -1196,6 +1206,7 @@ func _finish(result: String) -> void:
 	Audience.end_battle()
 	if result == "win":
 		enemy_hp = 0.0
+		_enemy_hp.text = "클리어  ·  HP 0%"
 	else:
 		_recompute_enemy_hp()
 	enemy_hp = maxf(enemy_hp, 0.0)
@@ -1203,22 +1214,12 @@ func _finish(result: String) -> void:
 	playfield.stop()
 	judge_label.hide()
 	combo_label.hide()
-	var reward := ""
+	var id: String = def.get("id", def.get("replay_id", ""))
+	var previous: float = GameState.records.get(id, 0.0)
+	var points := 0
 	if result == "win":
-		# 0은 클리어만 기록하고 직접 연주한 최고 정확도는 유지한다.
-		var pts := Game.record_win(def, 0.0 if playfield.auto_play else get_accuracy())
-		if pts > 0:
-			reward = "\n%d P 획득" % pts
-	var badge := ""
-	if playfield.auto_play:
-		badge = "\nAUTO · 자동 연주"
-	elif counts["MISS"] == 0 and _judged_count > 0:
-		badge = "\nPERFECT PLAY" if _full_rate_count == _judged_count else "\nFULL COMBO"
-	var goal_line := "" if def.get("forced_loss", false) else "   (목표 %.0f%%)" % _clear_acc
-	var fs_line := "\nFAST %d   SLOW %d" % [fast_count, slow_count] if (fast_count + slow_count) > 0 else ""
-	result_label.text = "%s\n\n%s   정확도 %.2f%%%s%s\n최대 콤보 %d   최고 RUSH x%d\nPERFECT %d  GREAT %d  GOOD %d  MISS %d%s%s\n\n[Z] 계속" % [
-		"클리어!" if result == "win" else "폭사...", rank_of(get_accuracy()), get_accuracy(), goal_line, badge, max_combo, _best_rush,
-		counts["PERFECT"], counts["GREAT"], counts["GOOD"], counts["MISS"], fs_line, reward]
+		points = Game.record_win(def, 0.0 if playfield.auto_play else get_accuracy())
+	_build_result(result == "win", points, previous)
 	if result == "win" or player_hp <= 0.0:
 		_blow_on_enemy = result == "win"
 		_blow = 0.001
@@ -1233,13 +1234,88 @@ func _finish(result: String) -> void:
 	_result = result
 
 
+## 결과가 확정된 뒤 한 번만 만든다. 프롤로그와 중도 탈락은 완주 기록과 구분한다.
+func _build_result(won: bool, points: int, previous: float) -> void:
+	var prologue: bool = def.get("forced_loss", false)
+	var accuracy := get_accuracy()
+	var accent := A.GOLD if prologue else (A.MINT if won else A.RED)
+	var title := "클리어!" if won else ("체력 소진" if player_hp <= 0.0 else "목표 정확도 미달")
+	var tip := ""
+	if prologue:
+		title = "첫 대결 종료"
+		tip = "첫 승부는 여기까지! 이제 사돌이와 함께 실력을 키워 보세요."
+	elif not won:
+		if player_hp <= 0.0:
+			tip = "곡 진행률 %.0f%%   ·   체력을 남기고 끝까지 연주하세요." % (_progress * 100)
+			if "onelife" in options:
+				tip = "원라이프는 MISS 한 번에 종료됩니다. 메뉴에서 옵션을 해제할 수 있어요."
+		else:
+			tip = "목표까지 %.2f%%p 남았습니다." % (_clear_acc - accuracy)
+		if slow_count > fast_count * 2 and slow_count >= 10:
+			tip += "  조금 더 일찍 눌러 보세요."
+		elif fast_count > slow_count * 2 and fast_count >= 10:
+			tip += "  조금 더 늦게 눌러 보세요."
+	elif playfield.auto_play:
+		tip = "AUTO로 클리어했습니다. 직접 연주한 최고 기록은 유지됩니다."
+	elif def.has("id") or def.has("replay_id"):
+		if previous <= 0.0:
+			tip = "직접 연주한 첫 기록입니다. 사돌 마을 주크박스에서 다시 도전해 보세요."
+		elif accuracy > previous:
+			tip = "최고 기록 갱신!    %.2f%%  →  %.2f%%    (+%.2f%%p)" % [previous, accuracy, accuracy - previous]
+		else:
+			tip = "최고 기록  %.2f%%" % previous
+	else:
+		tip = "연습 완료!  자유 연주는 스토리 기록에 남지 않습니다."
+
+	var frame := A.make_pixel_box(A.SURFACE, accent, 3)
+	frame.content_margin_left = 30
+	frame.content_margin_top = 19
+	result_label.add_theme_stylebox_override("normal", frame)
+	result_label.add_theme_color_override("font_color", accent)
+	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	result_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	result_label.text = title + ("   AUTO" if playfield.auto_play else "")
+	A.text(result_label, song_label.text, Rect2(408, 16, 422, 44), 24, A.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var rank := A.text(result_label, rank_of(accuracy), Rect2(30, 82, 144, 104), 64, A.BG_SHADOW, HORIZONTAL_ALIGNMENT_CENTER)
+	rank.add_theme_stylebox_override("normal", A.make_stamp(accent))
+	A.text(result_label, "%.2f%%" % accuracy, Rect2(202, 74, 330, 72), 50)
+	var goal := "프롤로그" if prologue else "목표 정확도  %.0f%%" % _clear_acc
+	A.text(result_label, goal, Rect2(205, 148, 320, 36), 19, A.INK_MUTED)
+	var badge := ""
+	if won and not playfield.auto_play and counts["MISS"] == 0 and _judged_count > 0:
+		badge = "PERFECT PLAY" if _full_rate_count == _judged_count else "FULL COMBO"
+	A.text(result_label, badge, Rect2(535, 86, 295, 48), 28, A.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	if points > 0:
+		A.text(result_label, "+%d P" % points, Rect2(535, 142, 295, 38), 23, A.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	var judgments := ["PERFECT", "GREAT", "GOOD", "MISS"]
+	for index in judgments.size():
+		var judge: String = judgments[index]
+		var x := 30 + index * 202
+		var ink: Color = [A.GOLD, A.MINT, A.INK, A.RED][index]
+		var value := A.text(result_label, str(counts[judge]), Rect2(x, 212, 194, 84), 31, A.INK, HORIZONTAL_ALIGNMENT_CENTER)
+		var box := A.make_stamp(A.SURFACE_ALT)
+		box.content_margin_top = 28
+		value.add_theme_stylebox_override("normal", box)
+		A.text(result_label, judge, Rect2(x, 216, 194, 32), 16, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	var stats := "MAX COMBO  %d       RUSH  x%d" % [max_combo, _best_rush]
+	A.text(result_label, stats, Rect2(30, 304, 440, 48), 20)
+	if not playfield.auto_play:
+		A.text(result_label, "FAST  %d      SLOW  %d" % [fast_count, slow_count], Rect2(470, 304, 360, 48), 19, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	A.text(result_label, tip, Rect2(30, 362, 800, 50), 18, A.GOLD)
+	_can_retry = not prologue and (not won or def.has("replay_id"))
+	var proceed := "재도전 / AUTO / 나가기" if not won and not prologue and def.has("id") else "계속"
+	var hints := ("[F5] 다시 도전      " if _can_retry else "") + "[Z] " + proceed
+	A.text(result_label, hints, Rect2(30, 424, 800, 44), 20, A.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
 func _show_error(message: String) -> void:
 	_ended = true
 	judge_label.hide()
 	combo_label.hide()
 	result_label.text = "채보를 불러오지 못했어요.\n\n%s\n\n[Z] 돌아가기" % message
 	result_label.show()
-	_result = "lose"
+	_result = "quit"
 
 
 func _draw() -> void:

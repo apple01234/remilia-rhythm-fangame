@@ -106,6 +106,10 @@ func _ready() -> void:
 	key(keys[first.lane], true)
 	check(b.combo == 1, "이어진 뒤 첫 노트를 친다 (오차 %.1fms)" % b.playfield.get_last_hit_error_ms())
 	key(keys[first.lane], false)
+	var speed := GameState.display_speed()
+	await tap(KEY_1 if speed > 1.0 else KEY_2)
+	check(GameState.display_speed() != speed and b._track_info.text.contains("SPD %.1f" % GameState.display_speed()), "실시간 배속과 상단 표시가 일치한다")
+	await tap(KEY_2 if speed > 1.0 else KEY_1)
 	b.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(b._paused and b._pause_list != null, "다른 창으로 넘어가면 멈춘다")
 	var results := []
@@ -141,8 +145,26 @@ func _ready() -> void:
 			await get_tree().process_frame
 		check(b.playfield.is_lane_holding(long.lane) == keep and b.counts["MISS"] == before + (0 if keep else 1),
 			"  이어 할 때 키를 %s 있으면 %s" % (["누르고", "롱노트가 이어진다"] if keep else ["떼고", "놓친 것으로 본다"]))
-		key(keys[long.lane], false)
+		if keep:
+			await until(b, long.end_ms - 80.0)
+			var early: int = b.fast_count
+			var judged: int = b._judged_count
+			key(keys[long.lane], false)
+			check(b._judged_count == judged + 1 and b.fast_count == early and is_nan(b.playfield.get_last_hit_error_ms()),
+				"롱노트를 일찍 떼면 끝 판정만 남고 FAST에는 잡히지 않는다")
 		b.queue_free()
+
+	b = make()
+	b.finished.connect(func(r: String): results.append(r))
+	b._on_judged("GOOD", 0.4, 1)
+	b._on_chart_finished()
+	await wait(0.6)
+	check(b.result_label.text == "목표 정확도 미달" and b.player_hp > 0, "체력이 남은 실패는 정확도 미달로 표시")
+	results.clear()
+	await tap(KEY_F5)
+	await tap(KEY_Z)
+	check(results == ["retry"], "결과에서 F5로 바로 재도전하고 중복 입력을 무시한다")
+	b.queue_free()
 
 	# 마지막 일격을 보여 준 뒤 결과창 (목표 정확도 달성으로 곡 종료 승리)
 	b = make()

@@ -491,11 +491,19 @@ func save_game() -> bool:
 		"cutscenes_seen": cutscenes_seen,
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	# 쓰기가 끝나기 전까지 이전 세이브를 유지한다.
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(data, "\t"))
-	return true
+	var written := f.store_string(JSON.stringify(data, "\t"))
+	f.flush()
+	var ok := written and f.get_error() == OK
+	f.close()
+	if ok and DirAccess.rename_absolute(tmp, SAVE_PATH) == OK:
+		return true
+	DirAccess.remove_absolute(tmp)
+	return false
 
 
 func load_game() -> bool:

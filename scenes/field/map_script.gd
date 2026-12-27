@@ -294,15 +294,18 @@ func _give_reward(reward: Dictionary) -> void:
 
 ## 스토리 전투. 지면 다시 할지 묻는다. 이기면 true
 func battle(id: String) -> bool:
+	var battle_def := Battles.get_def(id)
 	while true:
-		var result: String = await Game.start_battle(id)
+		var result: String = await Game.start_battle(battle_def)
 		if result == "win":
 			return true
-		if Battles.get_def(id).get("forced_loss", false):
+		if result == "quit" or battle_def.get("forced_loss", false):
 			return false
-		var choice: int = await Dialogue.choose(Cast.name_of("lion"), "폭사! 크하하, 바로 다시 붙을까?", ["바로 다시 도전", "옵션 바꾸고 올게"], Cast.color_of("lion"), "lion", "showtime")
-		if choice == 1:
+		var choice: int = await Dialogue.choose(Cast.name_of("lion"), "한 판 더 갈까? AUTO로 치면 이 곡만 대신 연주해 줄게. 직접 친 기록은 그대로야!",
+			["직접 다시 도전", "이번 곡만 AUTO", "전투 끝내기"], Cast.color_of("lion"), "lion", "showtime")
+		if choice == 2:
 			return false
+		battle_def["auto_once"] = choice == 1
 	return false
 
 
@@ -404,10 +407,19 @@ func ladder_gate() -> void:
 		if r[1] != field.map_id:
 			dests.append(r)
 	var names := []
+	var goal := World.next_objective()
+	var selected := 0
 	for r in dests:
-		names.append(r[0])
+		if not goal.is_empty() and r[1] == goal[1]:
+			selected = names.size()
+			names.append("%s  [목표]" % r[0])
+		else:
+			names.append(r[0])
 	names.append("그만두기")
-	var i := await ask("system", "래더 게이트가 진홍빛으로 빛난다. 어디로 갈까?", names)
+	var prompt := "래더 게이트가 진홍빛으로 빛난다. 어디로 갈까?"
+	if not goal.is_empty():
+		prompt = "래더 게이트   ·   %s\n%s" % [field.script_obj.title(), goal[2]]
+	var i: int = await Dialogue.choose("", prompt, names, Color.DIM_GRAY, "system", "", selected)
 	if i < dests.size():
 		field.spawn_vfx("portal_warp", field.player.position, 0.6, 1.6, 0.38)
 		await wait(0.18)

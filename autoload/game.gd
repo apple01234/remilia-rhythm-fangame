@@ -211,6 +211,10 @@ func autosave() -> bool:
 	var ok := save()
 	if ok:
 		play_sfx("autosave", -5.0)
+	else:
+		_autosave_phase = 0
+		_autosave_panel.hide()
+		Dialogue.toast("자동 저장 실패! 메뉴에서 다시 저장해 주세요.", 4.0)
 	return ok
 
 
@@ -260,7 +264,11 @@ func start_battle(what) -> String:
 ## 스토리 전투 승리 기록과 포인트. 얻은 포인트를 돌려준다
 func record_win(def: Dictionary, accuracy: float) -> int:
 	if not def.has("id"):
-		return 0 # 자유곡
+		# 주크박스는 이미 해금한 곡의 직접 연주 기록만 갱신한다.
+		var replay_id: String = def.get("replay_id", "")
+		if GameState.won(replay_id) and accuracy > GameState.records[replay_id]:
+			GameState.records[replay_id] = accuracy
+		return 0
 	var id: String = def["id"]
 	var mult := 1.0
 	for o in GameState.options_equipped:

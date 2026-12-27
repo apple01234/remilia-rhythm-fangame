@@ -193,7 +193,7 @@ func _continue() -> void:
 func _new_game() -> void:
 	_busy = true
 	if GameState.has_save():
-		var i: int = await Dialogue.choose("", "새로 시작할까요? 직접 저장하기 전까지는 기존 기록이 남아요.", ["시작하기", "취소"])
+		var i: int = await Dialogue.choose("", "새 게임을 저장하거나 전투 승리 후 자동 저장하면 기존 기록을 덮어씁니다. 새로 시작할까요?", ["시작하기", "취소"])
 		if i != 0:
 			_busy = false
 			return

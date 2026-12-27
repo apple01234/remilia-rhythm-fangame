@@ -740,7 +740,7 @@ void RhythmPlayfield::release(int p_lane, double p_time) {
 		judge("MISS", 0.0f, p_lane); // 롱노트를 너무 일찍 떼거나 너무 늦게 뗌
 		return;
 	}
-	last_hit_error_ms = signed_err;
+	last_hit_error_ms = NAN; // 롱노트 끝은 판정하되, 누른 시점의 FAST/SLOW 통계에서는 제외한다.
 	const double d = diff / rel_scale;
 	const float rate = d <= PERFECT_MS ? 1.0f : std::max(0.1f, 1.0f - 0.1f * (float)std::ceil((d - PERFECT_MS) / STEP_MS));
 	if (diff <= PERFECT_MS * rel_scale) {

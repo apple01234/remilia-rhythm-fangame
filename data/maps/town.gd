@@ -320,7 +320,11 @@ func jukebox_terminal() -> void:
 	var replay_def: Dictionary = pick.get("battle_def", {})
 	if replay_def.is_empty():
 		return
+	var id: String = pick["id"]
+	var previous: float = GameState.records[id]
 	await Game.start_battle(replay_def)
+	if GameState.records[id] > previous:
+		Game.autosave()
 
 
 func tutorial_terminal() -> void:

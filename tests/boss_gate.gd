@@ -117,6 +117,18 @@ func _ready() -> void:
 	GameState.records["b12"] = {}
 	await enter("throne", "{")
 	check(gates().size() == 1, "throne: 클리어 뒤에는 REMILIA 옆에 게이트가 있다")
+	# 보스 방에는 자기 지역을 포함한 모든 입구와 취소가 표시된다.
+	GameState.reset()
+	for i in range(2, 12):
+		GameState.records["b%02d" % i] = 95.0
+	await enter("tower_top", "2")
+	Dialogue.auto_choice = func(_q: String, choices: Array) -> int:
+		check(choices.size() == World.REGIONS.size() + 1 and Dialogue._choice_panel.position.y >= 0, "전체 게이트 목록이 화면에 들어온다")
+		var selected: int = Dialogue._choice_index
+		check(choices[selected].contains("스칼렛 성") and choices[selected].contains("[목표]"), "다음 목표 지역이 기본 선택된다")
+		return selected
+	await Game.field.script_obj.ladder_gate()
+	check(Game.field.map_id == "castle_gate", "목표를 선택하면 성 입구에 도착한다")
 	await check_field_return()
 
 	print("DONE fails=%d" % fails)

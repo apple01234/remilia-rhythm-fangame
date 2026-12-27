@@ -68,7 +68,7 @@ func _ready() -> void:
 	b._on_judged("PERFECT", 1.0, 0)
 	check(is_equal_approx(b.player_hp, 50.5), "회복 리듬: PERFECT마다 최대 HP의 0.5%")
 	b._on_judged("MISS", 0.0, 0)
-	check(b.player_hp == 0.0 and b._ended, "원라이프: MISS 한 번에 패배")
+	check(b.player_hp == 0.0 and b._ended and b.result_label.text == "체력 소진", "원라이프: MISS 한 번에 패배")
 	b.queue_free()
 
 	b = make("b02", ["heal", "tough"])
@@ -113,6 +113,7 @@ func _ready() -> void:
 	b._on_judged("PERFECT", 1.0, 0)
 	b._on_chart_finished()
 	check(b._ended and not b._blow_on_enemy and b.enemy_hp == 100.0, "프롤로그: 강제 패배 전투")
+	check(not b._can_retry and b.result_label.text == "첫 대결 종료", "프롤로그는 재도전 없이 스토리 진행")
 	b.queue_free()
 
 	# 자유곡에는 장착 옵션이 붙지 않는다
@@ -214,6 +215,29 @@ func _ready() -> void:
 	var again := Game.record_win(Battles.get_def("b03"), 95.0)
 	check(first == 216 and again == 65 and GameState.records["b03"] == 95.0, "승리 포인트 %d, 재승리 %d" % [first, again])
 
+	var jukebox := preload("res://scenes/jukebox/jukebox.tscn").instantiate()
+	add_child(jukebox)
+	var pick := {}
+	jukebox.closed.connect(func(value): pick.merge(value))
+	jukebox._launch_selected()
+	jukebox.queue_free()
+	var replay: Dictionary = pick.battle_def
+	var points := GameState.points
+	check(not replay.has("id") and replay.replay_id == "b03", "주크박스는 해금한 곡을 자유 연주로 시작")
+	for rate in [96.0, 83.0, 0.0]:
+		Game.record_win(replay, rate)
+	check(GameState.records.b03 == 96.0 and GameState.points == points, "주크박스는 포인트 없이 최고 기록만 갱신")
+	Game.record_win({"replay_id": "b04"}, 100.0)
+	check(not GameState.won("b04"), "리플레이로 미해금 곡을 열지 않는다")
+
+	var once := Battles.get_def("b03")
+	once["auto_once"] = true
+	b = BATTLE.instantiate()
+	b.setup(once)
+	add_child(b)
+	check(b.playfield.auto_play and not GameState.auto_play, "이번 곡만 AUTO는 설정을 바꾸지 않는다")
+	b.queue_free()
+
 	GameState.auto_play = true
 	b = make("b02", [])
 	var path: String = b.def.chart_path
@@ -234,7 +258,7 @@ func _ready() -> void:
 	b = make("b03", [])
 	b._on_judged("PERFECT", 1.0, 0)
 	b._on_chart_finished()
-	check(GameState.records.b03 == 95.0, "AUTO: 직접 연주한 기록 보존")
+	check(GameState.records.b03 == 96.0, "AUTO: 직접 연주한 기록 보존")
 	b.queue_free()
 	GameState.auto_play = saved_auto
 
