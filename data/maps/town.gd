@@ -468,14 +468,43 @@ func jukebox_terminal() -> void:
 	var pick = await open_screen("res://scenes/jukebox/jukebox.tscn")
 	if typeof(pick) != TYPE_DICTIONARY or pick.is_empty():
 		return
+	if pick.get("boss_rush", false):
+		await _boss_rush()
+		return
 	var replay_def: Dictionary = pick.get("battle_def", {})
 	if replay_def.is_empty():
 		return
 	var id: String = pick["id"]
+	await _play_replay(id, replay_def)
+
+
+func _play_replay(id: String, replay_def: Dictionary, summary: Dictionary = {}) -> String:
 	var previous: float = GameState.records[id]
-	await Game.start_battle(replay_def)
-	if GameState.records[id] > previous:
+	var medal := GameState.medal(id)
+	var result := await Game.start_battle(replay_def, summary)
+	if GameState.records[id] > previous or GameState.medal(id) > medal:
 		Game.autosave()
+	return result
+
+
+func _boss_rush() -> void:
+	if not GameState.won("b12"):
+		return
+	var summary := {}
+	for number in range(3, 13):
+		var id := "b%02d" % number
+		var replay := Battles.get_def(id)
+		replay.erase("id")
+		replay["replay_id"] = id
+		replay["jukebox_options"] = GameState.options_equipped
+		replay["boss_rush_label"] = "BOSS RUSH  %d / 10" % (number - 2)
+		if not summary.is_empty():
+			replay["carry_hp"] = summary.player_hp
+			replay["carry_max_hp"] = summary.player_max_hp
+		if await _play_replay(id, replay, summary) != "win":
+			await narrate(["보스 러시 종료!  10전 중 %d승" % (number - 3)])
+			return
+	await narrate(["보스 러시 완주!  광산부터 왕좌까지 10연승!"])
 
 
 func tutorial_terminal() -> void:

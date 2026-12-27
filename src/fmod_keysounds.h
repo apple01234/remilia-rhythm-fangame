@@ -23,7 +23,7 @@ public:
 
 	// 채보의 모든 소리를 읽고 재생을 시작한다. 앞에 lead_in_ms 만큼 무음을 둔다.
 	// 반환값: 읽지 못한 소리 파일 수. FMOD를 시작하지 못하면 get_error()가 채워진다.
-	int start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms);
+	int start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms, double begin_ms);
 	void stop();
 	void play_now(int p_sound);
 	// 곡과 키음을 함께 멈추고 잇는다. 멈춘 동안에는 get_time_sec()도 그대로다.
@@ -52,6 +52,7 @@ private:
 	struct Scheduled {
 		unsigned long long clock;
 		int sound;
+		unsigned int seek_ms;
 	};
 	struct HitSound {
 		PackedByteArray pcm;

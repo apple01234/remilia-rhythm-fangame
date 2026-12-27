@@ -83,7 +83,7 @@ func _update_interact_prompt() -> void:
 	var target := field.actor_at(target_cell)
 	if target != null and target.on_interact.is_valid():
 		var bob := sin(_idle_time * 5.0) * 2.5
-		var has_mark := target.kind == "person" and bool(target.data.get("mark", false))
+		var has_mark := target.kind == "person" and target._mark_glyph() != ""
 		var offset := Vector2(20.0, -48.0 + bob) if has_mark else Vector2(0.0, -40.0 + bob)
 		_prompt.global_position = Field.cell_to_pos(target_cell) + offset
 		_prompt.visible = true

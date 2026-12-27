@@ -66,7 +66,7 @@ func read_sign() -> void:
 	if has_item("blackbox") or GameState.won("b04"):
 		lines.append("블랙박스 복원 완료! 북쪽 톨게이트 너머 렉카 차고로 향하자.")
 	else:
-		var chips := GameState.items.get("blackbox_chip", 0)
+		var chips: int = GameState.items.get("blackbox_chip", 0)
 		var hint := "이 도로 중앙분리대 오른쪽(동쪽)에 1개가 떨어져 있다." if not flag("hw1_chip") else "이 구간의 조각은 챙겼다! 북쪽 휴게소 구간을 살피자."
 		lines.append("※ 블랙박스 조각 현황: %d / 3  (%s)" % [chips, hint])
 	await narrate(lines)

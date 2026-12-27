@@ -112,6 +112,7 @@ func _update_detail() -> void:
 
 
 func _status_text() -> String:
+	var full := 0
 	var won := 0
 	var total := 0
 	for id in Battles.ALL:
@@ -120,14 +121,16 @@ func _status_text() -> String:
 		total += 1
 		if GameState.won(id):
 			won += 1
+			if GameState.medal(id) >= 4:
+				full += 1
 	var card := ""
 	if not GameState.varchive.is_empty():
 		card = "\nV-ARCHIVE 4B: %s / %s" % [GameState.varchive.get("tier", "-"), GameState.varchive.get("dj_class", "-")]
 	var eq := []
 	for o in GameState.options_equipped:
 		eq.append(Options.name_of(o))
-	return "%s\n\n목표: %s\n\n래더 티어: %s\n포인트: %d P\n스토리 승부: %d / %d판 승리\n캐릭터 스킨: %s\n노트 스킨: %s\n장착 옵션: %s\n플레이 시간: %s%s" % [
-		GameState.player_name(), World.objective(), GameState.tier_name(), GameState.points, won, total,
+	return "%s\n\n목표: %s\n\n래더 티어: %s\n포인트: %d P\n스토리 승부: %d / %d판 승리  ·  풀콤보 이상 %d곡\n캐릭터 스킨: %s\n노트 스킨: %s\n장착 옵션: %s\n플레이 시간: %s%s" % [
+		GameState.player_name(), World.objective(), GameState.tier_name(), GameState.points, won, total, full,
 		Skins.name_of(GameState.equipped_char_skin), Skins.name_of(GameState.equipped_note_skin),
 		", ".join(eq) if not eq.is_empty() else "없음", GameState.format_time(GameState.playtime), card]
 

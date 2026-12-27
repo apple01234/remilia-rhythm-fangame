@@ -188,7 +188,7 @@ unsigned long long FmodKeysounds::read_clock() const {
 	return dsp;
 }
 
-int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms) {
+int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms, double begin_ms) {
 	stop();
 	error = "";
 	if (!init_system()) {
@@ -219,8 +219,9 @@ int FmodKeysounds::start(const Ref<RhythmChart> &p_chart, double p_lead_in_ms) {
 	// 소리를 모두 읽은 뒤의 클럭을 0초로 잡는다
 	start_clock = read_clock();
 	for (const ChartSound &s : p_chart->get_bgm()) {
-		double frames = std::max(0.0, (s.time_ms + p_lead_in_ms) / 1000.0 * rate);
-		schedule.push_back({ start_clock + (unsigned long long)std::llround(frames), s.sound });
+		double delay = s.time_ms + p_lead_in_ms - begin_ms;
+		double frames = std::max(0.0, delay / 1000.0 * rate);
+		schedule.push_back({ start_clock + (unsigned long long)std::llround(frames), s.sound, (unsigned int)std::max(0.0, -delay) });
 	}
 	std::stable_sort(schedule.begin(), schedule.end(),
 			[](const Scheduled &a, const Scheduled &b) { return a.clock < b.clock; });
@@ -301,6 +302,10 @@ void FmodKeysounds::update() {
 		// 멈춘 상태로 만들고 시작 클럭을 정한 뒤 풀어야 정확한 위치에서 시작한다
 		FMOD_CHANNEL *channel = nullptr;
 		if (FMOD_System_PlaySound(system, sounds[e.sound], song, true, &channel) == FMOD_OK) {
+			if (e.seek_ms > 0 && FMOD_Channel_SetPosition(channel, e.seek_ms, FMOD_TIMEUNIT_MS) != FMOD_OK) {
+				FMOD_Channel_Stop(channel);
+				continue;
+			}
 			FMOD_Channel_SetDelay(channel, e.clock, 0, false);
 			FMOD_Channel_SetPaused(channel, false);
 		}

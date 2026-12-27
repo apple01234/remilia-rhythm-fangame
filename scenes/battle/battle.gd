@@ -192,6 +192,8 @@ func setup(p_def: Dictionary) -> void:
 	for o in def.get("forced_options", []):
 		if not o in options:
 			options.append(o)
+	if "random" in options:
+		options.erase("mirror")
 
 
 func _is_practice() -> bool:
@@ -349,7 +351,15 @@ func _ready() -> void:
 	_base_judge_scale = playfield.judge_scale
 	_build_hud(chart)
 	_load_hit_sounds()
-	if not playfield.start(chart):
+	var part: int = def.get("practice_part", 0)
+	var started: bool
+	if _is_practice() and part > 0:
+		var span := _length_ms / 3.0
+		started = playfield.start_section(chart, (part - 1) * span, part * span + (1 if part == 3 else 0))
+		_length_ms = span
+	else:
+		started = playfield.start(chart)
+	if not started:
 		_show_error("오디오(FMOD)를 시작하지 못했어요. 출력 창의 오류를 확인해 주세요.")
 		return
 	_total_judgements = maxi(1, playfield.get_max_judgments())
@@ -1546,8 +1556,8 @@ func _finish(result: String) -> void:
 	var points := 0
 	var bonus_p := 0
 	if result == "win" and not _is_practice():
-		points = Game.record_win(def, 0.0 if playfield.auto_play else get_accuracy())
-		if not playfield.auto_play and _gimmick_bonus_p > 0:
+		points = Game.record_win(def, 0.0 if playfield.auto_play else get_accuracy(), get_battle_summary().medal)
+		if def.has("id") and not playfield.auto_play and _gimmick_bonus_p > 0:
 			bonus_p = _gimmick_bonus_p
 			GameState.points += bonus_p
 	_build_result(result == "win", points, previous, bonus_p)

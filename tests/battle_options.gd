@@ -260,6 +260,40 @@ func _ready() -> void:
 	b._on_chart_finished()
 	check(GameState.records.b03 == 96.0, "AUTO: 직접 연주한 기록 보존")
 	b.queue_free()
+	GameState.options_equipped = ["mirror", "random"]
+	check(Game.record_win(Battles.get_def("b04"), 90.0) == 168, "랜덤이 미러보다 우선하며 배율은 하나만 적용")
+	check(Game.record_win(Battles.get_def("b05"), 0.0, 1) == 140, "AUTO는 위험 옵션 추가 보상 없음")
+	Game.record_win(replay, 95.0, 4)
+	Game.record_win(replay, 0.0, 1)
+	check(GameState.medal("b03") == 4 and GameState.records.b03 == 96.0, "풀콤보와 최고 정확도는 별도로 보존")
+	var before := GameState.points
+	var total := 0
+	var practice := Battles.get_def("b02")
+	practice.erase("id")
+	practice["replay_id"] = "b02"
+	practice["practice_no_fail"] = true
+	practice["jukebox_options"] = ["onelife"]
+	for part in [1, 2, 3]:
+		practice["practice_part"] = part
+		b = BATTLE.instantiate()
+		b.setup(practice)
+		add_child(b)
+		var count: int = b.playfield.get_max_judgments()
+		total += count
+		b._on_judged("MISS", 0.0, 0)
+		check(not b._ended and b.player_hp > 0, "구간 연습은 원라이프에서도 탈락하지 않는다")
+		b.playfield.offset_ms = -b._length_ms - 5000
+		for frame in 10:
+			await get_tree().process_frame
+			if b._ended:
+				break
+		check(count > 0 and b._ended and b.counts.PERFECT == count, "연습 %d구간 판정 및 종료" % part)
+		b.queue_free()
+	var expected := 0
+	for note in chart.get_note_list():
+		expected += 2 if note.end_ms > note.time_ms else 1
+	check(total == expected, "세 구간의 롱노트 포함 전체 판정 수 일치")
+	check(GameState.records.b02 == 0.0 and GameState.medal("b02") == 1 and GameState.points == before, "연습은 기록·메달·포인트 제외")
 	GameState.auto_play = saved_auto
 
 	await get_tree().process_frame

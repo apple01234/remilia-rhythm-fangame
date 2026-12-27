@@ -96,7 +96,7 @@ func talk_entrance_driver() -> void:
 		await say("driver", ["이제 고속도로 건너는 게 산책 같지 않아? 그랜드 마스터한테 이 정도 박자는 껌이겠네!"])
 		return
 	if not has_item("blackbox") and not GameState.won("b04"):
-		var chips := GameState.items.get("blackbox_chip", 0)
+		var chips: int = GameState.items.get("blackbox_chip", 0)
 		var where := "고속도로 1구간 중앙분리대" if not flag("hw1_chip") else "휴게소(2구간) 주변"
 		await say("driver", [
 			"잠깐! 톨게이트 건너기 전에 블랙박스 다 모았어? (현재 조각 %d / 3)" % chips,

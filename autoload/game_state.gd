@@ -469,6 +469,14 @@ func add_option(id: String) -> void:
 		options_owned.append(id)
 
 
+const MEDALS := ["미획득", "AUTO", "CLEAR", "S", "FULL COMBO", "PERFECT"]
+
+func medal(id: String) -> int:
+	var old := float(records.get(id, 0))
+	var base := 3 if old >= 97 else (2 if old > 0 else int(won(id)))
+	return maxi(base, get_var("medal_" + id))
+
+
 func won(battle_id: String) -> bool:
 	return records.has(battle_id)
 

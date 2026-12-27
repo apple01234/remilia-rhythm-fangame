@@ -275,6 +275,7 @@ PackedStringArray RhythmPlayfield::get_audio_drivers(int p_output_mode) {
 
 void RhythmPlayfield::_bind_methods() {
 	ClassDB::bind_static_method("RhythmPlayfield", D_METHOD("get_audio_drivers", "output_mode"), &RhythmPlayfield::get_audio_drivers, DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("start_section", "chart", "begin_ms", "end_ms"), &RhythmPlayfield::start_section);
 	ClassDB::bind_method(D_METHOD("start", "chart"), &RhythmPlayfield::start);
 	ClassDB::bind_method(D_METHOD("stop"), &RhythmPlayfield::stop);
 	ClassDB::bind_method(D_METHOD("set_paused", "paused"), &RhythmPlayfield::set_paused);
@@ -365,6 +366,10 @@ static String key_label(Key p_key) {
 }
 
 bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
+	return start_section(p_chart, 0, 0);
+}
+
+bool RhythmPlayfield::start_section(const Ref<RhythmChart> &p_chart, double begin_ms, double end_ms) {
 	if (p_chart.is_null() || !p_chart->get_error().is_empty()) {
 		return false;
 	}
@@ -372,7 +377,7 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	chart = p_chart;
 	key_count = chart->get_key_count();
 	has_scratch = chart->get_has_scratch();
-	last_note_ms = chart->get_last_note_ms();
+	last_note_ms = 0;
 	keys = default_keys(key_count);
 	if (custom_keys.size() == key_count) {
 		for (int i = 0; i < key_count; i++) {
@@ -394,16 +399,24 @@ bool RhythmPlayfield::start(const Ref<RhythmChart> &p_chart) {
 	notes.clear();
 	const bool remap = lane_map.size() == key_count;
 	for (const ChartNote &n : chart->get_notes()) {
+		// Keep a hold intact when its head belongs to the selected section.
+		if (end_ms > 0 && (n.time_ms < begin_ms || n.time_ms >= end_ms)) {
+			continue;
+		}
+		last_note_ms = std::max(last_note_ms, std::max(n.time_ms, n.end_ms) - begin_ms);
 		int lane = remap ? std::clamp((int)lane_map[n.lane], 0, key_count - 1) : n.lane;
-		notes.push_back({ n.time_ms, n.end_ms, lane, n.sound, WAITING });
+		notes.push_back({ n.time_ms - begin_ms, n.end_ms - begin_ms, lane, n.sound, WAITING });
 		lane_notes[lane].push_back((int)notes.size() - 1);
 	}
 
+	if (notes.empty()) {
+		return false;
+	}
 	audio.set_output_mode(audio_output_mode);
 	audio.set_output_device(audio_device);
 	audio.set_dsp_buffer_length((unsigned int)std::clamp(dsp_buffer_size, 32, 1024));
 	audio.set_volume((float)volume);
-	failed_sounds = audio.start(chart, lead_in_ms);
+	failed_sounds = audio.start(chart, lead_in_ms, begin_ms);
 	if (!audio.is_running()) {
 		UtilityFunctions::push_error(audio.get_error());
 		return false;

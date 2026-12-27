@@ -230,7 +230,7 @@ func open_menu() -> void:
 
 
 ## what: 스토리 전투 id("b03") 또는 자유곡 정의 딕셔너리. 반환값: "win" 또는 "lose"
-func start_battle(what) -> String:
+func start_battle(what, summary: Dictionary = {}) -> String:
 	var def: Dictionary = Battles.get_def(what) if what is String else what
 	if debug_auto_win:
 		await get_tree().process_frame
@@ -251,6 +251,8 @@ func start_battle(what) -> String:
 		tree.current_scene = battle
 		await Transition.fade_in()
 		result = await battle.finished
+		if result == "win":
+			summary.assign(battle.get_battle_summary())
 		await Transition.fade_out()
 		battle.queue_free()
 	tree.root.add_child(current)
@@ -262,7 +264,12 @@ func start_battle(what) -> String:
 
 
 ## 스토리 전투 승리 기록과 포인트. 얻은 포인트를 돌려준다
-func record_win(def: Dictionary, accuracy: float) -> int:
+func record_win(def: Dictionary, accuracy: float, medal: int = 0) -> int:
+	if def.get("practice_no_fail", false):
+		return 0
+	var key: String = def.get("id", def.get("replay_id", ""))
+	if medal > 0 and (def.has("id") or GameState.won(key)):
+		GameState.set_var("medal_" + key, maxi(medal, GameState.medal(key)))
 	if not def.has("id"):
 		# 주크박스는 이미 해금한 곡의 직접 연주 기록만 갱신한다.
 		var replay_id: String = def.get("replay_id", "")
@@ -272,6 +279,8 @@ func record_win(def: Dictionary, accuracy: float) -> int:
 	var id: String = def["id"]
 	var mult := 1.0
 	for o in GameState.options_equipped:
+		if accuracy <= 0.0 or (o == "mirror" and ("random" in GameState.options_equipped or "random" in def.get("forced_options", []))):
+			continue
 		mult *= Options.ALL.get(o, {}).get("mult", 1.0)
 	var first := not GameState.records.has(id)
 	GameState.records[id] = maxf(GameState.records.get(id, 0.0), accuracy)

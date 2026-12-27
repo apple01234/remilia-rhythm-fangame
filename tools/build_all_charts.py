@@ -1700,7 +1700,7 @@ def _build_step_groove(
                     eff_sus = 0.24 + 0.26 * slots[i][11] + (0.12 if i % 4 == 0 else 0.0)
                 if i in echo_lns:
                     eff_sus = max(eff_sus, ln_thresh + 0.10)
-                hold = (len(lanes) == 1 and dur_ok and eff_sus >= ln_thresh and (i % 2 == 0))
+                hold = (len(lanes) == 1 or i % 4 == 0) and dur_ok and eff_sus >= ln_thresh and i % 2 == 0
             else:
                 max_h_steps = 8 if style == "stairs" else (6 if step else 4)
                 raw_len = sus_steps[bar][i] if sus_steps[bar][i] >= min_length else (4 if (i in echo_lns and i % 4 == 0) else 0)

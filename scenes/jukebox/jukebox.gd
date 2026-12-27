@@ -8,6 +8,8 @@ signal closed(pick: Dictionary)
 const A = preload("res://scenes/ui/arcade_theme.gd")
 const STORY_ORDER := ["b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b11", "b12", "b13"]
 
+const MODES := ["자유 연주", "무실패 연습", "초반 연습", "중반 연습", "후반 연습", "보스 러시"]
+var _mode := 0
 var _entries: Array[Dictionary] = []
 var _total_songs := 0
 var _ready_done := false
@@ -51,7 +53,8 @@ func _ready() -> void:
 
 	left.add_child(Ui.hint_bar([
 		[["move_up", "move_down"], "선택", "↑↓"],
-		["interact", "다시 플레이", "Z"],
+		[["move_left", "move_right"], "모드", "←→"],
+		["interact", "시작", "Z"],
 		["cancel", "닫기", "X / ESC"],
 	], 15, A.INK_MUTED))
 
@@ -130,7 +133,7 @@ func _ready() -> void:
 	note_panel.add_theme_stylebox_override("panel", A.make_pixel_box(A.BASE, A.BORDER, 2))
 	_detail_box.add_child(note_panel)
 	_note_lbl = Ui.label(
-		"직접 연주로 최고 기록을 경신하면 자동 저장합니다.\nAUTO는 기록에 남지 않아요. 주크박스에서는 포인트를 주지 않아요.",
+		"",
 		16,
 		A.INK_MUTED
 	)
@@ -214,7 +217,13 @@ func _refresh_detail() -> void:
 	_portrait.texture = tex
 	_portrait_frame.visible = tex != null
 
-	_opponent_lbl.text = "상대: %s" % Cast.name_of(e["enemy"])
+	_opponent_lbl.text = "%s  ·  %s" % [Cast.name_of(e["enemy"]), GameState.MEDALS[GameState.medal(e["id"])]]
+	var hint := "최고 기록과 메달을 저장합니다. AUTO는 직접 연주 기록을 유지합니다."
+	if _mode == 5:
+		hint = "광산부터 왕좌까지 10연전 · 남은 HP로 다음 곡에 도전합니다."
+	elif _mode > 0:
+		hint = "HP가 바닥나도 계속 연주합니다. 기록과 보상은 남지 않습니다."
+	_note_lbl.text = "◀  %s  ▶    [← →] 모드 변경\n%s" % [MODES[_mode], hint]
 	var best_line := "최고 기록: %.2f%%  [%s]" % [e["best_acc"], e["best_rank"]] if e["best_acc"] > 0.0 else "AUTO 클리어  ·  직접 연주 기록 없음"
 	_stats_lbl.text = "목표 정확도: %.0f%% 이상\n%s" % [e["clear_acc"], best_line]
 
@@ -231,6 +240,9 @@ func _launch_selected() -> void:
 	if _entries.is_empty():
 		Game.play_sfx("cancel", -3.0)
 		return
+	if _mode == 5:
+		closed.emit({"boss_rush": true})
+		return
 	var sel := _list.get_selected_items()
 	var idx: int = clampi(sel[0] if not sel.is_empty() else 0, 0, _entries.size() - 1)
 	var id: String = _entries[idx]["id"]
@@ -238,6 +250,10 @@ func _launch_selected() -> void:
 	# id를 제거해 리플레이(자유 플레이) 모드로 실행한다 — 스토리 플래그/컷신/중복 진행 없음
 	replay_def.erase("id")
 	replay_def["replay_id"] = id
+	replay_def["jukebox_options"] = GameState.options_equipped
+	if _mode > 0:
+		replay_def["practice_no_fail"] = true
+		replay_def["practice_part"] = _mode - 1
 	Game.play_sfx("confirm", -3.0)
 	closed.emit({"id": id, "battle_def": replay_def})
 
@@ -246,7 +262,12 @@ func _input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 	var is_esc: bool = event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE
-	if is_esc or event.is_action_pressed("cancel"):
+	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
+		get_viewport().set_input_as_handled()
+		var count := MODES.size() if GameState.won("b12") else MODES.size() - 1
+		_mode = posmod(_mode + (1 if event.is_action_pressed("move_right") else -1), count)
+		_refresh_detail()
+	elif is_esc or event.is_action_pressed("cancel"):
 		get_viewport().set_input_as_handled()
 		Game.play_sfx("cancel", -3.0)
 		closed.emit({})

@@ -25,6 +25,7 @@ public:
 	~RhythmPlayfield();
 
 	bool start(const Ref<RhythmChart> &p_chart);
+	bool start_section(const Ref<RhythmChart> &p_chart, double begin_ms, double end_ms);
 	void stop();
 	// 곡, 노트, 판정을 함께 멈춘다. 풀 때는 실제로 누르고 있는 키에 맞춘다
 	void set_paused(bool p_paused);
