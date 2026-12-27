@@ -291,3 +291,6 @@ godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 �
 - 음악: Over Me (SSOMbo), RE; OVER ME (SSOMbo 원곡 · Show to the Remilia 편곡), Showtime (Ruby Tuesday), 공유된 Gemini 생성 음악
 - 외부 데이터: [V-ARCHIVE Open API](https://v-archive.net/info/manual/api) (읽기 전용)
 - 빌드 대상: Windows (Web은 보류)
+
+### Windows 배포
+Windows 프리셋은 기존 레밀리아 도트 초상화를 EXE 아이콘으로 사용합니다. 내보낸 뒤 [게임 시작전 설명.txt](packaging/windows/게임%20시작전%20설명.txt)를 EXE 옆에 복사하고 PCK와 DLL 4개를 함께 압축하세요.
