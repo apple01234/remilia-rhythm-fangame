@@ -126,7 +126,8 @@ python tools/build_all_charts.py --only b12
 
 - 별도 원본이 없으면 내장 OSZ의 `audio.ogg`를 그대로 재사용합니다. 시드는 전투 ID로 고정했습니다. 4키 패턴은 곡별 템포와 시작점에 맞춰 자동 생성합니다. 난이도는 설계 목표이며 공식 등급이나 사람의 클리어 실측값이 아닙니다.
 - 새 음원을 쓸 때는 `raw_audio/b01.wav`, `raw_audio/b05.mp3`처럼 넣습니다. `Over Me - SSOMbo.wav`와 파일명에 Showtime이 포함된 음원도 인식합니다. 전체 빌드에서는 아래 표의 이름을 쓴 필드 음악도 OGG로 변환합니다. `b05`의 음원으로 사돌이 테마도 갱신합니다.
-- 교체할 음원의 템포와 첫 박자 위치에 맞춰 JSON의 `bpm`과 `offset`(밀리초)을 수정하세요. 수록본은 공유된 생성곡 중 템포가 다른 곡의 속도를 목표 BPM에 맞춰 조정했습니다. b08 및 b12에는 구간별 보정 `adjust_ms`가 있습니다. 각 항목은 밀리초 기준으로 [시작, 끝, 이동량]입니다. 새 음원으로 바꿀 때는 보정도 확인하세요.
+- 교체할 음원의 템포와 첫 박자 위치에 맞춰 JSON의 `bpm`과 `offset`(밀리초)을 수정하세요. 수록본은 공유된 생성곡 중 템포가 다른 곡의 속도를 목표 BPM에 맞춰 조정했습니다. b08에는 구간별 보정 `adjust_ms`가 있습니다. 각 항목은 밀리초 기준으로 [시작, 끝, 이동량]입니다. 새 음원으로 바꿀 때는 보정도 확인하세요.
+- b01은 SSOMbo의 `Over Me` 원곡(160 BPM), b12는 같은 녹음의 보컬·리프를 다시 편집하고 오르간·하드코어 드럼을 얹은 `RE; OVER ME`(200 BPM)입니다. 두 채보는 악기별 타격 시점을 기록한 `tools/scores/`를 사용하므로 같은 음원과 함께 써야 합니다. 리믹스와 타격 시점을 다시 만들려면 Rubber Band를 지원하는 FFmpeg, `uv`, 44.1kHz 원본 WAV를 준비하고 `uv run tools/remix_over_me.py "raw_audio/Over Me - SSOMbo.wav"`를 먼저 실행하세요. 원본·중간 WAV는 커밋하지 않습니다.
 - `--raw`로 입력 경로를, `--out`으로 저장할 프로젝트 폴더를 지정할 수 있습니다. 빌드한 뒤 Godot에서 다시 가져오세요. 변경 사항을 실행 파일에 반영하려면 다시 내보내세요.
 - 사돌이 대사와 선택지에서는 Showtime이 이어지고 대화를 마치면 원래 음악이 멈췄던 지점에서 다시 시작합니다. b05는 독립적인 FMOD 전투입니다.
 
@@ -283,6 +284,6 @@ godot --headless --path . res://tests/walkthrough.tscn     # 새 게임부터 �
 - 필드, 대화: GDScript
 - 폰트: [갈무리](https://github.com/quiple/galmuri) (SIL OFL 1.1, `assets/fonts/Galmuri-OFL.txt`)
 - 무료 외부 에셋: [Ninja Adventure Asset Pack](https://pixel-boy.itch.io/ninja-adventure-asset-pack) (Pixel-boy & AAA, CC0 1.0), [pixel-asset-gen](https://github.com/MozeeB/pixel-asset-gen) (MozeeB, MIT License) — 상세 목록: `assets/third_party/THIRD_PARTY_LICENSES.txt`
-- 음악: Over Me (SSOMbo), Showtime (Ruby Tuesday), 공유된 Gemini 생성 음악
+- 음악: Over Me (SSOMbo), RE; OVER ME (SSOMbo 원곡 · Show to the Remilia 편곡), Showtime (Ruby Tuesday), 공유된 Gemini 생성 음악
 - 외부 데이터: [V-ARCHIVE Open API](https://v-archive.net/info/manual/api) (읽기 전용)
 - 빌드 대상: Windows (Web은 보류)

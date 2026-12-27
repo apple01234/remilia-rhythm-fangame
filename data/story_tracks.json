@@ -3,11 +3,11 @@
 		"song": "Over Me",
 		"artist": "SSOMbo",
 		"bpm": 160.0,
-		"offset": 43.0,
+		"offset": 64.0,
 		"tier": "SCARLET ∞",
 		"color": "#ff4260",
 		"bg": "castle_prologue",
-		"style": "overjoy",
+		"style": "scarlet_stems",
 		"nps": 38.0,
 		"peak": 64.0
 	},
@@ -168,20 +168,13 @@
 	},
 	"b12": {
 		"song": "RE; OVER ME",
-		"artist": "Original",
+		"artist": "SSOMbo (Show to the Remilia Remix)",
 		"bpm": 200.0,
-		"offset": 111.0,
-		"adjust_ms": [
-			[
-				0.0,
-				17500.0,
-				-32.0
-			]
-		],
+		"offset": 60.0,
 		"tier": "Repsilon",
 		"color": "#ffd74b",
 		"bg": "castle",
-		"style": "dan_epsilon",
+		"style": "dan_epsilon_score",
 		"nps": 21.8,
 		"peak": 33.0
 	},

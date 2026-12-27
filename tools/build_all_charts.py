@@ -28,6 +28,8 @@ import zipfile
 
 import numpy as np
 
+from chart_over_me import build_over_me_chart
+
 ROOT = Path(__file__).resolve().parents[1]
 TRACKS = json.loads((ROOT / "data/story_tracks.json").read_text(encoding="utf-8"))
 FIELD = "title town mine highway lake market snow cave tower castle showtime".split()
@@ -1605,32 +1607,6 @@ def build_notes(sid: str, track: dict, duration: float, feat: dict):
     if len(active_bars) < max(4, bars // 4):
         active_bars = [b for b in range(bars) if any(sl[13] for sl in bar_slots[b])] or list(range(bars))
 
-    if style == "overjoy":
-        rng = random.Random(sid + "_v5")
-        notes = []
-        busy = [-1000] * 4
-        for bar in active_bars:
-            if bar % 8 == 7:
-                rows = [(i / 4.0, 4) for i in range(16)]
-            elif bar % 4 == 1:
-                rows = [(i / 8.0, 2 if i % 3 != 2 else 1) for i in range(32)]
-            else:
-                rows = [(i / 8.0, 2 if i % 4 != 3 else 1) for i in range(32)]
-            # Coherent 4-bar rotation motif for overjoy too
-            rot = (bar % 4) if (bar // 4) % 2 == 0 else (3 - (bar % 4))
-            for i, (pos, k) in enumerate(rows):
-                t = apply_adjust(round(start + (bar * 4.0 + pos) * beat), track)
-                if t < first_audible_ms - 70.0:
-                    continue
-                free = [l for l in range(4) if t >= busy[l]]
-                stairs = (i + rot) % 4
-                order = [(stairs + d) % 4 for d in (0, 2, 1, 3)]
-                lanes = [l for l in order if l in free][:k]
-                for lane in lanes:
-                    notes.append((t, lane, t))
-                    busy[lane] = t + 14
-        return sorted(notes), 0
-
     cfg = STYLE_CFG[style]
     sections = _classify_sections(active_bars, bar_rel_rms, bar_rel_flux)
     motifs = _detect_bar_motifs(bar_slots, active_bars, sections)
@@ -1739,8 +1715,11 @@ def build(sid, tr, raw, out, tmp):
         "ffprobe", "-v", "error", "-show_entries",
         "format=duration", "-of", "csv=p=0", ogg,
     ]))
-    feat = analyze_audio(ogg, isolate_lead=tr["tier"].startswith(("STEP", "GROOVE")))
-    notes, jacks = build_notes(sid, tr, duration, feat)
+    if sid in ("b01", "b12"):
+        notes, jacks = build_over_me_chart(sid, tr, duration)
+    else:
+        feat = analyze_audio(ogg, isolate_lead=tr["tier"].startswith(("STEP", "GROOVE")))
+        notes, jacks = build_notes(sid, tr, duration, feat)
     archive = tmp / (sid + ".osz")
     with zipfile.ZipFile(archive, "w") as z:
         z.writestr(zipfile.ZipInfo("audio.ogg"), ogg.read_bytes())

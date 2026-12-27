@@ -189,6 +189,8 @@ def audit_all() -> int:
                 errs.append(f"Title mismatch: {title!r} != {tr['song']!r}")
             if abs(bpm - float(tr["bpm"])) > 0.1:
                 errs.append(f"BPM mismatch: {bpm:.2f} != {tr['bpm']}")
+            if abs(offset - float(tr["offset"])) > 0.5:
+                errs.append(f"Offset mismatch: {offset:.1f} != {tr['offset']} ms")
 
             with zipfile.ZipFile(osz) as zf:
                 ogg = td_p / f"{sid}.ogg"
@@ -214,6 +216,14 @@ def audit_all() -> int:
                     win.popleft()
                 win.append(t)
                 peak = max(peak, len(win))
+            if sid in ("b01", "b12"):
+                if peak > tr["peak"]:
+                    errs.append(f"Peak NPS exceeds cap: {peak} > {tr['peak']}")
+                if any(tail >= dur * 1000 for _, _, tail in notes):
+                    errs.append("Notes extend beyond the audio")
+                step = 60000 / float(tr["bpm"]) / 8
+                if any(abs(t - (offset + round((t - offset) / step) * step)) > 0.51 for t, _, _ in notes):
+                    errs.append("Notes are not on the cue score's 32nd grid")
 
             # Opening 10s NPS starting from first audible audio
             op10 = sum(1 for t, _, _ in notes if aud0 - 100 <= t < aud0 + 9900) / 10.0
