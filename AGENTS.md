@@ -27,6 +27,7 @@ UI/HUD, 필드 상호작용, 전투 규칙, 아트·스프라이트, 대사·콘
 - 설치된 2D 플러그인(`Lit`, `Dialogue Manager`, `Controller Icons`, `Liquid2D`, `ScalableVectorShape2D`)은 `PluginBridge`를 통해 자동 연동되며, 플러그인이 없으면 기본 기능(`scenes/fx/` 자체 셰이더, `ScreenFx` CRT 레이어 110, 텍스트 안내)으로 폴백합니다. 3D 전용 플러그인(`Vertex Studio`, `LensEffects`)은 배포 내보내기에서 제외합니다.
 - 화면 효과는 화면을 읽는 횟수가 곧 부담입니다. 전투에도 켜지므로 셰이더를 무겁게 만들지 않습니다.
 - 안내 문구에 D F J K를 직접 쓰지 않습니다. `GameState.active_4k_key_names()`를 쓰고, 대사 속에서는 `GameState.key_text()`로 괄호를 붙입니다.
+- 사용자 결정: 필드 캐릭터 39명과 주인공 동작은 세밀한 고급 픽셀아트(커밋 `ffbe40b`의 그림)를 씁니다. 눈·코가 몇 칸뿐인 단순한 도트로 바꾸지 않습니다. `tools/pixelize_sprites.py`는 이 그림의 색을 줄이므로 `assets/sprites`에 다시 돌리지 않습니다.
 - 인물·표지판·문 밑 바닥 그림은 `field.gd`가 주변에 맞춰 고릅니다. 이동 판정용 `rows`는 그대로입니다.
 - 방향키는 나중에 누른 쪽이 우선이고, 막히면 함께 누른 옆 방향으로 갑니다. `tests/field_input.tscn`이 확인합니다.
 - 타격감은 판정선 이펙트, 적 반동, HP 잔상, 마지막 일격으로 냅니다. 노트를 읽기 어려워지므로 레인은 흔들지 않습니다. 화면 효과 `끄기`면 번쩍임과 흔들림도 뺍니다.
