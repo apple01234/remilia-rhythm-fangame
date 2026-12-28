@@ -66,6 +66,8 @@ var velocities := PackedFloat32Array()
 var target_height := 0.0
 
 func _enter_tree() -> void:
+	if polygon.get_parent() == self:
+		return
 	spring_count = width/17
 	
 	polygon.color = color

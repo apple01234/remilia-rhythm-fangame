@@ -67,12 +67,8 @@ func setup() -> void:
 		luna_actor.data["mark"] = "★"
 	place_gate()
 	person("lion", at("_"), talk_lion, Vector2i.DOWN, GameState.won("b04") and not GameState.won("b05"))
-	sign_post(at(";"), [
-		"사돌 마을",
-		"북쪽: 사돌이네 집, 룰렛 상점, 트기장   동쪽: 고철 광산",
-		"광장의 주크박스에서 클리어한 곡을 다시 칠 수 있고, 튜토리얼 단말기에서 기본 조작을 연습할 수 있다.",
-		"광장의 래더 게이트로 열린 지역에 바로 갈 수 있다.",
-	])
+	var board := spawn("sign", at(";"), {"on_interact": broadcast_board})
+	_attach_kiosk_visual(board, "board", "방송 게시판", ArcadeTheme.GOLD)
 	chest(at("!"), "town_chest", {"points": 50})
 	pickup(at("$"), "town_pond", {"points": 30})
 	var post_actor := person("postman", at("0"), talk_postman, Vector2i.DOWN)
@@ -111,6 +107,118 @@ func _attach_kiosk_visual(actor: Actor, style: String, label_text: String, accen
 	actor.add_child(vis)
 
 
+func broadcast_board() -> void:
+	var best := GameState.get_var("onelife_best")
+	var pick := await ask("system", "사돌 마을 방송 게시판  ·  REMILIA\n방종 전 원라이프 최고 기록   %d곡" % best, [
+		"글쓰면 방장이 읽어줌", "원라이프 챌린지", "마을 안내", "닫기",
+	])
+	match pick:
+		0:
+			await read_post()
+		1:
+			await onelife_show()
+		2:
+			await narrate([
+				"북쪽에 사돌이네 집, 룰렛 상점, 트기장이 있어요. 동쪽 길은 고철 광산으로 이어져요.",
+				"광장 튜토리얼에서 기본 조작을 익히고, 주크박스에서 클리어한 곡을 다시 칠 수 있어요.",
+				"빨간 깃펜은 래더 게이트예요. 열린 지역으로 바로 갈 수 있어요.",
+			])
+
+
+func read_post() -> void:
+	var posts := {
+		"첫 래더에서 방장 만난 썰": [
+			"래더 처음 돌렸는데 상대가 REMILIA였습니다. 다음 판에 덜 떨려면 뭘 해야 하나요?",
+			"어, {player} 님이다. 저 그때 채팅창에 물음표 올라오는 거 보고 제가 잘못 들어온 줄 알았어요.",
+			"첫 마디만 책상에 쳐 봐요. …어? 이불에 이미 해 보셨다고요?",
+		],
+		"방장님, 냉각수 비율 좀": [
+			"얼음물에 커피를 얼마나 넣어야 냉각수가 되나요? 레시피 공유 부탁드립니다.",
+			"일단 컵에 얼음을 넣고, 물을 붓고… 잠깐만요. 저 오늘 커피 넣었나요?",
+			"아까부터 그냥 물 마시고 있었네.",
+		],
+	}
+	if GameState.won("b05"):
+		posts["그 사자 잡는 법"] = [
+			"사돌이가 올려 달래요. Showtime 클리어 인증합니다.",
+			"잠깐, 썸네일이 왜 제 옛날 결과창이에요? 저거 400만 콤보 날아간 날이잖아요.",
+			"올린 분은 {player} 님인데… 사돌아. 너 뒤에 보이거든?",
+		]
+	if GameState.won("b09"):
+		posts["빙결 무대 분실물"] = [
+			"빙결 DJ가 REMILIA라고 적힌 컵을 맡아 뒀대요. 얼어서 안 빠진대요.",
+			"그래서 제가 Cold Brew 틀어 달라고 했는데. 우퍼 위에 올려놓으면 빠진다니까요?",
+			"…컵째로 날아갔다고요?",
+		]
+	if flag("mail_reward"):
+		posts["네 통 다 전했습니다"] = [
+			"광산부터 성까지 편지를 돌렸더니 기념 우표를 받았어요. 마지막 한 통은 여기 보냅니다.",
+			"어, 우표에 사자 아홉 마리. 맨 끝에 한 마리만 선글라스 썼네.",
+			"{player} 님, 이거 방송 끝나고도 볼 수 있게 책상 앞에 붙여 둘게요.",
+		]
+	if GameState.won("b12"):
+		posts["방장님도 곡 끝나고 치시던데"] = [
+			"첫판이랑 마지막 판 영상 나란히 놓고 봤어요. 이번엔 방장님 손이 안 멈추던데요?",
+			"그거 박자 놓친 거 아니고요. 곡 끝나고 키음 좀 더 친 거예요.",
+			"채팅창에 레믹스라고 쓰지 마세요. …아, 제목 벌써 바뀌었네.",
+		]
+	var titles := posts.keys()
+	titles.append("닫기")
+	var pick := await ask("system", "글쓰면 방장이 읽어줌  ·  게임 속 사돌단 게시판\n방장이 읽을 글을 골라 주세요.", titles)
+	if pick < 0 or pick >= posts.size():
+		return
+	var post: Array = posts[titles[pick]]
+	await say("player", [post[0]])
+	await say("remilia", post.slice(1))
+
+
+func onelife_show() -> void:
+	var pool := []
+	for id in Battles.ALL:
+		if GameState.won(id) and not Battles.ALL[id].get("forced_loss", false):
+			pool.append(id)
+	if pool.is_empty():
+		await say("remilia", ["아직 룰렛에 넣을 곡이 없네요. 동쪽 길 수습생이랑 한 판 하고 오실래요?"])
+		return
+	if GameState.auto_play:
+		await say("remilia", ["원라이프는 직접 칠 때만 기록을 받아요. 설정에서 AUTO를 끄고 와 주세요."])
+		return
+	await say("remilia", [
+		"방종 전에 원라이프 갈게요. 오늘은 {player} 님이 치고 제가 룰렛 돌립니다.",
+		"클리어한 곡을 한 번씩 뽑아요. 장착 옵션은 쉬고, 방어막 없이 MISS가 나거나 목표 정확도에 못 미치면 끝!",
+	])
+	if await ask("remilia", "총 %d곡. 중간에 다시 시작은 없어요. 돌릴까요?" % pool.size(), ["룰렛 돌리기", "다음에"]) != 0:
+		return
+	pool.shuffle()
+	var wins := 0
+	for id in pool:
+		var replay := Battles.get_def(id)
+		replay.erase("id")
+		replay["replay_id"] = id
+		replay["forced_options"] = ["onelife"]
+		replay["broadcast"] = true
+		replay["boss_rush_label"] = "원라이프  %d / %d" % [wins + 1, pool.size()]
+		var intro := {
+			"b05": "사돌아, 너 룰렛에 뭐 했지?",
+			"b08": "트기장 결승을 또 하네요.",
+			"b09": "잠깐만요. 냉각수 한 모금만.",
+			"b12": "이거 밴 버튼 어디 갔어요?",
+		}.get(id, "") as String
+		await say("remilia", ["%d번째 곡, %s!  목표 %d%%. %s" % [wins + 1, replay.song, replay.clear_acc, intro]])
+		var result := await _play_replay(id, replay)
+		if result != "win":
+			var line := "여기서 마칠게요." if result == "quit" else "히히못깨 올라오는 속도 봐. 다들 이거 미리 쳐 놨죠?"
+			await say("remilia", [line, "오늘은 %d곡 통과. 마지막 곡은 %s였습니다." % [wins, replay.song]])
+			return
+		wins += 1
+		if wins > GameState.get_var("onelife_best"):
+			GameState.set_var("onelife_best", wins)
+			Game.autosave()
+	await say("remilia", ["ㄷㄷㄴㄲ! %d곡 다 쳤어요. 이제 진짜 방종할게요." % wins])
+	await say("lion", ["그럼 마지막으로 신청곡 하나만…"])
+	await say("remilia", ["방송이 종료되었습니다."])
+
+
 func talk_postman() -> void:
 	if flag("mail_reward"):
 		if GameState.won("b12"):
@@ -134,7 +242,7 @@ func talk_postman() -> void:
 	if left > 0:
 		await say("postman", ["아직 %d통 남았네. 받는 사람 머리 위에 ★ 표시가 떠 있을 거야." % left])
 		return
-	await say("postman", ["전부 전했다고? 스칼렛 성까지! 대단하군.", "이건 우체국에서 주는 감사의 표시야."])
+	await say("postman", ["전부 전했다고? 스칼렛 성까지! 대단하군.", "우표는 자네 거야. 방장한테도 한 통 써 볼 텐가? 연못 오른쪽 방송 게시판에 올리면 돼."])
 	set_flag("mail_reward")
 	unmark("postman")
 	take_item("letters")
@@ -401,7 +509,7 @@ func lion_battle() -> void:
 	if not await battle("b05"):
 		return
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"이거 녹화했지? 레밀리아한테 보내자. 제목은 ‘그 사자 잡는 법’.",
+		"연못 옆 방송 게시판에 올려 줘. 제목은 ‘그 사자 잡는 법’. 썸네일은 내가 맡을게!",
 		"게이트에 은빛 호수 열렸어. 어서 가자!",
 	], Cast.color_of("lion"), "lion", "showtime")
 	await return_after_win("town")
@@ -544,6 +652,12 @@ class TownKioskVisual extends Node2D:
 			# 하단 스피커 그릴
 			for row in 3:
 				draw_rect(Rect2(-10, 0 + row * 4, 20, 2), Color(0.95, 0.78, 0.42, 0.8))
+		elif style == "board":
+			draw_rect(Rect2(-17, -18, 34, 19), ArcadeTheme.BASE)
+			draw_rect(Rect2(-17, -18, 34, 19), accent, false, 1.0)
+			ArcadeTheme.draw_quill(self, Vector2(-12, -4), 1)
+			for i in 3:
+				draw_rect(Rect2(2, -13 + i * 4, 11 - i * 2, 2), ArcadeTheme.INK)
 		else:
 			# 픽셀 4K 튜토리얼 단말기
 			draw_rect(Rect2(-18, -26, 36, 44), Color(0.08, 0.10, 0.18))
@@ -564,7 +678,8 @@ class TownKioskVisual extends Node2D:
 			var bw := 82.0
 			var bh := 20.0
 			var bob := roundf(sin(_t * 3.0) * 1.5)
-			var rect := Rect2(-bw * 0.5, -52.0 + bob, bw, bh)
+			var label_y := 17.0 if style == "board" else -52.0 + bob
+			var rect := Rect2(-bw * 0.5, label_y, bw, bh)
 			draw_rect(rect, Color(0.07, 0.04, 0.12, 0.92))
 			draw_rect(rect, accent, false, 1.5)
 			draw_string(font, Vector2(rect.position.x, rect.position.y + 15.0), label_text, HORIZONTAL_ALIGNMENT_CENTER, bw, 13, Color.WHITE)

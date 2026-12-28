@@ -89,7 +89,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "첫 곡은 Over Me로 갈게요. 네, 제가 고른 거 맞아요. 160 BPM입니다.",
+				"text": "Showtime 밴했더니 Over Me가 남았네. 사돌단 오늘 단체로 오셨어요?",
 				"expr": "smug",
 				"motion": "cheer",
 				"fx": "impact",
@@ -740,7 +740,7 @@ const ALL := {
 			{
 				"speaker": "remilia",
 				"slot": "center",
-				"text": "…기다리면서 한 곡 손봤어요. 첫날 그 곡이요. 기믹이랑 롱노트 빼고 200으로 올렸어요.",
+				"text": "첫날엔 Showtime 밴하고 남은 곡이었죠? 오늘은 제가 골랐어요. Over Me, 200 BPM으로요.",
 				"expr": "battle",
 				"motion": "attack",
 				"fx": "flash",

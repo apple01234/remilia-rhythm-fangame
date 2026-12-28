@@ -161,6 +161,7 @@ var _ended := false
 var _won_battle := false
 var _result := ""
 var _can_retry := false
+var _broadcast := false
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
 
 @onready var playfield: RhythmPlayfield = $Playfield
@@ -175,6 +176,7 @@ var _saved_vsync := DisplayServer.VSYNC_ENABLED
 ## def: Battles.get_def() 결과, 또는 자유곡 {"name", "look", "chart_path", "chart_entry", "attack", "hp_ratio"}
 func setup(p_def: Dictionary) -> void:
 	def = p_def
+	_broadcast = p_def.get("broadcast", false)
 	if def.has("enemy"):
 		enemy_name = Cast.name_of(def["enemy"])
 		enemy_look = Cast.get_person(def["enemy"])
@@ -503,11 +505,14 @@ func _build_hud(chart: RhythmChart) -> void:
 	_resume_label.add_theme_constant_override("outline_size", 12)
 	_resume_label.add_theme_color_override("font_outline_color", A.BG_SHADOW)
 	_resume_label.hide()
-	var hud_hints := Ui.hint_bar([
+	var hints := [
 		[["key/1", "key/2"], "배속", "1/2"],
 		["key/f5", "재시작", "F5"],
 		["key/esc", "일시정지", "ESC"],
-	], 14, A.INK_MUTED, BoxContainer.ALIGNMENT_END)
+	]
+	if _broadcast:
+		hints.remove_at(1)
+	var hud_hints := Ui.hint_bar(hints, 14, A.INK_MUTED, BoxContainer.ALIGNMENT_END)
 	hud_hints.position = Vector2(656, 676)
 	hud_hints.size = Vector2(576, 20)
 	$UI.add_child(hud_hints)
@@ -1210,6 +1215,9 @@ func _open_pause() -> void:
 	_pause_layer.add_child(dim)
 	var v := Ui.make_panel(_pause_layer, Rect2(440, 210, 400, 300), "일시정지")
 	_pause_list = Ui.item_list(["계속하기", "처음부터 다시  [F5]", "포기하고 나가기"])
+	if _broadcast:
+		_pause_list.set_item_disabled(1, true)
+		_pause_list.set_item_text(1, "원라이프 · 재시작 불가")
 	v.add_child(_pause_list)
 	v.add_child(Ui.hint_bar([
 		[["move_up", "move_down"], "선택", "↑↓"],
@@ -1267,6 +1275,9 @@ func _leave(result: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
+		return
+	if _broadcast and event is InputEventKey and event.pressed and event.keycode in [KEY_F5, KEY_BACKSPACE]:
+		get_viewport().set_input_as_handled()
 		return
 	if _paused:
 		var key: Key = event.keycode if event is InputEventKey and event.pressed else KEY_NONE
@@ -1595,7 +1606,9 @@ func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> voi
 	elif not won:
 		if player_hp <= 0.0:
 			tip = "곡 진행률 %.0f%%   ·   체력을 남기고 끝까지 연주하세요." % (_progress * 100)
-			if "onelife" in options:
+			if _broadcast:
+				tip = "원라이프 종료! 방어막이 없을 때 MISS가 나면 방송이 끝납니다."
+			elif "onelife" in options:
 				tip = "원라이프는 MISS 한 번에 종료됩니다. 메뉴에서 옵션을 해제할 수 있어요."
 		elif accuracy >= _clear_acc and enemy_hp > 0.0:
 			tip = "후원 회복으로 보스 체력이 %d%% 남았습니다. 높은 RUSH로 체력을 깎아 보세요." % ceili(enemy_hp)
@@ -1662,7 +1675,7 @@ func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> voi
 	if not playfield.auto_play:
 		A.text(result_label, "FAST  %d      SLOW  %d" % [fast_count, slow_count], Rect2(470, 304, 360, 48), 19, A.INK_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	A.text(result_label, tip, Rect2(30, 362, 800, 50), 18, A.GOLD)
-	_can_retry = not prologue and (not won or def.has("replay_id") or practice)
+	_can_retry = not _broadcast and not prologue and (not won or def.has("replay_id") or practice)
 	var proceed := "재도전 / AUTO / 나가기" if not won and not prologue and not practice and def.has("id") else "계속"
 	var hints := ("[F5] 다시 도전      " if _can_retry else "") + "[Z] " + proceed
 	if badge == "PERFECT PLAY":
