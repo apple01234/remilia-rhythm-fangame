@@ -18,8 +18,8 @@ OUT_DIR = ROOT / "assets" / "atlases"
 HD_PORTRAITS = {"luna", "luna_alt", "lion", "lion_alt", "remilia", "remilia_alt", "remilia_chibi", "cub"}
 
 ATLAS_SPECS = [
-    ("battle_sprites", ROOT / "assets" / "battle_sprites", 128, 4, None),
-    ("portraits", ROOT / "assets" / "portraits", 64, 6, lambda p: p.stem not in HD_PORTRAITS),
+    ("battle_sprites", ROOT / "assets" / "battle_sprites", 256, 7, None),
+    ("portraits", ROOT / "assets" / "portraits", 176, 7, lambda p: p.stem not in HD_PORTRAITS),
     ("portraits_hd", ROOT / "assets" / "portraits", 128, 3, lambda p: p.stem in HD_PORTRAITS),
     ("sprites", ROOT / "assets" / "sprites", 96, 6, None),
     ("objects", ROOT / "assets" / "objects", 48, 4, None),
@@ -41,13 +41,14 @@ def build_atlas(name: str, src_dir: Path, cell: int, cols: int, pred) -> dict:
     for idx, path in enumerate(pngs):
         cid = path.stem
         im = Image.open(path).convert("RGBA")
-        if im.size != (cell, cell):
+        # 칸보다 작은 그림은 도트가 뭉개지지 않게 원래 크기로 담는다
+        if max(im.size) > cell:
             print(f"WARN {path.relative_to(ROOT)} is {im.size[0]}x{im.size[1]}, resizing to {cell}x{cell}")
             im = im.resize((cell, cell), Image.Resampling.NEAREST)
         x = (idx % cols) * cell
         y = (idx // cols) * cell
         sheet.paste(im, (x, y))
-        regions[cid] = [x, y, cell, cell]
+        regions[cid] = [x, y, im.width, im.height]
 
     out_png = OUT_DIR / f"{name}_atlas.png"
     sheet.save(out_png)

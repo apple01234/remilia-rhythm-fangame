@@ -148,15 +148,15 @@ def check_images(errors: list[str], warnings: list[str]) -> None:
             if w * 9 != h * 16:
                 warnings.append(f"전투 배경 비율 확인 필요: {p.relative_to(ROOT)} ({w}x{h})")
 
-    # 3. 초상화 (표준 도트 64x64 이하, 사용자 제공 원본 최대 96x96)
+    # 3. 초상화 (도트 얼굴 176x176 이하 정사각, 사용자 제공 원본 최대 128x128)
     for cid in PORTRAITS_STANDARD:
         p = ROOT / f"assets/portraits/{cid}.png"
         if not p.exists():
             errors.append(f"누락: {p.relative_to(ROOT)}")
         else:
             w, h = png_size(p)
-            if w > 64 or h > 64 or w != h:
-                errors.append(f"초상화 규격 초과: {p.relative_to(ROOT)} ({w}x{h}, 기대 <=64x64 정사각)")
+            if w > 176 or h > 176 or w != h:
+                errors.append(f"초상화 규격 초과: {p.relative_to(ROOT)} ({w}x{h}, 기대 <=176x176 정사각)")
 
     for cid in PORTRAITS_SUPPLIED:
         p = ROOT / f"assets/portraits/{cid}.png"
@@ -167,15 +167,15 @@ def check_images(errors: list[str], warnings: list[str]) -> None:
             if w > 128 or h > 128 or w != h:
                 warnings.append(f"원본 초상화 크기 확인: {p.relative_to(ROOT)} ({w}x{h})")
 
-    # 4. 전투 전신 스프라이트 (128x128 통일)
+    # 4. 전투 전신 스프라이트 (128~256 정사각, 화면에서는 같은 높이로 그린다)
     for cid in PORTRAITS_STANDARD + BATTLE_SPRITES_SUPPLIED:
         p = ROOT / f"assets/battle_sprites/{cid}.png"
         if not p.exists():
             errors.append(f"누락: {p.relative_to(ROOT)}")
         else:
             w, h = png_size(p)
-            if (w, h) != (128, 128):
-                errors.append(f"전투 스프라이트 규격 불일치: {p.relative_to(ROOT)} ({w}x{h}, 기대 128x128)")
+            if w != h or not 128 <= w <= 256:
+                errors.append(f"전투 스프라이트 규격 불일치: {p.relative_to(ROOT)} ({w}x{h}, 기대 128~256 정사각)")
 
 
 def check_bgms(errors: list[str]) -> None:
