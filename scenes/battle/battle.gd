@@ -785,10 +785,10 @@ func _play_live2d_cutin(char_id: String, expr: String, title_txt: String, sub_tx
 		_cutin_actor_id = target_id
 		_cutin_actor = LIVE2D_ACTOR.instantiate() as Node2D
 		_cutin_actor_mount.add_child(_cutin_actor)
-		# 사돌이는 정사각형 초상 전체를, 전신 도트는 상반신을 보여 준다.
-		var height := 108.0 if target_id == "lion" else 232.0
+		# 정사각형 초상과 파츠 모델은 컷인 안에 맞추고 전신 도트는 상반신을 보여 준다.
+		var height := 108.0 if target_id == "lion" or LIVE2D_REGISTRY.has_genuine_live2d(target_id) else 232.0
 		_cutin_actor_mount.position = Vector2(430, height + 16)
-		_cutin_actor.call("setup_character", target_id, "", height, -1, true)
+		_cutin_actor.call("setup_character", target_id, "", height, -1)
 	_cutin_actor.call("set_expression", expr)
 	_cutin_actor.call("play_motion", "cheer" if expr == "cheer" else "attack", false)
 	_cutin_title.text = title_txt

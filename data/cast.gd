@@ -14,7 +14,7 @@ const PEOPLE := {
 	"metronome": {"name": "메트로놈 장인", "body": Color(0.55, 0.4, 0.25), "hair": Color(0.5, 0.5, 0.5)},
 	"watcher": {"name": "관전 고수", "body": Color(0.25, 0.3, 0.55), "hair": Color(0.15, 0.1, 0.1)},
 	"villager": {"name": "주민", "body": Color(0.4, 0.6, 0.85), "hair": Color(0.35, 0.22, 0.12)},
-	"kid": {"name": "꼬마", "body": Color(0.95, 0.6, 0.3), "hair": Color(0.25, 0.15, 0.1)},
+	"kid": {"name": "치수1", "body": Color(0.95, 0.6, 0.3), "hair": Color(0.25, 0.15, 0.1)},
 	"arena_host": {"name": "트기장 사회자", "body": Color(0.85, 0.75, 0.2), "hair": Color(0.2, 0.2, 0.2)},
 	"luna": {"name": "루나", "body": Color(0.85, 0.22, 0.32), "hair": Color(0.92, 0.92, 0.96)},
 	# 지역 보스

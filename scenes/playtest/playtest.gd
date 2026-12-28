@@ -1,9 +1,10 @@
 extends CanvasLayer
 ## 이지투온/디맥 스타일 플레이테스트 자동 설정 창.
-## 짧은 128 BPM 곡을 한 판 치면 평균 판정 오차, 손 편차, 추천 배속, DSP 버퍼를 계산해 한 번에 적용한다.
+## 짧은 128 BPM 곡을 한 판 치면 평균 판정 오차, 손 편차, 추천 배속을 계산해 한 번에 적용한다.
 
 signal closed
 
+const RECOMMENDED_BUFFER := 32
 const CHART_PATH := "res://assets/calibration/playtest.osz"
 const A = preload("res://scenes/ui/arcade_theme.gd")
 
@@ -15,10 +16,8 @@ var _judged := 0
 var _total_notes := 48
 var _perfects := 0
 var _misses := 0
-var _frame_dts: Array[float] = []
 var _rec_offset := 0.0
 var _rec_speed := GameState.DEFAULT_DISPLAY_SPEED
-var _rec_buffer := 256
 var _rec_shape := 0
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
 var _saved_bgm_id := ""
@@ -82,7 +81,7 @@ func _ready() -> void:
 	_intro_box.size = Vector2(580, 320)
 	_intro_box.add_theme_stylebox_override("panel", A.make_pixel_box(A.SURFACE, A.CRIMSON, 3))
 	add_child(_intro_box)
-	var intro_lbl := A.text(_intro_box, "20초 동안 내려오는 48개 노트를 편하게 쳐 보세요.\n끝나면 아래 항목을 자동으로 추천해 적용합니다:\n\n• 오디오 싱크 오프셋 (ms)\n• 손 반응에 맞춘 DJMAX 배속\n• 프레임 드랍 기준 DSP 버퍼 크기\n• 선택한 노트 모양 (BAR / CIRCLE)", Rect2(28, 28, 524, 210), 20, A.INK)
+	var intro_lbl := A.text(_intro_box, "20초 동안 내려오는 48개 노트를 편하게 쳐 보세요.\n끝나면 아래 항목을 자동으로 추천해 적용합니다:\n\n• 오디오 싱크 오프셋 (ms)\n• 손 반응에 맞춘 DJMAX 배속\n• 오디오 버퍼 32 samples\n• 선택한 노트 모양 (BAR / CIRCLE)", Rect2(28, 28, 524, 210), 20, A.INK)
 	intro_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var start_hint := A.text(_intro_box, "[Z] 테스트 시작   [←→] 노트 모양   [X] 닫기", Rect2(28, 260, 524, 38), 19, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	start_hint.name = "StartHint"
@@ -118,11 +117,8 @@ func _refresh_intro_status() -> void:
 	_status.text = "현재 키 배치: %s   |   선택 노트: %s   |   타격음 0%% 권장" % [GameState.active_4k_display(), shape_name]
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _phase == Phase.PLAYING:
-		_frame_dts.append(delta)
-		if _frame_dts.size() > 600:
-			_frame_dts.pop_front()
 		var avg := _mean(_errors)
 		_hud_info.text = "진행: %d / %d\n평균 오차: %+.1f ms\nPERFECT %d  /  MISS %d\n\n[1/2] 배속 조절 (%.1f)   [ESC] 중단" % [
 			_judged, _total_notes, avg, _perfects, _misses, GameState.display_speed()]
@@ -133,7 +129,6 @@ func _start_play() -> void:
 		Game.stop_bgm()
 	_phase = Phase.PLAYING
 	_errors.clear()
-	_frame_dts.clear()
 	_judged = 0
 	_perfects = 0
 	_misses = 0
@@ -194,18 +189,6 @@ func _finish_test() -> void:
 	else:
 		_rec_speed = 5.0
 
-	# 프레임 간격 기반 DSP 버퍼 추천
-	var worst_dt := 0.0
-	for d in _frame_dts:
-		if d > worst_dt:
-			worst_dt = d
-	if worst_dt > 0.045:
-		_rec_buffer = 512
-	elif worst_dt > 0.025:
-		_rec_buffer = 256
-	else:
-		_rec_buffer = 128
-
 	_rec_shape = _intro_shape
 	_summary_label.text = (
 		"측정 완료!  (판정 %d개 / PERFECT %d / MISS %d)\n"
@@ -218,7 +201,7 @@ func _finish_test() -> void:
 	) % [
 		_judged, _perfects, _misses,
 		_trimmed_mean(_errors), spread,
-		roundi(_rec_offset), _rec_speed, _rec_buffer, GameState.NOTE_SHAPES[_rec_shape]
+		roundi(_rec_offset), _rec_speed, RECOMMENDED_BUFFER, GameState.NOTE_SHAPES[_rec_shape]
 	]
 	_status.text = "추천 설정을 적용하면 바로 게임 전체에 저장됩니다."
 	_summary_box.show()
@@ -266,7 +249,7 @@ func _input(event: InputEvent) -> void:
 				0:
 					GameState.audio_offset_ms = _rec_offset
 					GameState.scroll_speed = _rec_speed * GameState.SPEED_PX_PER_UNIT
-					GameState.dsp_buffer_size = _rec_buffer
+					GameState.dsp_buffer_size = RECOMMENDED_BUFFER
 					GameState.note_shape = _rec_shape
 					GameState.save_settings()
 					Game.play_sfx("autosave", -4.0)

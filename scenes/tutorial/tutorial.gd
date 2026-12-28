@@ -23,6 +23,7 @@ const STEP3_GOAL := 6
 
 enum SubPhase { BRIEF, PLAY, RESULT }
 
+var _advance_in := 0.0
 var _step := 0 # 0..4
 var _sub := SubPhase.BRIEF
 var _busy_child := false
@@ -245,6 +246,7 @@ func _update_step_pills() -> void:
 
 
 func _enter_step(step_idx: int) -> void:
+	_advance_in = 0.0
 	_step = clampi(step_idx, 0, 4)
 	_sub = SubPhase.BRIEF
 	_playfield.stop()
@@ -253,6 +255,10 @@ func _enter_step(step_idx: int) -> void:
 	_judge_timer = 0.0
 	_update_step_pills()
 
+	if _step in [1, 2]:
+		_advance_in = 7.0
+	elif _step == 3:
+		_advance_in = 15.0
 	var key_str := GameState.key_text(_lane_names)
 	match _step:
 		0:
@@ -276,8 +282,8 @@ func _enter_step(step_idx: int) -> void:
 				+ "노트 속도가 빠르거나 느리면 치는 도중 [1] / [2] 키로 바로 조절할 수 있어."
 			) % STEP2_GOAL
 			_live_box.show()
-			_live_lbl.text = "현재 키: %s   |   배속: %.1f\n준비되면 [Z]를 눌러 연습을 시작하자!" % [key_str, GameState.display_speed()]
-			_hint_lbl.text = "[Z] 연습 시작   |   [1/2] 배속 조절   |   [X / ESC] 나가기"
+			_live_lbl.text = "현재 키: %s   |   배속: %.1f\n7초 뒤 자동으로 연습을 시작해!" % [key_str, GameState.display_speed()]
+			_hint_lbl.text = "[Z] 바로 시작   |   [1/2] 배속 조절   |   [X / ESC] 나가기"
 		2:
 			_guide_title.text = "STEP 3. 롱노트 연습"
 			_guide_body.text = (
@@ -287,8 +293,8 @@ func _enter_step(step_idx: int) -> void:
 				+ "중간에 너무 일찍 떼면 MISS가 나니까, 끝까지 버티는 감각을 익혀 보자!"
 			)
 			_live_box.show()
-			_live_lbl.text = "총 6개의 롱노트 (머리 + 꼬리 12판정, 목표 %d개 이상)\n준비되면 [Z]로 시작!" % STEP3_GOAL
-			_hint_lbl.text = "[Z] 연습 시작   |   [1/2] 배속 조절   |   [X / ESC] 나가기"
+			_live_lbl.text = "총 6개의 롱노트 (머리 + 꼬리 12판정, 목표 %d개 이상)\n7초 뒤 자동 시작!" % STEP3_GOAL
+			_hint_lbl.text = "[Z] 바로 시작   |   [1/2] 배속 조절   |   [X / ESC] 나가기"
 		3:
 			_guide_title.text = "STEP 4. 리듬 배틀 승패 규칙"
 			_guide_body.text = (
@@ -302,7 +308,7 @@ func _enter_step(step_idx: int) -> void:
 			)
 			_live_box.show()
 			_live_lbl.text = "TIP: 연속으로 맞히면 RUSH 게이지가 최대 x5까지 올라가!"
-			_hint_lbl.text = "[Z] 다음 단계로   |   [X / ESC] 나가기"
+			_hint_lbl.text = "15초 뒤 자동 진행   |   [Z] 바로 다음 단계   |   [ESC] 나가기"
 		4:
 			_guide_title.text = "STEP 5. 기믹 예고 & 자동 보정"
 			_guide_body.text = (
@@ -335,7 +341,7 @@ func _refresh_step1_live() -> void:
 	if done >= 4:
 		_live_lbl.text = "확인 완료: %s\n감 잡았지? 바로 일반 노트 연습으로 넘어가자!" % "  ".join(parts)
 		_live_lbl.add_theme_color_override("font_color", A.MINT)
-		_hint_lbl.text = "[Z / Enter] 일반 노트 연습으로   |   [ESC] 나가기"
+		_hint_lbl.text = "잠시 후 일반 노트 연습으로   |   [ESC] 나가기"
 	else:
 		_live_lbl.text = "키 확인 (%d / 4):  %s" % [done, "  ".join(parts)]
 		_live_lbl.add_theme_color_override("font_color", A.GOLD)
@@ -343,7 +349,10 @@ func _refresh_step1_live() -> void:
 		_hint_lbl.text = "4개 키를 눌러 보세요  |  [Enter] 건너뛰기  |  %s" % exit_txt
 
 
-func _start_chart(entry_name: String, goal: int) -> void:
+func _start_practice() -> void:
+	var entry_name := "step2_tap.osu" if _step == 1 else "step3_ln.osu"
+	var goal := STEP2_GOAL if _step == 1 else STEP3_GOAL
+	_advance_in = 0.0
 	_sub = SubPhase.PLAY
 	_hits = 0
 	_perfects = 0
@@ -361,8 +370,8 @@ func _start_chart(entry_name: String, goal: int) -> void:
 			err = "오디오 장치를 열지 못했습니다"
 		_playfield.hide()
 		_sub = SubPhase.RESULT
-		_live_lbl.text = "연습 채보를 시작하지 못했어요: %s\n다음 단계로 바로 넘어갈 수 있어요." % err
-		_hint_lbl.text = "[Z] 다음 단계로   |   [X / ESC] 나가기"
+		_live_lbl.text = "연습 채보를 시작하지 못했어요: %s\n[N]으로 다음 단계로 넘어갈 수 있어요." % err
+		_hint_lbl.text = "[Z] 재시도   |   [N] 다음 단계   |   [ESC] 나가기"
 		return
 
 	_total_judgments = maxi(1, _playfield.get_max_judgments())
@@ -421,6 +430,8 @@ func _on_chart_finished() -> void:
 	_sub = SubPhase.RESULT
 	var goal := STEP2_GOAL if _step == 1 else STEP3_GOAL
 	var passed := _hits >= goal
+	if passed:
+		_advance_in = 3.0
 	Game.play_sfx("puzzle_ok" if passed else "cancel", -3.0)
 
 	if _step == 1:
@@ -432,7 +443,7 @@ func _on_chart_finished() -> void:
 			)
 			_live_lbl.add_theme_color_override("font_color", A.MINT)
 			_live_lbl.text = "통과!  명중 %d / %d  (PERFECT %d, MISS %d)" % [_hits, _total_judgments, _perfects, _misses]
-			_hint_lbl.text = "[Z] 다음: 롱노트 연습   |   [R] 한 번 더   |   [X / ESC] 나가기"
+			_hint_lbl.text = "3초 뒤 자동 진행  |  [Z] 다음  |  [R] 재도전  |  [ESC] 종료"
 		else:
 			_guide_body.text = (
 				"아깝다! 조금 빠르거나 늦게 눌렀을 수도 있어.\n\n"
@@ -451,7 +462,7 @@ func _on_chart_finished() -> void:
 			)
 			_live_lbl.add_theme_color_override("font_color", A.MINT)
 			_live_lbl.text = "통과!  판정 성공 %d / %d  (PERFECT %d, MISS %d)" % [_hits, _total_judgments, _perfects, _misses]
-			_hint_lbl.text = "[Z] 다음: 승패 규칙   |   [R] 한 번 더   |   [X / ESC] 나가기"
+			_hint_lbl.text = "3초 뒤 자동 진행  |  [Z] 다음  |  [R] 재도전  |  [ESC] 종료"
 		else:
 			_guide_body.text = (
 				"롱노트는 머리를 누른 뒤 꼬리 끝까지 손을 떼지 않는 게 포인트야!\n\n"
@@ -465,6 +476,13 @@ func _on_chart_finished() -> void:
 
 
 func _process(delta: float) -> void:
+	if _advance_in > 0.0 and not _closing:
+		_advance_in -= delta
+		if _advance_in <= 0.0:
+			if _step in [1, 2] and _sub == SubPhase.BRIEF:
+				_start_practice()
+			else:
+				_enter_step(_step + 1)
 	_clock += delta
 	var dirty := false
 	for i in 4:
@@ -608,7 +626,7 @@ func _draw_overlay() -> void:
 		_overlay.draw_string(font, Vector2(92, 418), "20초 테스트 곡만 한 판 치면 자동으로 추천해 줘요:", HORIZONTAL_ALIGNMENT_LEFT, 470, 17, A.INK)
 		_overlay.draw_string(font, Vector2(104, 456), "• 오디오 싱크 오프셋 (ms)", HORIZONTAL_ALIGNMENT_LEFT, 450, 17, A.GOLD)
 		_overlay.draw_string(font, Vector2(104, 488), "• 내 손 반응에 맞춘 DJMAX 배속", HORIZONTAL_ALIGNMENT_LEFT, 450, 17, A.GOLD)
-		_overlay.draw_string(font, Vector2(104, 520), "• 프레임 안정성에 맞춘 DSP 버퍼", HORIZONTAL_ALIGNMENT_LEFT, 450, 17, A.GOLD)
+		_overlay.draw_string(font, Vector2(104, 520), "• 오디오 버퍼 32 samples", HORIZONTAL_ALIGNMENT_LEFT, 450, 17, A.GOLD)
 		_overlay.draw_string(font, Vector2(92, 568), "위치: [X] 메뉴 → 설정, 또는 사돌 마을 조율 단말기", HORIZONTAL_ALIGNMENT_LEFT, 470, 16, A.INK_MUTED)
 		_overlay.draw_string(font, Vector2(92, 602), "지금 바로 오른쪽 메뉴에서 실행해 볼 수도 있어요!", HORIZONTAL_ALIGNMENT_LEFT, 470, 16, A.MINT)
 
@@ -707,6 +725,8 @@ func _input(event: InputEvent) -> void:
 			_key_flash[matched_lane] = 0.35
 			Game.play_sfx("hit_perfect", -4.0)
 			_refresh_step1_live()
+			if _all_keys_checked() and _advance_in <= 0.0:
+				_advance_in = 0.55
 			_overlay.queue_redraw()
 			get_viewport().set_input_as_handled()
 			return
@@ -742,18 +762,16 @@ func _input(event: InputEvent) -> void:
 				_enter_step(_step)
 			get_viewport().set_input_as_handled()
 			return
-		var entry := "step2_tap.osu" if _step == 1 else "step3_ln.osu"
-		var goal := STEP2_GOAL if _step == 1 else STEP3_GOAL
 		if _sub == SubPhase.BRIEF:
 			if event.is_action_pressed("interact"):
 				get_viewport().set_input_as_handled()
 				Game.play_sfx("confirm", -3.0)
-				_start_chart(entry, goal)
+				_start_practice()
 		elif _sub == SubPhase.RESULT:
 			if code == KEY_R:
 				get_viewport().set_input_as_handled()
 				Game.play_sfx("confirm", -3.0)
-				_start_chart(entry, goal)
+				_start_practice()
 			elif code == KEY_N:
 				get_viewport().set_input_as_handled()
 				Game.play_sfx("confirm", -3.0)
@@ -761,10 +779,10 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("interact"):
 				get_viewport().set_input_as_handled()
 				Game.play_sfx("confirm", -3.0)
-				if _hits >= goal:
+				if _hits >= (STEP2_GOAL if _step == 1 else STEP3_GOAL):
 					_enter_step(_step + 1)
 				else:
-					_start_chart(entry, goal)
+					_start_practice()
 		return
 
 	# Step 4: 승패 규칙

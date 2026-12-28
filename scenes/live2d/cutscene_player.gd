@@ -553,7 +553,7 @@ func _ensure_actor(slot: String, char_id: String) -> void:
 	if actor == null:
 		return
 	_actor_stage.add_child(actor)
-	actor.call("setup_character", char_id, "", 498.0, _force_cast_mode, true)
+	actor.call("setup_character", char_id, "", 498.0, _force_cast_mode)
 	_slots[slot] = actor
 	_slot_char_ids[slot] = char_id
 	_animate_actor_enter(actor, slot)

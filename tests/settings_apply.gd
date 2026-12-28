@@ -205,8 +205,38 @@ func _ready() -> void:
 		add_child(sc)
 		await get_tree().process_frame
 		check(sc != null, "신규 씬 로드: " + path.get_file())
+		if path.ends_with("playtest.tscn"):
+			var previous := GameState.dsp_buffer_size
+			sc._phase = sc.Phase.PLAYING
+			sc._finish_test()
+			await press(KEY_ENTER)
+			check(GameState.dsp_buffer_size == 32, "추천 설정 적용 시 오디오 버퍼 32")
+			GameState.dsp_buffer_size = previous
 		sc.queue_free()
 		await get_tree().process_frame
+
+	Game.play_bgm("town")
+	var tutorial := preload("res://scenes/tutorial/tutorial.tscn").instantiate()
+	add_child(tutorial)
+	Dialogue._restore_music.call_deferred()
+	await get_tree().process_frame
+	check(Game._bgm.stream_paused, "대화 종료 후에도 튜토리얼에서 마을 음악 정지")
+	for code in GameState.active_4k_keys():
+		await press(code)
+	tutorial._process(0.6)
+	check(tutorial._step == 1, "네 키 확인 후 자동 진행")
+	for step in [1, 2]:
+		tutorial._process(7.1)
+		check(tutorial._sub == tutorial.SubPhase.PLAY, "일반·롱노트 자동 시작 %d" % step)
+		tutorial._hits = 12
+		tutorial._on_chart_finished()
+		tutorial._process(3.1)
+		check(tutorial._step == step + 1, "통과 후 자동 진행 %d" % step)
+	tutorial._process(15.1)
+	check(tutorial._step == 4, "규칙 안내 후 완료 화면으로 자동 진행")
+	tutorial.queue_free()
+	await get_tree().process_frame
+	check(not Game._bgm.stream_paused, "마을 음악 재개")
 
 	GameState.key_preset = saved[0]
 	GameState.post_fx_mode = saved[1]

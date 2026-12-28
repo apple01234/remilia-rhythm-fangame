@@ -20,6 +20,7 @@ const SFX_POOL_SIZE := 8
 
 var _bgm := AudioStreamPlayer.new()
 var _bgm_id := ""
+var _music_pauses := 0
 var _showtime := AudioStreamPlayer.new()
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_idx := 0
@@ -301,7 +302,7 @@ func set_dialogue_audio(mode: String) -> void:
 			_bgm.stream_paused = true
 		_:
 			_showtime.stop()
-			_bgm.stream_paused = false
+			_bgm.stream_paused = _music_pauses > 0
 
 
 ## 필드 음악의 재생 위치를 유지하고, 같은 화자가 이어서 말할 때는 곡을 계속 재생한다.
@@ -311,8 +312,14 @@ func set_showtime(active: bool) -> void:
 
 ## 싱크 보정과 무음 챌린지에서는 화면을 닫을 때까지 반주를 멈춘다.
 func pause_music_for(screen: Node) -> void:
-	_bgm.stream_paused = true
-	screen.tree_exiting.connect(func(): _bgm.stream_paused = false, CONNECT_ONE_SHOT)
+	_music_pauses += 1
+	set_dialogue_audio("silence")
+	screen.tree_exiting.connect(_resume_music, CONNECT_ONE_SHOT)
+
+
+func _resume_music() -> void:
+	_music_pauses -= 1
+	_bgm.stream_paused = _music_pauses > 0
 
 
 func play_bgm(id: String) -> void:
@@ -329,6 +336,7 @@ func play_bgm(id: String) -> void:
 				stream.loop = true
 			_bgm.stream = stream
 			_bgm.play()
+			_bgm.stream_paused = _music_pauses > 0
 			return
 
 

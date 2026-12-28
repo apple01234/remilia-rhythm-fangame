@@ -248,7 +248,7 @@ func _show_live2d_bust(speaker_id: String, mood := "") -> void:
 		_bust_speaker_id = speaker_id
 		_bust_actor = LIVE2D_ACTOR.instantiate() as Node2D
 		_bust_mount.add_child(_bust_actor)
-		_bust_actor.call("setup_character", speaker_id, "", 420.0, 0, true)
+		_bust_actor.call("setup_character", speaker_id, "", 390.0, 0)
 	_bust_mount.visible = true
 	_bust_mount.modulate.a = 1.0
 	_bust_lip = 0.0
