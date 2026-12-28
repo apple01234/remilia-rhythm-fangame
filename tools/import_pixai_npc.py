@@ -28,10 +28,11 @@ BOSSES = {
     "wrecker": "media_1798459272", "wrecker_alt": "media_1798458773 (1)",
     "icedj": "media_1798459277", "icedj_alt": "media_1798458774",
 }
+# 별도로 그린 player_alt, ranger, rest_clerk는 이전 원본으로 덮어쓰지 않는다.
 FACES = {
-    "player_alt": "from-PixAI-2094247589519677014-0", "merchant": "from-PixAI-2094247589888775773-0",
+    "merchant": "from-PixAI-2094247589888775773-0",
     "villager": "media_1798458775 (1)", "watcher": "media_1798458775", "snow": "media_1798458776",
-    "reed_kid": "media_1798458777", "ranger": "media_1798458778", "rest_clerk": "media_1798458779",
+    "reed_kid": "media_1798458777",
     "postman": "media_1798458780", "spelunker": "media_1798458781", "miner": "media_1798458784",
     "mine_brother": "media_1798458785", "librarian": "media_1798458787 (1)", "maid": "media_1798458787",
     "challenger": "media_1798458789", "arena_host": "media_1798458804", "hermit": "media_1798458805",
@@ -170,11 +171,6 @@ def recolor(a: np.ndarray, fg: np.ndarray, cid: str) -> np.ndarray:
         put(green & ~eye, 27, 0.56, np.where(v < 0.17, v * 1.6, 0.36 + v * 0.95))
         put(eye, 24, 0.5, v * 1.1)
         put((h > 20) & (h < 65) & (s > 0.16) & (y > 0.7), 150, s * 0.75, v * 1.08)
-    elif cid == "ranger":
-        put((h > 30) & (h < 58) & (s > 0.75), 92, s * 0.55, v * 1.0)
-    elif cid == "rest_clerk":
-        put((h > 215) & (h < 250) & (s > 0.35) & (y < 0.75), 225, s * 0.5, v * 0.72)
-        put((h > 190) & (h < 235) & (s > 0.35) & (y >= 0.75), 222, s * 0.75, v * 0.8)
     elif cid == "postman":
         low = y > 0.66
         put(low & (h > 185) & (h < 245) & (s > 0.3), 140, s * 0.55, v * 1.0)
