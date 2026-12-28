@@ -80,6 +80,7 @@ func ending() -> void:
 			remove(a)
 	await Cutscene.play("ending_epilogue")
 	await say("lion", ["{player}, 영상 제목 정했어. ‘방장님도 곡 끝나고 치시던데’. 마을 방송 게시판에서 보자!"])
+	await say("remilia", ["저도 거기 신청곡 하나 올렸어요. 사돌단 신청곡 여섯 곡만 쳐 주시면… 맨 아래에 제 게 보여요."])
 	set_flag("cleared")
 	await open_screen("res://scenes/ending/credits.tscn")
 	if await ask("system", "클리어 기록을 저장하고 타이틀로 갈까?", ["저장하고 타이틀로", "저장 안 하고 타이틀로"]) == 0:

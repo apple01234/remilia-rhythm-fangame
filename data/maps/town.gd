@@ -3,6 +3,9 @@ extends MapScript
 ## 전투: b02 광산 수습생(튜토리얼), b05 사돌이
 
 
+const Requests := preload("res://data/song_requests.gd")
+
+
 func layout() -> Array:
 	return [
 		"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -110,7 +113,7 @@ func _attach_kiosk_visual(actor: Actor, style: String, label_text: String, accen
 func broadcast_board() -> void:
 	var best := GameState.get_var("onelife_best")
 	var pick := await ask("system", "사돌 마을 방송 게시판  ·  REMILIA\n방종 전 원라이프 최고 기록   %d곡" % best, [
-		"글쓰면 방장이 읽어줌", "원라이프 챌린지", "마을 안내", "닫기",
+		"글쓰면 방장이 읽어줌", "원라이프 챌린지", "사돌단 신청곡  %d/12" % Requests.cleared(), "마을 안내", "닫기",
 	])
 	match pick:
 		0:
@@ -118,11 +121,36 @@ func broadcast_board() -> void:
 		1:
 			await onelife_show()
 		2:
+			await request_show()
+		3:
 			await narrate([
 				"북쪽에 사돌이네 집, 룰렛 상점, 트기장이 있어요. 동쪽 길은 고철 광산으로 이어져요.",
 				"광장 튜토리얼에서 기본 조작을 익히고, 주크박스에서 클리어한 곡을 다시 칠 수 있어요.",
 				"빨간 깃펜은 래더 게이트예요. 열린 지역으로 바로 갈 수 있어요.",
 			])
+
+
+func request_show() -> void:
+	while true:
+		var id: String = await open_screen("res://scenes/jukebox/requests.tscn")
+		if id.is_empty():
+			return
+		var summary := {}
+		if await Game.start_battle(Requests.battle_def(id), summary) != "win":
+			continue
+		var first := Requests.stars(id) == 0
+		if Requests.reward(id, summary) == 0:
+			continue
+		if first and id == "b01":
+			give_item("encore_tape")
+		Game.autosave()
+		if first:
+			await say("remilia", [Requests.SONGS[id].reply])
+			if id != "b01" and Requests.cleared() == Requests.ENCORE_COUNT and GameState.won("b12"):
+				await say("remilia", ["여섯 곡 다 들었으니까 이번엔 제 차례죠? 맨 밑에 Over Me 넣어 놨어요."])
+			if id != "b01" and Requests.cleared() == 12:
+				await say("lion", ["방장아, 신청곡 열두 곡 다 나갔어. 이제 내 거 한 번 더…"])
+				await say("remilia", ["사돌아, 네가 닉네임 바꿔 가면서 올린 Showtime 열한 개는 다 지웠어."])
 
 
 func read_post() -> void:
@@ -293,7 +321,7 @@ func talk_trainee() -> void:
 		return
 	await say("trainee", ["와, 손 진짜 빠르시네요.", "약속대로 길 열어 둘게요. 반장님도 만만치 않으니 조심하세요!"])
 	await return_after_win("town")
-	Dialogue.toast("고철 광산으로 가는 길이 열렸다!")
+	Dialogue.toast("고철 광산 개방!  연못 옆 방송 게시판에 첫 신청곡이 도착했다.", 3.5)
 
 
 func talk_trainee_after() -> void:

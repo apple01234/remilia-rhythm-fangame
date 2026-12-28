@@ -4,6 +4,7 @@ extends Node2D
 
 signal finished(result: String)
 
+const Requests := preload("res://data/song_requests.gd")
 const A = preload("res://scenes/ui/arcade_theme.gd")
 const PLAYER_MAX_HP := 100.0
 ## RUSH: 맞힐 때마다 게이지가 정확도 x RUSH_GAIN만큼 차고, 가득 차면 단계가 오른다 (최대 x5).
@@ -162,6 +163,7 @@ var _won_battle := false
 var _result := ""
 var _can_retry := false
 var _broadcast := false
+var _request_id := ""
 var _saved_vsync := DisplayServer.VSYNC_ENABLED
 
 @onready var playfield: RhythmPlayfield = $Playfield
@@ -177,6 +179,7 @@ var _saved_vsync := DisplayServer.VSYNC_ENABLED
 func setup(p_def: Dictionary) -> void:
 	def = p_def
 	_broadcast = p_def.get("broadcast", false)
+	_request_id = p_def.get("request_id", "")
 	if def.has("enemy"):
 		enemy_name = Cast.name_of(def["enemy"])
 		enemy_look = Cast.get_person(def["enemy"])
@@ -203,7 +206,7 @@ func _is_practice() -> bool:
 
 
 func _is_b12_finale() -> bool:
-	return String(def.get("id", def.get("replay_id", ""))) == "b12"
+	return _request_id == "b12" or String(def.get("id", def.get("replay_id", ""))) == "b12"
 
 
 func get_battle_summary() -> Dictionary:
@@ -256,7 +259,7 @@ func _ready() -> void:
 	var bg_name := String(def.get("bg", "arena"))
 	_enemy_id = String(def.get("enemy", "challenger"))
 	_stage = load("res://assets/battle_bg/%s.png" % bg_name)
-	if def.get("id", "") == "b01":
+	if def.get("id", "") == "b01" or _request_id == "b01":
 		_sprite = A.sprite("battle_sprites", "remilia_prologue")
 	if _sprite == null:
 		_sprite = A.sprite("battle_sprites", _enemy_id)
@@ -459,6 +462,8 @@ func _build_hud(chart: RhythmChart) -> void:
 	if not def.has("id") and def["chart_path"].begins_with("res://songs/story/"):
 		track = Battles.TRACKS.data.get(def["chart_path"].get_file().get_basename(), {})
 	var rush_label := String(def.get("boss_rush_label", ""))
+	if not _request_id.is_empty():
+		rush_label = "신청곡"
 	if not rush_label.is_empty():
 		_boss_rush_badge = A.text($UI, rush_label, Rect2(1036, 3, 196, 21), 13, A.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		var bstamp := A.make_stamp(A.CRIMSON)
@@ -642,6 +647,11 @@ func _update_stats() -> void:
 	_rank_badge.text = rank_of(acc) if _judged_count else "-"
 	_miss.text = "MAX %d   MISS %d" % [max_combo, counts["MISS"]]
 	_rush.text = "x%d" % rush_level
+	if not _request_id.is_empty():
+		var request: Dictionary = Requests.SONGS[_request_id]
+		var value: int = max_combo if request.stat == "COMBO" else counts[request.stat]
+		var met := Requests.met_goal(_request_id, value)
+		_boss_rush_badge.text = "%s %s %d / %d" % ["★" if met else "☆", request.stat, value, request.goal]
 	if def.get("forced_loss", false):
 		_enemy_hp.text = "프롤로그  ·  버티기"
 	elif enemy_hp <= 0.0:
@@ -1618,6 +1628,14 @@ func _build_result(won: bool, points: int, previous: float, bonus_p := 0) -> voi
 			tip += "  조금 더 일찍 눌러 보세요."
 		elif fast_count > slow_count * 2 and fast_count >= 10:
 			tip += "  조금 더 늦게 눌러 보세요."
+	elif not _request_id.is_empty():
+		var stars := Requests.grade(_request_id, get_battle_summary())
+		var gain := maxi(0, stars - Requests.stars(_request_id))
+		tip = "신청곡  %s   ·   %s" % ["★★" if stars == 2 else "★☆", Requests.target(_request_id)]
+		if gain > 0:
+			tip += "    +%d P" % (gain * Requests.STAR_POINTS)
+		if playfield.auto_play:
+			tip = "AUTO 관람 완료  ·  직접 연주하면 별을 받을 수 있어요."
 	elif playfield.auto_play:
 		tip = "AUTO로 클리어했습니다. 직접 연주한 최고 기록은 유지됩니다."
 	elif def.has("id") or def.has("replay_id"):
