@@ -155,10 +155,7 @@ private:
 	std::vector<Key> keys;
 	std::vector<String> cached_key_labels;
 	std::vector<Color> cached_lane_colors;
-	std::vector<Color> cached_lane_hi;
-	std::vector<Color> cached_lane_lo;
-	std::vector<Color> cached_hold_act;
-	std::vector<Color> cached_hold_idle;
+	Color cached_hold_color;
 
 	std::atomic<bool> poll_active{ false };
 	std::vector<bool> lane_polled;

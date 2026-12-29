@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -93,6 +94,19 @@ int godot_key_to_vk(Key p_key) {
 	}
 }
 #endif
+
+// 바형 스킨 규격 — osu!mania "R Skin v3.1 (Retsukiya)" 4K 설정을 720p로 환산한 값
+// 노트: 테두리 없는 단색 막대. 그림 256x150, 레인 폭 47(480 기준) → 높이 41.25px
+constexpr double BAR_NOTE_ASPECT = 150.0 / 256.0;
+constexpr double BAR_NOTE_MAX_H = 47.0 * 1.5 * BAR_NOTE_ASPECT;
+// 롱노트 몸통(128px 폭 그림): 좌우 12px 여백, 끝은 높이 51px의 뾰족한 손톱 모양, 흰색 75%
+constexpr double BAR_LN_INSET = 12.0 / 128.0;
+constexpr double BAR_LN_TIP = 51.0 / 128.0;
+constexpr double BAR_LN_ALPHA = 192.0 / 255.0;
+// 판정선: 흰 심지와 위아래로 번지는 빛. 1px씩 쌓으며 BAR_JUDGE_CORE번째 줄이 judge_y에 온다
+constexpr int BAR_JUDGE_CORE = 6;
+constexpr double BAR_JUDGE_ALPHA[] = { 0.05, 0.13, 0.25, 0.39, 0.55, 0.83, 1.0, 1.0, 0.62, 0.47, 0.32, 0.18, 0.08, 0.02 };
+constexpr double BAR_JUDGE_WHITE[] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.95, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
 
 constexpr int CIRCLE_LN_ARC_SEGS = 28;
 constexpr int CIRCLE_FILL_SEGS = 36;
@@ -243,6 +257,51 @@ void draw_clipped_circle(CanvasItem *p_canvas, double p_cx, double p_cy, double 
 	const PackedVector2Array poly = clip_polygon_below_y(build_circle_polygon(p_cx, p_cy, p_r), p_clip_y);
 	if (poly.size() >= 3) {
 		p_canvas->draw_colored_polygon(poly, p_col);
+	}
+}
+
+void draw_bar_note(CanvasItem *p_canvas, double p_x, double p_bottom_y, double p_w, double p_clip_y, const Color &p_col) {
+	const double top = std::max(p_bottom_y - std::min(BAR_NOTE_MAX_H, p_w * BAR_NOTE_ASPECT), p_clip_y);
+	if (p_bottom_y > top) {
+		p_canvas->draw_rect(Rect2(p_x, top, p_w, p_bottom_y - top), p_col);
+	}
+}
+
+// 뾰족한 끝이 정확히 p_tail_y에 온다. 끝이 판정선에 닿는 순간이 떼는 타이밍이다
+void draw_bar_long_note(CanvasItem *p_canvas, double p_x, double p_tail_y, double p_bottom_y, double p_w, double p_clip_y, const Color &p_col) {
+	const double top = std::max(p_tail_y, p_clip_y);
+	if (p_bottom_y - top < 0.5) {
+		return;
+	}
+	const double cx = p_x + p_w * 0.5;
+	const double half = p_w * (0.5 - BAR_LN_INSET);
+	const double tip_h = p_w * BAR_LN_TIP;
+	auto half_at = [&](double p_y) { return half * std::clamp((p_y - p_tail_y) / tip_h, 0.0, 1.0); };
+	const double shoulder = p_tail_y + tip_h;
+	const bool has_shoulder = shoulder > top && shoulder < p_bottom_y;
+	const double top_half = half_at(top);
+	const double bottom_half = half_at(p_bottom_y);
+	PackedVector2Array pts;
+	pts.push_back(Vector2(cx - bottom_half, p_bottom_y));
+	if (has_shoulder) {
+		pts.push_back(Vector2(cx - half, shoulder));
+	}
+	pts.push_back(Vector2(cx - top_half, top));
+	if (top_half > 0.01) {
+		pts.push_back(Vector2(cx + top_half, top));
+	}
+	if (has_shoulder) {
+		pts.push_back(Vector2(cx + half, shoulder));
+	}
+	pts.push_back(Vector2(cx + bottom_half, p_bottom_y));
+	p_canvas->draw_colored_polygon(pts, p_col);
+	p_canvas->draw_polyline(pts, Color(0, 0, 0, BAR_LN_ALPHA), 1.6f, true);
+}
+
+void draw_bar_judge_line(CanvasItem *p_canvas, double p_x, double p_y, double p_w, const Color &p_glow) {
+	for (int i = 0; i < (int)std::size(BAR_JUDGE_ALPHA); i++) {
+		p_canvas->draw_rect(Rect2(p_x, p_y + i - BAR_JUDGE_CORE, p_w, 1.0),
+				Color(p_glow.lerp(Color(1, 1, 1), BAR_JUDGE_WHITE[i]), BAR_JUDGE_ALPHA[i]));
 	}
 }
 
@@ -835,12 +894,16 @@ double RhythmPlayfield::lane_width() const {
 }
 
 Color RhythmPlayfield::lane_color(int p_lane) const {
+	const bool default_bar = note_shape == 0 && note_skin == 0;
 	if (has_scratch && p_lane == 0) {
-		return Color(0.95, 0.25, 0.35);
+		return default_bar ? Color(0.298, 1.0, 0.208) : Color(0.95, 0.25, 0.35);
 	}
 	int keys_without_scratch = key_count - (has_scratch ? 1 : 0);
 	int i = p_lane - (has_scratch ? 1 : 0);
 	if (keys_without_scratch % 2 == 1 && i == keys_without_scratch / 2) {
+		if (default_bar) {
+			return Color(0.996, 0.827, 0.212);
+		}
 		return note_shape == 1 && note_skin == 0 ? Color(1.0, 0.90, 0.58) : Color(1.0, 0.8, 0.3); // 가운데 레인
 	}
 	int from_edge = std::min(i, keys_without_scratch - 1 - i);
@@ -854,31 +917,24 @@ Color RhythmPlayfield::lane_color(int p_lane) const {
 		case 2: return outer ? Color(0.84, 0.96, 1.0) : Color(0.32, 0.72, 1.0);   // 아이스 크리스탈
 		case 3: return outer ? Color(1.0, 0.95, 0.78) : Color(1.0, 0.72, 0.22);   // 골드 아케이드
 		case 4: return outer ? Color(0.42, 0.98, 0.82) : Color(0.96, 0.38, 0.88); // 네온 펄스
-		default: return outer ? Color(0.95, 0.95, 0.95) : Color(0.45, 0.7, 1.0);  // 클래식
+		default: return outer ? Color(1.0, 1.0, 1.0) : Color(0.208, 0.784, 1.0);  // 클래식 (R Skin)
 	}
 }
 
 void RhythmPlayfield::rebuild_lane_colors() {
 	cached_lane_colors.resize(key_count);
-	cached_lane_hi.resize(key_count);
-	cached_lane_lo.resize(key_count);
-	cached_hold_act.resize(key_count);
-	cached_hold_idle.resize(key_count);
 	for (int lane = 0; lane < key_count; lane++) {
-		const Color c = lane_color(lane);
-		cached_lane_colors[lane] = c;
-		cached_lane_hi[lane] = c.lightened(0.6);
-		cached_lane_lo[lane] = c.darkened(0.35);
-		cached_hold_act[lane] = Color(c.lightened(0.25), 0.85);
-		cached_hold_idle[lane] = Color(c, 0.52);
+		cached_lane_colors[lane] = lane_color(lane);
 	}
+	// 롱노트 몸통은 모든 레인이 스킨의 바깥 레인 색을 함께 쓴다
+	cached_hold_color = lane_color(has_scratch && key_count > 1 ? 1 : 0);
 }
 
 void RhythmPlayfield::_draw() {
 	if (key_count == 0) {
 		return;
 	}
-	if ((int)cached_lane_colors.size() != key_count || (int)cached_lane_hi.size() != key_count) {
+	if ((int)cached_lane_colors.size() != key_count) {
 		rebuild_lane_colors();
 	}
 	const double w = lane_width();
@@ -886,8 +942,8 @@ void RhythmPlayfield::_draw() {
 	const double bottom = judge_y + 120.0;
 	const bool is_circle = (note_shape == 1);
 	const Color line_color = is_circle ? Color(0.20, 0.19, 0.23) : Color(0.3, 0.2, 0.25);
-	const Color bg_idle = is_circle ? Color(0.045, 0.04, 0.055) : Color(0.12, 0.08, 0.1);
-	const Color bg_lit = is_circle ? Color(0.13, 0.10, 0.14) : Color(0.24, 0.1, 0.16);
+	const Color bg_idle = is_circle ? Color(0.045, 0.04, 0.055) : Color(0, 0, 0);
+	const Color bg_lit = is_circle ? Color(0.13, 0.10, 0.14) : Color(0.07, 0.07, 0.09);
 	const double circ_r = w * 0.45;
 
 	for (int lane = 0; lane < key_count; lane++) {
@@ -902,10 +958,11 @@ void RhythmPlayfield::_draw() {
 				draw_rect(Rect2(x, judge_y - (i + 1) * 36, w, 36), Color(lc, beam_alpha * fade * fade * glow[lane]));
 			}
 		}
-		draw_line(Vector2(x, 0), Vector2(x, bottom), line_color, is_circle ? 1.5 : 2.0);
+		if (is_circle || lane == 0) { // 바형 스킨은 레인 사이에 선이 없다
+			draw_line(Vector2(x, 0), Vector2(x, bottom), line_color, is_circle ? 1.5 : 2.0);
+		}
 	}
 	draw_line(Vector2(x0 + key_count * w, 0), Vector2(x0 + key_count * w, bottom), line_color, is_circle ? 1.5 : 2.0);
-	const Color judge_col = note_skin == 2 ? Color(0.55, 0.92, 1.0) : (note_skin == 4 ? Color(0.95, 0.38, 0.88) : Color(1.0, 0.8, 0.3));
 	if (is_circle) {
 		for (int lane = 0; lane < key_count; lane++) {
 			const Vector2 rc(x0 + (lane + 0.5) * w, judge_y);
@@ -917,9 +974,14 @@ void RhythmPlayfield::_draw() {
 			draw_arc(rc, (float)(circ_r - 1.2), 0.0, Math_TAU, 48, ring_col, 2.6f, true);
 		}
 	} else {
-		// BAR 스킨: 판정선의 상단 엣지를 정확히 y = judge_y 에 맞춘다.
-		draw_rect(Rect2(x0, judge_y, w * key_count, 6.0), judge_col);
-		draw_rect(Rect2(x0, judge_y, w * key_count, 2.0), Color(1, 1, 1, 0.88));
+		Color glow_col(1.0, 0.447, 0.824);
+		switch (note_skin) {
+			case 2: glow_col = Color(0.55, 0.92, 1.0); break;
+			case 3: glow_col = Color(1.0, 0.8, 0.3); break;
+			case 4: glow_col = Color(0.95, 0.38, 0.88); break;
+			default: break;
+		}
+		draw_bar_judge_line(this, x0, judge_y, w * key_count, glow_col);
 	}
 
 	const double now_ms = std::isnan(frame_time_ms) ? get_song_time_ms() : frame_time_ms;
@@ -932,10 +994,6 @@ void RhythmPlayfield::_draw() {
 		const double x = x0 + lane * w;
 		const double cx = x + w * 0.5;
 		const Color &c = cached_lane_colors[lane];
-		const Color &c_hi = cached_lane_hi[lane];
-		const Color &c_lo = cached_lane_lo[lane];
-		const Color &c_hold_act = cached_hold_act[lane];
-		const Color &c_hold_idle = cached_hold_idle[lane];
 		const std::vector<int> &ids = lane_notes[lane];
 		for (size_t k = lane_cursor[lane]; k < ids.size(); k++) {
 			const Note &n = notes[ids[k]];
@@ -953,7 +1011,6 @@ void RhythmPlayfield::_draw() {
 				const double raw_tail_y = judge_y - (n.end_ms - t) * scroll_speed;
 				const bool is_holding = (n.state == HOLDING);
 				const double body_bottom = is_holding ? judge_y : head_y;
-				const Color &hc = is_holding ? c_hold_act : c_hold_idle;
 				if (is_circle) {
 					draw_circle_long_note(this, cx, raw_tail_y, body_bottom, clip_y, circ_r);
 					if (is_holding && raw_tail_y < judge_y) {
@@ -961,22 +1018,15 @@ void RhythmPlayfield::_draw() {
 						draw_clipped_circle(this, cx, judge_y, circ_r, clip_y, c);
 					}
 				} else {
-					const double tail_y = std::max(raw_tail_y, hide_y);
-					if (body_bottom > tail_y) {
-						draw_rect(Rect2(x + w * 0.22, tail_y, w * 0.56, body_bottom - tail_y), hc);
-					}
+					draw_bar_long_note(this, x, raw_tail_y, body_bottom, w, clip_y, Color(cached_hold_color, is_holding ? 0.95 : BAR_LN_ALPHA));
 				}
 			}
 			if (n.state != HOLDING) {
 				if (is_circle) {
 					draw_clipped_circle(this, cx, head_y, circ_r, clip_y, c);
-				} else if (head_y >= hide_y) {
+				} else {
 					// 노트 하단 엣지를 정확히 head_y 에 맞춰 배속이 변해도 판정선과 싱크가 어긋나지 않게 한다.
-					constexpr double bar_height = 22.0;
-					draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, bar_height), c);
-					draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, 3.0), c_hi);
-					draw_rect(Rect2(x + 4, head_y - 3.0, w - 8, 3.0), Color(1, 1, 1, 0.85));
-					draw_rect(Rect2(x + 4, head_y - 6.0, w - 8, 3.0), c_lo);
+					draw_bar_note(this, x, head_y, w, clip_y, c);
 				}
 			}
 		}
