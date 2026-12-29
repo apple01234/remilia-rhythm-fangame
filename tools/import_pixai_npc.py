@@ -1,4 +1,4 @@
-"""PixAI로 만든 보스·대화 얼굴 그림(1232x1232)을 게임 도트로 옮긴다.
+"""PixAI로 만든 보스·대화 얼굴 그림을 게임 도트로 옮긴다.
 
 사용법: python3 tools/import_pixai_npc.py <그림 폴더>   (pillow, numpy, scipy 필요)
 실행한 뒤: python3 tools/build_atlases.py --only battle_sprites portraits
@@ -28,8 +28,8 @@ BOSSES = {
     "wrecker": "media_1798459272", "wrecker_alt": "media_1798458773 (1)",
     "icedj": "media_1798459277", "icedj_alt": "media_1798458774",
 }
-# 별도로 그린 player_alt, ranger, rest_clerk는 이전 원본으로 덮어쓰지 않는다.
 FACES = {
+    "player_alt": "media_1798505487", "ranger": "media_1798505498", "rest_clerk": "media_1798505681",
     "merchant": "from-PixAI-2094247589888775773-0",
     "villager": "media_1798458775 (1)", "watcher": "media_1798458775", "snow": "media_1798458776",
     "reed_kid": "media_1798458777",
@@ -40,10 +40,14 @@ FACES = {
     "metronome": "media_1798458810", "noodle_master": "media_1798458812", "dealer": "media_1798458813",
     "miner_ghost": "media_1798458815 (1)", "kid": "media_1798458815", "driver": "media_1798458816",
 }
+# 세로 그림(1104x1824)에서 얼굴로 쓸 시작 높이와 길이
+CROP = {"player_alt": (350, 1104), "ranger": (40, 1104), "rest_clerk": (250, 1300)}
 # 대화창 얼굴 칸이 1080p에서 174픽셀이라 이보다 크면 도트가 빠져 보인다
 FACE_MAX = 174
 # 회색 머리·옷이 배경과 비슷해서 배경을 좁게 잡아야 하는 그림
 GRAY = {"keeper_w", "metronome", "miner"}
+# 배경색과 같은 은색 부품이 있어 안쪽을 뚫지 않는 그림
+SOLID = {"player_alt"}
 
 
 def edge_profile(a: np.ndarray, axis: int) -> np.ndarray:
@@ -53,9 +57,9 @@ def edge_profile(a: np.ndarray, axis: int) -> np.ndarray:
 
 def find_pitch(profiles: list[np.ndarray]) -> float:
     flat = [p - nd.uniform_filter1d(p, 41) for p in profiles]
-    parts = np.array_split(np.arange(len(flat[0])), 6)
+    parts = [(g, w) for g in flat for w in np.array_split(np.arange(len(g)), 6)]
     pitches = np.arange(4, 17, 0.02)
-    score = [sum(abs((g[w] * np.exp(-2j * np.pi * w / p)).sum()) for g in flat for w in parts) for p in pitches]
+    score = [sum(abs((g[w] * np.exp(-2j * np.pi * w / p)).sum()) for g, w in parts) for p in pitches]
     return float(pitches[int(np.argmax(score))])
 
 
@@ -80,8 +84,11 @@ def find_cuts(g: np.ndarray, p: float) -> list[int]:
     return sorted(cuts)
 
 
-def snap(path: Path) -> np.ndarray:
+def snap(path: Path, cid: str) -> np.ndarray:
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    if cid in CROP:
+        top, length = CROP[cid]
+        a = a[top:top + length]
     pr = [edge_profile(a, 0), edge_profile(a, 1)]
     p = find_pitch(pr)
     cy, cx = find_cuts(pr[0], p), find_cuts(pr[1], p)
@@ -112,7 +119,7 @@ def foreground(a: np.ndarray, cid: str) -> np.ndarray:
     bg = np.isin(lab, list(outer - {0}))
     if cid in GRAY:
         bg = nd.binary_dilation(bg, np.ones((3, 3)), iterations=2) & (dist < 20)
-    else:
+    elif cid not in SOLID:
         lab, n = nd.label((dist < 9) & ~bg)
         for k in range(1, n + 1):
             hole = lab == k
@@ -171,6 +178,15 @@ def recolor(a: np.ndarray, fg: np.ndarray, cid: str) -> np.ndarray:
         put(green & ~eye, 27, 0.56, np.where(v < 0.17, v * 1.6, 0.36 + v * 0.95))
         put(eye, 24, 0.5, v * 1.1)
         put((h > 20) & (h < 65) & (s > 0.16) & (y > 0.7), 150, s * 0.75, v * 1.08)
+    elif cid == "ranger":
+        put((h > 75) & (h < 170) & (s > 0.2) & (y < 0.58), 66, s * 0.95, v * 1.1)
+        put((h < 38) & (s > 0.35) & (v > 0.5) & (y > 0.33) & (y < 0.78), 21, s * 0.72, v * 1.08)
+    elif cid == "rest_clerk":
+        blue = (h > 200) & (h < 265) & (s > 0.3)
+        hat = big(blue & (v > 0.17), 2000)
+        hair = blue & ~hat & (y > 0.35) & (y < 0.8)
+        put(hair, 18, s * 0.6, v * 0.72)
+        put(blue & ~hair, 220, s * 0.8, v * 0.85)
     elif cid == "postman":
         low = y > 0.66
         put(low & (h > 185) & (h < 245) & (s > 0.3), 140, s * 0.55, v * 1.0)
@@ -199,7 +215,7 @@ def recolor(a: np.ndarray, fg: np.ndarray, cid: str) -> np.ndarray:
 
 
 def pixel_art(folder: Path, name: str, cid: str) -> Image.Image:
-    a = snap(folder / f"{name}.png")
+    a = snap(folder / f"{name}.png", cid)
     fg = foreground(a, cid)
     a = recolor(a, fg, cid)
     im = Image.fromarray(np.dstack([a.round() * fg[..., None], fg * 255]).astype("uint8"), "RGBA")
