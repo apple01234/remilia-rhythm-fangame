@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal closed
 
+const Requests := preload("res://data/song_requests.gd")
 const SETTINGS := preload("res://scenes/settings/settings.tscn")
 const TUTORIAL := preload("res://scenes/tutorial/tutorial.tscn")
 const PAGES := ["상태", "옵션 장착", "스킨 장착", "수집 도감", "아이템", "튜토리얼", "설정", "저장", "타이틀로", "닫기"]
@@ -135,7 +136,32 @@ func _status_text() -> String:
 		", ".join(eq) if not eq.is_empty() else "없음", GameState.format_time(GameState.playtime), card]
 
 
+func _cub_hint() -> String:
+	var hint := "전부 귀가 완료"
+	for id in MapScript.CUBS:
+		if not GameState.flag("cub_" + id):
+			hint = "다음 단서  ·  " + MapScript.CUBS[id]
+			break
+	if MapScript.cubs_found() > GameState.get_var("cubs_rewarded"):
+		hint += "    사돌이네 집에서 보상 받기"
+	return hint
+
+
+func _mail_hint() -> String:
+	if GameState.flag("mail_reward"):
+		return "감사의 표시 획득"
+	if not GameState.flag("mail_got"):
+		return "사돌 마을 우체부 만나기"
+	for id in MapScript.MAIL:
+		if not GameState.flag("mail_" + id):
+			return MapScript.MAIL[id] + "  ·  " + Cast.name_of(id)
+	return "우체부에게 보상 받기"
+
+
 func _collection_text() -> String:
+	var encore := "도전 가능" if Requests.unlocked("b01") else "잠김"
+	if Requests.stars("b01") > 0:
+		encore = "완료"
 	var fish_species := [
 		["carp", "은빛 잉어"],
 		["goldfish", "황금 붕어"],
@@ -154,8 +180,9 @@ func _collection_text() -> String:
 		else:
 			fish_lines.append("  • ???  (미발견)")
 	return "■ 탐험 & 수집 기록\n\n" \
-		+ "아기 사자 찾기: %d / %d마리\n" % [MapScript.cubs_found(), MapScript.CUBS.size()] \
-		+ "우편 배달: %d / %d통\n" % [MapScript.mail_done(), MapScript.MAIL.size()] \
+		+ "사돌 마을 방송 게시판  ·  신청곡 %d / 12곡  ·  앵콜 %s\n" % [Requests.cleared(), encore] \
+		+ "아기 사자 찾기: %d / %d마리    %s\n" % [MapScript.cubs_found(), MapScript.CUBS.size(), _cub_hint()] \
+		+ "우편 배달: %d / %d통    %s\n" % [MapScript.mail_done(), MapScript.MAIL.size(), _mail_hint()] \
 		+ "보유 스킨: %d / %d종\n" % [GameState.skins_owned.size(), Skins.CHAR_SKINS.size() + Skins.NOTE_SKINS.size()] \
 		+ "별똥별 코인 대시 최고 기록: %d 코인\n\n" % GameState.get_var("dodge_best") \
 		+ "■ 낚시 도감 (%d / %d종)\n%s" % [caught_types, fish_species.size(), "\n".join(fish_lines)]

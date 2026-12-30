@@ -150,7 +150,7 @@ func _draw_preview() -> void:
 		var x0 := (sz.x - lw * 4.0) * 0.5
 		for lane in 4:
 			var lx := x0 + lane * lw
-			_preview.draw_rect(Rect2(lx, 18, lw - 2, sz.y - 36), Color(0.12, 0.08, 0.14))
+			_preview.draw_rect(Rect2(lx, 18, lw - 2, sz.y - 36) if is_circle else Rect2(lx, 18, lw, sz.y - 36), Color(0.12, 0.08, 0.14) if is_circle else Color.BLACK)
 			var ny := 46.0 + lane * 22.0
 			var c: Color = cols[lane]
 			if is_circle:
@@ -160,10 +160,9 @@ func _draw_preview() -> void:
 				_preview.draw_circle(Vector2(cx, ny), 6.5, c.lightened(0.45))
 				_preview.draw_arc(Vector2(cx, sz.y - 32.0), 11.0, 0.0, TAU, 24, c, 2.0)
 			else:
-				_preview.draw_rect(Rect2(lx + 3, ny, lw - 8, 14), c)
-				_preview.draw_rect(Rect2(lx + 3, ny, lw - 8, 3), c.lightened(0.55))
+				Skins.draw_bar_note(_preview, lx, ny + 14.0, lw, c, 0.0, lw / 100.0)
 		if not is_circle:
-			_preview.draw_rect(Rect2(x0, sz.y - 34, lw * 4.0 - 2, 5), ArcadeTheme.GOLD)
+			Skins.draw_bar_judge_line(_preview, x0, sz.y - 34, lw * 4.0, Skins.bar_judge_glow(int(info["index"])))
 
 
 func _input(event: InputEvent) -> void:

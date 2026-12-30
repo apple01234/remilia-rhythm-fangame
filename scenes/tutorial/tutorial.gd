@@ -268,7 +268,7 @@ func _enter_step(step_idx: int) -> void:
 			_guide_body.text = (
 				"반가워! 실전에 들어가기 전에 4키 기본기부터 같이 몸 풀어 보자.\n\n"
 				+ "지금 설정된 4K 키는 %s 야.\n"
-				+ "위에서 내려오는 노트가 아래 빨간 판정선에 딱 닿는 순간, 그 레인 키를 누르면 돼!\n\n"
+				+ "위에서 내려오는 노트가 아래 판정선에 딱 닿는 순간, 그 레인 키를 누르면 돼!\n\n"
 				+ "먼저 왼쪽 4개 레인 키를 한 번씩 눌러 볼래? 불이 다 들어오면 바로 넘어갈 수 있어."
 			) % key_str
 			_live_box.show()
@@ -511,24 +511,19 @@ func _draw_overlay() -> void:
 		if not _playfield.visible:
 			# 정지 상태에서도 4K 레인과 판정선을 깔끔하게 보여 준다
 			_overlay.draw_rect(Rect2(LANE_X - 6, 78, LANE_W + 12, 608), A.BORDER)
-			_overlay.draw_rect(Rect2(LANE_X, 82, LANE_W, 600), Color(0.07, 0.05, 0.11, 0.96))
-			for i in range(1, 4):
-				_overlay.draw_line(Vector2(LANE_X + i * lane_w, 82), Vector2(LANE_X + i * lane_w, 682), Color(0.28, 0.22, 0.36, 0.7), 2.0)
+			_overlay.draw_rect(Rect2(LANE_X, 82, LANE_W, 600), Color.BLACK)
+			var skin := Skins.note_info(GameState.equipped_note_skin)
 			# Step 2/3 설명용 예시 노트 프리뷰
 			if _step == 1 and _sub == SubPhase.BRIEF:
 				for i in 4:
 					var ny := judge_y - 90.0 - i * 86.0
-					var nc := A.CRIMSON if i in [1, 2] else Color(0.92, 0.90, 0.98)
-					_overlay.draw_rect(Rect2(LANE_X + i * lane_w + 8, ny, lane_w - 16, 20), nc)
+					Skins.draw_bar_note(_overlay, LANE_X + i * lane_w, ny + 20.0, lane_w, skin["inner"] if i in [1, 2] else skin["outer"])
 			elif _step == 2 and _sub == SubPhase.BRIEF:
-				var lx := LANE_X + lane_w + 10
-				_overlay.draw_rect(Rect2(lx, judge_y - 260, lane_w - 20, 190), Color(A.GOLD, 0.55))
-				_overlay.draw_rect(Rect2(lx, judge_y - 260, lane_w - 20, 190), A.GOLD, false, 2.0)
-				_overlay.draw_rect(Rect2(lx - 2, judge_y - 80, lane_w - 16, 20), A.GOLD)
-				_overlay.draw_string(font, Vector2(lx - 4, judge_y - 270), "끝까지 꾹!", HORIZONTAL_ALIGNMENT_CENTER, lane_w, 17, A.GOLD)
-			# 빨간 판정선
-			_overlay.draw_rect(Rect2(LANE_X, judge_y - 4, LANE_W, 8), A.CRIMSON)
-			_overlay.draw_rect(Rect2(LANE_X, judge_y - 1, LANE_W, 2), Color(1.0, 0.88, 0.88))
+				var lx := LANE_X + lane_w
+				Skins.draw_bar_long_note(_overlay, lx, judge_y - 260, judge_y - 60, lane_w, Color(skin["outer"], Skins.BAR_LN_ALPHA))
+				Skins.draw_bar_note(_overlay, lx, judge_y - 60, lane_w, skin["inner"])
+				_overlay.draw_string(font, Vector2(lx, judge_y - 270), "끝까지 꾹!", HORIZONTAL_ALIGNMENT_CENTER, lane_w, 17, A.GOLD)
+			Skins.draw_bar_judge_line(_overlay, LANE_X, judge_y, LANE_W, Skins.bar_judge_glow(int(skin["index"])))
 
 		# Step 1 키 입력 빔 & 키캡 표시
 		if _step == 0:

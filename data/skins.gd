@@ -71,8 +71,8 @@ const NOTE_SKINS := {
 		"price": 0,
 		"index": 0,
 		"desc": "화이트 & 스카이블루의 가장 익숙한 기본 노트 스킨.",
-		"outer": Color(0.95, 0.95, 0.95),
-		"inner": Color(0.45, 0.7, 1.0),
+		"outer": Color(1.0, 1.0, 1.0),
+		"inner": Color(0.208, 0.784, 1.0),
 	},
 	"note_scarlet": {
 		"name": "스칼렛 루비 노트",
@@ -158,6 +158,60 @@ static func name_of(id: String) -> String:
 	if NOTE_SKINS.has(id):
 		return NOTE_SKINS[id]["name"]
 	return id
+
+
+## 바형 스킨 규격. 전투 화면은 src/rhythm_playfield.cpp가 같은 값으로 그린다
+const BAR_NOTE_ASPECT := 150.0 / 256.0
+const BAR_NOTE_MAX_H := 47.0 * 1.5 * BAR_NOTE_ASPECT
+const BAR_LN_INSET := 12.0 / 128.0
+const BAR_LN_TIP := 51.0 / 128.0
+const BAR_LN_ALPHA := 192.0 / 255.0
+const BAR_JUDGE_CORE := 6
+const BAR_JUDGE_ALPHA := [0.05, 0.13, 0.25, 0.39, 0.55, 0.83, 1.0, 1.0, 0.62, 0.47, 0.32, 0.18, 0.08, 0.02]
+const BAR_JUDGE_WHITE := [0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.95, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+
+static func draw_bar_note(ci: CanvasItem, x: float, bottom_y: float, w: float, col: Color, clip_y := 0.0, view_scale := 1.0) -> void:
+	var top := maxf(bottom_y - minf(BAR_NOTE_MAX_H * view_scale, w * BAR_NOTE_ASPECT), clip_y)
+	if bottom_y > top:
+		ci.draw_rect(Rect2(x, top, w, bottom_y - top), col)
+
+
+static func draw_bar_long_note(ci: CanvasItem, x: float, tail_y: float, bottom_y: float, w: float, col: Color, clip_y := 0.0) -> void:
+	var top := maxf(tail_y, clip_y)
+	if bottom_y - top < 0.5:
+		return
+	var cx := x + w * 0.5
+	var half := w * (0.5 - BAR_LN_INSET)
+	var tip_h := w * BAR_LN_TIP
+	var shoulder := tail_y + tip_h
+	var has_shoulder := shoulder > top and shoulder < bottom_y
+	var top_half := half * clampf((top - tail_y) / tip_h, 0.0, 1.0)
+	var bottom_half := half * clampf((bottom_y - tail_y) / tip_h, 0.0, 1.0)
+	var pts := PackedVector2Array([Vector2(cx - bottom_half, bottom_y)])
+	if has_shoulder:
+		pts.append(Vector2(cx - half, shoulder))
+	pts.append(Vector2(cx - top_half, top))
+	if top_half > 0.01:
+		pts.append(Vector2(cx + top_half, top))
+	if has_shoulder:
+		pts.append(Vector2(cx + half, shoulder))
+	pts.append(Vector2(cx + bottom_half, bottom_y))
+	ci.draw_colored_polygon(pts, col)
+	ci.draw_polyline(pts, Color(0, 0, 0, BAR_LN_ALPHA), 1.6, true)
+
+
+static func bar_judge_glow(skin_index: int) -> Color:
+	match skin_index:
+		2: return Color(0.55, 0.92, 1.0)
+		3: return Color(1.0, 0.8, 0.3)
+		4: return Color(0.95, 0.38, 0.88)
+		_: return Color(1.0, 0.447, 0.824)
+
+
+static func draw_bar_judge_line(ci: CanvasItem, x: float, y: float, w: float, glow: Color) -> void:
+	for i in BAR_JUDGE_ALPHA.size():
+		ci.draw_rect(Rect2(x, y + i - BAR_JUDGE_CORE, w, 1.0), Color(glow.lerp(Color.WHITE, BAR_JUDGE_WHITE[i]), BAR_JUDGE_ALPHA[i]))
 
 
 ## 플레이어 도트 스프라이트의 진홍 후드 픽셀만 선택된 스킨의 3단 명암으로 재채색해 캐시한다.

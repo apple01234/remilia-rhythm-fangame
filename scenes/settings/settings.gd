@@ -194,7 +194,7 @@ func _preview_lane_color(lane: int, is_circle := false) -> Color:
 		2: return Color(0.84, 0.96, 1.0) if outer else Color(0.32, 0.72, 1.0)
 		3: return Color(1.0, 0.95, 0.78) if outer else Color(1.0, 0.72, 0.22)
 		4: return Color(0.42, 0.98, 0.82) if outer else Color(0.96, 0.38, 0.88)
-		_: return Color(0.95, 0.95, 0.95) if outer else Color(0.45, 0.70, 1.0)
+		_: return Color(1.0, 1.0, 1.0) if outer else Color(0.208, 0.784, 1.0)
 
 
 func _build_circle_ln_polygon(cx: float, top_y: float, bot_y: float, r: float, round_bottom: bool) -> PackedVector2Array:
@@ -351,8 +351,8 @@ func _draw_preview() -> void:
 	# 레인 프레임 + 배경 + 키빔
 	_preview.draw_rect(Rect2(x0 - 5, 0, lane_w + 10, ph), A.BORDER)
 	var line_col := Color(0.20, 0.19, 0.23) if is_circle else Color(0.30, 0.20, 0.25)
-	var lane_idle := Color(0.045, 0.04, 0.055, 0.96) if is_circle else Color(0.11, 0.07, 0.11, 0.94)
-	var lane_lit := Color(0.13, 0.10, 0.14, 0.96) if is_circle else Color(0.24, 0.10, 0.16, 0.94)
+	var lane_idle := Color(0.045, 0.04, 0.055, 0.96) if is_circle else Color.BLACK
+	var lane_lit := Color(0.13, 0.10, 0.14, 0.96) if is_circle else Color(0.07, 0.07, 0.09)
 	for lane in 4:
 		var x := x0 + lane * w
 		var lc := _preview_lane_color(lane, is_circle)
@@ -363,12 +363,11 @@ func _draw_preview() -> void:
 			for i in 5:
 				var fade := 1.0 - float(i) / 5.0
 				_preview.draw_rect(Rect2(x, judge_y - (i + 1) * 28.0, w, 28.0), Color(lc, (0.22 if is_circle else 0.34) * fade * fade * g))
-		_preview.draw_line(Vector2(x, 0), Vector2(x, ph), line_col, 1.5)
+		if is_circle or lane == 0: # 바형 스킨은 레인 사이에 선이 없다
+			_preview.draw_line(Vector2(x, 0), Vector2(x, ph), line_col, 1.5)
 	_preview.draw_line(Vector2(x0 + lane_w, 0), Vector2(x0 + lane_w, ph), line_col, 1.5)
 
-	# 판정선 (BAR는 상단 엣지 = judge_y, CIRCLE은 깔끔한 원형 링 수용체)
-	var skin_idx := GameState.equipped_note_skin_index()
-	var jcol := Color(0.55, 0.92, 1.0) if skin_idx == 2 else (Color(0.95, 0.38, 0.88) if skin_idx == 4 else A.GOLD)
+	# 판정선 (BAR는 빛나는 선, CIRCLE은 깔끔한 원형 링 수용체)
 	if is_circle:
 		for lane in 4:
 			var rc := Vector2(x0 + (lane + 0.5) * w, judge_y)
@@ -379,8 +378,7 @@ func _draw_preview() -> void:
 			_preview.draw_circle(rc, circ_r - 0.8, interior, true, -1.0, true)
 			_preview.draw_arc(rc, circ_r - 1.0, 0.0, TAU, 36, ring_col, 2.2, true)
 	else:
-		_preview.draw_rect(Rect2(x0, judge_y, lane_w, 5.0), jcol)
-		_preview.draw_rect(Rect2(x0, judge_y, lane_w, 2.0), Color(1, 1, 1, 0.9))
+		Skins.draw_bar_judge_line(_preview, x0, judge_y, lane_w, Skins.bar_judge_glow(GameState.equipped_note_skin_index()))
 
 	# 떨어지는 데모 노트 (실제 GameState.scroll_speed + visual_offset_ms 반영)
 	var spd := GameState.scroll_speed * sx
@@ -400,19 +398,15 @@ func _draw_preview() -> void:
 		var x := x0 + lane * w
 		var cx := x + w * 0.5
 		var lc := _preview_lane_color(lane, is_circle)
-		var c_hi := lc.lightened(0.6)
 		if is_ln:
 			var body_b := judge_y if is_holding else head_y
-			var hc := Color(lc.lightened(0.25), 0.85) if is_holding else Color(lc, 0.52)
 			if is_circle:
 				if raw_tail_y < ph and body_b > clip_y:
 					_draw_circle_long_note(cx, raw_tail_y, body_b, clip_y, circ_r)
 				if is_holding:
 					_draw_clipped_circle(cx, judge_y, circ_r, clip_y, lc)
 			else:
-				var tail_y := maxf(hide_y, raw_tail_y)
-				if body_b > tail_y and tail_y < ph:
-					_preview.draw_rect(Rect2(x + w * 0.24, tail_y, w * 0.52, body_b - tail_y), hc)
+				Skins.draw_bar_long_note(_preview, x, raw_tail_y, body_b, w, Color(_preview_lane_color(0), 0.95 if is_holding else Skins.BAR_LN_ALPHA), clip_y)
 		if is_holding:
 			continue
 		if is_circle:
@@ -420,12 +414,9 @@ func _draw_preview() -> void:
 				continue
 			_draw_clipped_circle(cx, head_y, circ_r, clip_y, lc)
 		else:
-			if head_y < hide_y or head_y > judge_y + 18.0:
+			if head_y > judge_y + 18.0:
 				continue
-			var bar_height := 22.0 * sx
-			_preview.draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, bar_height), lc)
-			_preview.draw_rect(Rect2(x + 4, head_y - bar_height, w - 8, 2.5), c_hi)
-			_preview.draw_rect(Rect2(x + 4, head_y - 2.5, w - 8, 2.5), Color(1, 1, 1, 0.85))
+			Skins.draw_bar_note(_preview, x, head_y, w, lc, clip_y, sx)
 
 	# SUDDEN+ 레인 커버
 	if GameState.lane_cover > 0.01:

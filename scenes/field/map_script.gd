@@ -349,7 +349,11 @@ func blackbox_chip(cell: Vector2i, flag_id: String) -> void:
 
 
 ## 숨은 아기 사자 (지역마다 하나). 말을 걸면 사돌이네 집으로 돌아가고, 거기서 보상을 받는다
-const CUBS := ["town", "mine", "highway", "lake", "market", "snow", "cave", "tower", "castle"]
+const CUBS := {
+	"town": "사돌 마을 연못", "mine": "고철 광산 3층", "highway": "구릿빛 톨게이트",
+	"lake": "갈대 늪", "market": "황금 시장 창고", "snow": "얼음 동굴",
+	"cave": "수정 미궁", "tower": "마스터의 탑 5층", "castle": "스칼렛 서고",
+}
 
 
 func cub(cell: Vector2i, id: String, lines: Array) -> void:
@@ -371,7 +375,10 @@ static func cubs_found() -> int:
 
 
 ## 우편 배달 (마을 우체부의 부탁). 편지를 받은 뒤 이 사람에게 말을 걸면 전한다
-const MAIL := ["mine_brother", "rest_clerk", "hermit", "librarian"]
+const MAIL := {
+	"mine_brother": "고철 광산 3층", "rest_clerk": "구릿빛 톨게이트",
+	"hermit": "얼음 동굴", "librarian": "스칼렛 서고",
+}
 
 
 func mail_person(id: String, cell: Vector2i, lines: Array, letter_lines: Array, facing := Vector2i.DOWN) -> Actor:
