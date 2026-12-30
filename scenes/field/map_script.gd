@@ -462,7 +462,7 @@ func free_play() -> void:
 	var pick = await open_screen("res://scenes/song_select/song_select.tscn")
 	if pick.is_empty():
 		return
-	await Game.start_battle({"name": "연습 상대", "look": Cast.get_person("challenger"),
+	await Game.start_battle({"enemy": "luna", "practice_no_fail": true,
 		"chart_path": pick["path"], "chart_entry": pick["entry"], "attack": 0, "hp_ratio": 0.7})
 
 

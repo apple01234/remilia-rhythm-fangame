@@ -57,7 +57,7 @@ func _ready() -> void:
 		var b := Game.BATTLE_SCENE.instantiate()
 		b.setup(picker.practice_battle(item))
 		add_child(b)
-		check(valid and b._sprite != null and item.duration_ms >= chart.get_last_note_ms() and not b._ended and b.playfield.get_failed_sound_count() == 0 and b.playfield.get_max_judgments() == notes.size()+chart.get_long_note_count(), item.label)
+		check(valid and b._sprite != null and b._enemy_id == b.def.enemy and item.duration_ms >= chart.get_last_note_ms() and not b._ended and b.playfield.get_failed_sound_count() == 0 and b.playfield.get_max_judgments() == notes.size()+chart.get_long_note_count(), item.label)
 		b.queue_free()
 		await get_tree().process_frame
 	print("EXTRAS ",archive_count)

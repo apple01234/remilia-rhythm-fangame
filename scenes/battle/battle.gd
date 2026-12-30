@@ -59,11 +59,10 @@ var _intro_done := false
 var _progress := 0.0
 var _length_ms := 1.0
 var _bpm := 120.0
-var _enemy_id := "challenger"
+var _enemy_id := "luna"
 
 var def: Dictionary = {}
 var enemy_name := ""
-var enemy_look: Dictionary = {}
 var enemy_max_hp := 0.0
 var enemy_hp := 0.0
 var enemy_attack := 10.0
@@ -176,17 +175,13 @@ var _saved_vsync := DisplayServer.VSYNC_ENABLED
 @onready var result_label: Label = $UI/Result
 
 
-## def: Battles.get_def() 결과, 또는 자유곡 {"name", "look", "chart_path", "chart_entry", "attack", "hp_ratio"}
+## def: Battles.get_def() 결과, 또는 자유곡 {"enemy", "chart_path", "chart_entry", "attack", "hp_ratio"}
 func setup(p_def: Dictionary) -> void:
 	def = p_def
 	_broadcast = p_def.get("broadcast", false)
 	_request_id = p_def.get("request_id", "")
-	if def.has("enemy"):
-		enemy_name = Cast.name_of(def["enemy"])
-		enemy_look = Cast.get_person(def["enemy"])
-	else:
-		enemy_name = def.get("name", "???")
-		enemy_look = def.get("look", Cast.get_person("challenger"))
+	_enemy_id = String(def.get("enemy", "luna"))
+	enemy_name = Cast.name_of(_enemy_id) if def.has("enemy") else def.get("name", Cast.name_of(_enemy_id))
 	enemy_attack = float(def.get("attack", 10))
 	_clear_acc = float(def.get("clear_acc", 75.0))
 	if def.has("id"):
@@ -256,14 +251,18 @@ func _ready() -> void:
 	_saved_vsync = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
-	enemy_label.text = enemy_name
 	var bg_name := String(def.get("bg", "arena"))
-	_enemy_id = String(def.get("enemy", "challenger"))
 	_stage = load("res://assets/battle_bg/%s.png" % bg_name)
 	if def.get("id", "") == "b01" or _request_id == "b01":
 		_sprite = A.sprite("battle_sprites", "remilia_prologue")
 	if _sprite == null:
 		_sprite = A.sprite("battle_sprites", _enemy_id)
+	# 전투 그림이 없는 필드 NPC 대신 스파링 상대인 루나가 연습을 맡는다.
+	if _sprite == null:
+		_enemy_id = "luna"
+		enemy_name = Cast.name_of(_enemy_id)
+		_sprite = A.sprite("battle_sprites", _enemy_id)
+	enemy_label.text = enemy_name
 	_sprite_alt = A.sprite("battle_sprites", _enemy_id + "_alt")
 	for vk in ["hit_perfect", "hit_great", "hit_miss"]:
 		_vfx_textures[vk] = A.sprite("vfx", vk)
@@ -1840,8 +1839,6 @@ func _draw_enemy() -> void:
 		var draw_h := roundf(256.0 * stretch)
 		var draw_pos := Vector2(944.0 - draw_w * 0.5, 421.0 - draw_h) + offset
 		_enemy.draw_texture_rect(tex, Rect2(draw_pos, Vector2(draw_w, draw_h)), false)
-	else:
-		Cast.draw_person(_enemy, enemy_look, Vector2i.DOWN, 3.4, -offset.y, Vector2(944 + offset.x, 318))
 
 
 func _draw_fx() -> void:
