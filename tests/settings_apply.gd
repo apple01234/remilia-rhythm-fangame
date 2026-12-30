@@ -5,9 +5,10 @@ extends Node
 const SETTINGS := preload("res://scenes/settings/settings.tscn")
 const METRONOME := preload("res://scenes/minigame/metronome.tscn")
 const CALIBRATION := preload("res://scenes/calibration/calibration.tscn")
-const KEY_ROW := 11
-const FX_ROW := 23
-const AUTO_ROW := 25
+const SettingsScript := preload("res://scenes/settings/settings.gd")
+const KEY_ROW := SettingsScript.ROW_KEY_BIND
+const FX_ROW := SettingsScript.ROW_POST_FX
+const AUTO_ROW := SettingsScript.ROW_AUTO_PLAY
 
 var fails := 0
 
@@ -178,6 +179,20 @@ func _ready() -> void:
 	add_child(s_chk)
 	await get_tree().process_frame
 	check(String(s_chk.DESCRIPTIONS[s_chk.ROW_KEYSOUND]).contains("(싱크 조정 시 타격음 볼륨을 0%로 해주세요!!)"), "타격음 볼륨 설명에 싱크 조정 안내 문구 포함")
+	check(s_chk._list.item_count == s_chk.DESCRIPTIONS.size(), "설정 항목과 설명 개수 일치")
+	s_chk._list.select(s_chk.ROW_SHOW_COMBO)
+	await press(KEY_Z)
+	check(not GameState.show_combo and GameState.show_judge, "콤보만 숨기기")
+	s_chk._list.select(s_chk.ROW_SHOW_JUDGE)
+	await press(KEY_RIGHT)
+	GameState.show_combo = true
+	GameState.show_judge = true
+	GameState.load_settings()
+	check(not GameState.show_combo and not GameState.show_judge and GameState.show_hit_error, "콤보와 판정 표시 설정을 따로 저장")
+	await press(KEY_Z)
+	s_chk._list.select(s_chk.ROW_SHOW_COMBO)
+	await press(KEY_LEFT)
+	check(GameState.show_combo and GameState.show_judge, "콤보와 판정 다시 표시")
 	check(s_chk._preview != null, "설정 화면 우측 실시간 미리보기 존재")
 	s_chk.queue_free()
 	await get_tree().process_frame

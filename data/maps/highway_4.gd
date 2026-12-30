@@ -43,15 +43,15 @@ func setup() -> void:
 	exit_to(at(">"), Vector2i.UP, "highway_3", "{")
 	var toll := gate(at("?"), "hw4_toll")
 	toll.on_interact = open_toll
-	stamp_driver("1", "hw4_stamp_a", ["도장? 줄 수는 있는데... 먼저 내 얘기 좀 들어 봐.", "어제 래더에서 REMILIA랑 붙었거든. 3초 만에 교통사고.", "근데 이상하게 기분은 좋더라. 진짜 잘 치는 사람을 눈앞에서 봤으니까."])
+	stamp_driver("1", "hw4_stamp_a", ["도장? 잠깐, 이 얘기만 듣고 가.", "나 래더 닫히기 전에 레밀리아랑 붙어 봤어. 딱 3초 만에 교통사고.", "근데 기분은 좋더라. 그렇게 치는 걸 바로 옆에서 봤잖아."])
 	stamp_driver("2", "hw4_stamp_b", ["여기 차선은 위아래로 차가 반대로 달려. 한 줄씩 건너.", "도장은 여기 있어. 조심해서 다녀!"])
-	stamp_driver("3", "hw4_stamp_c", ["톨게이트 앞까지 왔으면서 도장이 없다고? 하하, 나도 그랬어.", "자, 마지막 도장. 렉카 기사는 이 위에 있어."])
+	stamp_driver("3", "hw4_stamp_c", ["여기까지 와 놓고 도장이 모자라? 나도 그랬는데.", "자, 내 도장. 차고는 저 위야."])
 	var clerk := person("rest_clerk", at("5"), talk_clerk)
 	if flag("mail_got") and not flag("mail_rest_clerk"):
 		clerk.data["mark"] = "★"
 	sign_post(at(";"), ["구릿빛 톨게이트", "\"통행 도장 3개 = 통과\"", "\"차에 치이면 남쪽 입구로 돌아갑니다\""])
 	person("driver", at("6"), talk_entrance_driver, Vector2i.RIGHT)
-	cub(at("!"), "highway", ["빵빵 소리에 놀라서 도망쳤는데... 여기가 어디야?"])
+	cub(at("!"), "highway", ["빵빵 소리가 나서 막 뛰었어. 여기가 어디야?"])
 	var w := 23
 	for x in [1, 9, 17]:
 		car(Vector2i(x, 5), Vector2i.RIGHT, 0, w, 0.27, Color(0.85, 0.2, 0.2))
@@ -72,18 +72,18 @@ func talk_clerk() -> void:
 		set_flag("mail_rest_clerk")
 		unmark("rest_clerk")
 		await say("rest_clerk", [
-			"편지요? 마을 우체부 아저씨가... 아, 동생이 보냈네요!",
-			"\"누나, 나 트기장 예선 통과했어!\" ...세상에. 고마워요, 정말로.",
+			"저한테 편지가 왔어요? 어머, 동생 글씨네.",
+			"“누나, 나 트기장 예선 통과했어!” 어머, 얘가 결국 해냈네요. 정말 고맙습니다.",
 		])
 		give_points(50)
 		await narrate(["편지를 전했다. (%d / %d)" % [mail_done(), MAIL.size()]])
 		return
 	if GameState.won("b12"):
-		await say("rest_clerk", ["래더가 다시 열려서 동생도 트기장에서 신나게 치고 있대요! 고마워요, {player}님!"])
+		await say("rest_clerk", ["{player} 님, 동생이 이젠 트기장에서 친대요. 저도 다음 일요일엔 좀 보러 가려고요."])
 	elif GameState.won("b04"):
-		await say("rest_clerk", ["렉카 기사님을 이기셨다니 대단해요! 이제 차단기도 활짝 열려 있답니다."])
+		await say("rest_clerk", ["렉카 기사님한테 이기셨다면서요? 오늘은 차단기 앞에서 기다리실 일 없겠네요."])
 	elif flag("hw4_toll"):
-		await say("rest_clerk", ["차단기가 열렸으니 북쪽 렉카 차고로 바로 가실 수 있어요! '터보 오버드라이브' 급가속, 조심하세요!"])
+		await say("rest_clerk", ["차단기 올렸어요. 북쪽이 렉카 차고예요. 기사님이 ‘터보 오버드라이브’ 켜시면 확 빨라지니까 조심하세요."])
 	else:
 		await say("rest_clerk", [
 			"톨게이트를 지나려면 통행 도장 세 개가 필요해요.",
@@ -93,7 +93,7 @@ func talk_clerk() -> void:
 
 func talk_entrance_driver() -> void:
 	if GameState.won("b12"):
-		await say("driver", ["이제 고속도로 건너는 게 산책 같지 않아? 그랜드 마스터한테 이 정도 박자는 껌이겠네!"])
+		await say("driver", ["그랜드 마스터도 길 건널 땐 양쪽 다 봐야 돼. 여기 차들, 박자 안 맞춰 주거든."])
 		return
 	if not has_item("blackbox") and not GameState.won("b04"):
 		var chips: int = GameState.items.get("blackbox_chip", 0)
@@ -105,7 +105,7 @@ func talk_entrance_driver() -> void:
 		return
 	await say("driver", [
 		"톨게이트가 생긴 뒤로 렉카 기사를 만나기가 더 힘들어졌어.",
-		"위아래 차선이 엇갈려 달리는 박자 — 양손 번갈아 치는 데님(Denim) 패턴이라고 생각하면 쉬워!",
+		"위아래 차가 서로 반대로 가거든. 한 줄 건너고, 반대쪽 보고, 또 한 줄. 급하게 뛰지 마.",
 	])
 
 

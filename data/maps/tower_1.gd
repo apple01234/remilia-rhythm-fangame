@@ -2,7 +2,7 @@ extends MapScript
 ## 마스터의 탑 1층 (Master 지역 1): 문지기의 퀴즈를 맞혀야 계단이 열린다
 
 const QUIZ := [
-	["4버튼 리듬게임의 키는 몇 개일까?", ["3개", "4개", "5개"], 1],
+	["지금까지 연주한 채보는 몇 키였지?", ["3개", "4개", "5개"], 1],
 	["BPM 120이면 1초에 박자가 몇 번 올까?", ["1번", "2번", "4번"], 1],
 	["롱노트는 어떻게 처리할까?", ["눌렀다가 바로 뗀다", "끝날 때까지 누르고 있는다", "두 번 누른다"], 1],
 	["노트와 소리가 어긋나 보이면 어디로 가야 할까?", ["싱크 보정 단말기", "룰렛 상점", "트기장"], 0],
@@ -53,21 +53,21 @@ func setup() -> void:
 func talk_quiz() -> void:
 	if flag("tower1_quiz"):
 		if GameState.won("b12"):
-			await say("challenger", ["스칼렛 성 정복자 {player}! 5번 문제의 답처럼 진짜 끝까지 ‘한 판 더’를 증명해 냈군!"])
+			await say("challenger", ["{player}, 마지막 문제 기억나? 네가 레밀리아랑 ‘한 판 더’ 하는 걸 내가 직접 보게 될 줄은 몰랐어."])
 		else:
-			await say("challenger", ["위층부터는 머리와 손끝을 함께 써야 할 거다. 행운을 빈다."])
+			await say("challenger", ["위층에선 바위를 밀어야 돼. 어느 쪽으로 밀지 먼저 보고 움직여."])
 		if flag("reached_tower_top"):
-			if await ask("challenger", "꼭대기까지 다녀온 실력자군. 직통 계단으로 바로 올라가겠나?", ["걸어간다", "탑 꼭대기로 바로 이동"]) == 1:
+			if await ask("challenger", "꼭대기까지 갔다 왔네. 바로 올라가는 계단 알려 줄까?", ["걸어간다", "탑 꼭대기로 바로 이동"]) == 1:
 				await go("tower_top", "{", Vector2i.UP)
 		return
-	await say("challenger", ["탑 출입증 확인... 좋아.", "하지만 마스터의 탑 제1시련은 기본기다. 다섯 문제를 모두 맞히면 계단을 열어 주마."])
+	await say("challenger", ["출입증 있네. 좋아, 첫 시련은 기본기야.", "내가 다섯 문제 낼게. 다 맞히면 위층으로 보내 줄게."])
 	for q in QUIZ:
 		var i := await ask("challenger", q[0], q[1])
 		if i != q[2]:
-			await say("challenger", ["땡! 처음부터 다시 도전해라."])
+			await say("challenger", ["땡! 아깝다. 첫 문제부터 다시 가자."])
 			return
 		Dialogue.toast("정답!")
 	set_flag("tower1_quiz")
 	_redraw_all()
 	unmark("challenger")
-	await say("challenger", ["전부 정답! 계단을 열었다. 올라가라."])
+	await say("challenger", ["다 맞혔어! 계단 열었으니까 올라가 봐."])

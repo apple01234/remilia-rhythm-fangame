@@ -49,7 +49,7 @@ func setup() -> void:
 func read_sign() -> void:
 	await narrate([
 		"바위를 노란 발판 두 개에 올리면 문이 열린다.",
-		"두 손으로 묵직하게 밀어 넣는 감각 — 안쪽 반장실의 동시치기(점프스트림) 승부도 마찬가지다.",
+		"바위는 밀 수만 있다. 구석에 몰렸다면 이 표지판에서 처음 자리로 돌려놓자.",
 	])
 	if flag("mine1_gate"):
 		return

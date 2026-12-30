@@ -14,6 +14,7 @@ bin/~*
 *.o
 *.obj
 
+/songs/extra/
 /raw_audio/*
 !/raw_audio/.gdignore
 __pycache__/

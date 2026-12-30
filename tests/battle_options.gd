@@ -157,12 +157,20 @@ func _ready() -> void:
 
 	# 키빔 OFF, 써클 노트 모양/스킨, 텍스트 패슬가이드 제거, 보스 기믹(b02~b08) 및 b09+ 무-기믹 확인
 	var saved_extra := [GameState.key_beam, GameState.note_shape, GameState.combo_y_offset, GameState.judge_y_offset, GameState.indicator_y_offset]
+	var saved_visibility := [GameState.show_combo, GameState.show_judge]
+	GameState.show_combo = false
+	GameState.show_judge = false
 	GameState.key_beam = false
 	GameState.note_shape = 1
 	GameState.combo_y_offset = 40.0
 	GameState.judge_y_offset = -30.0
 	GameState.indicator_y_offset = -50.0
 	b = make("b02", [])
+	b._show_judge(1.0)
+	b._show_combo()
+	check(not b.judge_label.visible and not b.combo_label.visible and b._judge_tween == null and b._combo_tween == null, "숨긴 콤보와 판정은 표시 연출 생략")
+	GameState.show_combo = saved_visibility[0]
+	GameState.show_judge = saved_visibility[1]
 	check(b.playfield.get("key_beam") == false, "키빔 OFF 전달")
 	check(b.playfield.get("note_shape") == 1, "써클 노트 모양(note_shape=1) 전달")
 	check(is_equal_approx(b.combo_label.position.y, 210.0) and is_equal_approx(b.judge_label.position.y, 350.0), "콤보/판정 Y 위치 보정 반영")

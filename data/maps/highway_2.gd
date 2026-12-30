@@ -69,12 +69,12 @@ func on_enter() -> void:
 
 func talk_driver() -> void:
 	if GameState.won("b12"):
-		await say("driver", ["그 블랙박스 들고 진짜 스칼렛 성까지 다녀왔다고? 휴게소 커피 한 잔 쏘고 싶네!"])
+		await say("driver", ["그 블랙박스 들고 성까지 갔다 왔어? 앉아 봐. 커피는 내가 살 테니까 얘기 좀 해 줘."])
 		return
 	if has_item("blackbox"):
-		await say("driver", ["블랙박스를 다 모았구나! 렉카 기사는 바로 북쪽 톨게이트 너머에 있어.", "사고 난 도전자를 끌고 가는 사람이지만, 블랙박스 영상이라면 관심을 보일 거야."])
+		await say("driver", ["다 맞췄네. 북쪽 톨게이트 지나면 렉카 차고야.", "사고 난 차만 끌고 가는 줄 알았지? 그 양반, 영상 하나는 기가 막히게 잘 봐."])
 	else:
 		await say("driver", [
-			"잠깐 쉬어 가. 고철 수거 트럭이 급정거하면서 블랙박스 조각을 휴게소 옆이랑 아래 차선 사이에 흘리고 갔대.",
-			"현재 조각 %d / 3개야. 다 챙겨서 톨게이트로 올라가!" % GameState.items.get("blackbox_chip", 0),
+			"트럭이 여기서 급정거했거든. 조각 하나는 휴게소 옆에, 하나는 아래쪽 차선 사이에 떨어졌어.",
+			"지금 %d개네. 세 개 다 챙겨서 톨게이트로 가." % GameState.items.get("blackbox_chip", 0),
 		])

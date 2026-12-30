@@ -50,13 +50,13 @@ func talk_remilia() -> void:
 		return
 	await say("remilia", [
 		"{player} 님, 지금 큐 돌리셨어요?",
-		"저 오늘은 그랜드 마스터 저격하러 왔는데.",
+		"저 오늘 그랜드 마스터 저격하려고 기다렸거든요.",
 	])
-	if await ask("remilia", "왕좌에서 다시 한 판 붙어 볼래?", ["그만둔다", "다시 한 판! (Repsilon)"]) == 1:
+	if await ask("remilia", "저랑 한 판 더 하실래요?", ["그만둔다", "다시 한 판! (Repsilon)"]) == 1:
 		await say("remilia", ["이번에도 RE; OVER ME로 갈게요."])
 		if await battle("b12"):
 			Game.autosave()
-			await say("remilia", ["아니, 잠깐만. 이거 리플레이 좀 보고 갈게요."])
+			await say("remilia", ["잠깐만요. 방금 거 리플레이 한 번만 보고요."])
 
 
 func final_battle() -> void:
@@ -65,7 +65,7 @@ func final_battle() -> void:
 		set_flag("final_talk")
 		await Cutscene.play("throne_finale")
 	else:
-		await say("remilia", ["아까 그 부분부터 손이 꼬이죠? 다시 가 보죠.", "RE; OVER ME. 처음부터 갈게요."])
+		await say("remilia", ["아까 거기서 손이 꼬였죠? 저도 그랬어요.", "자, RE; OVER ME. 처음부터 다시 갈게요."])
 	await narrate(["REMILIA가 판정선에 시선을 고정했다."])
 	if not await battle("b12"):
 		return
@@ -79,8 +79,8 @@ func ending() -> void:
 		if a is Actor and a.kind == "trigger":
 			remove(a)
 	await Cutscene.play("ending_epilogue")
-	await say("lion", ["{player}, 영상 제목 정했어. ‘방장님도 곡 끝나고 치시던데’. 마을 방송 게시판에서 보자!"])
-	await say("remilia", ["저도 거기 신청곡 하나 올렸어요. 사돌단 신청곡 여섯 곡만 쳐 주시면… 맨 아래에 제 게 보여요."])
+	await say("lion", ["{player}, 제목은 ‘방장님도 곡 끝나고 치시던데’ 어때? 마을 방송 게시판에서 보자!"])
+	await say("remilia", ["저도 신청곡 하나 올려 놨어요. 사돌단 신청곡 여섯 곡 치고 나면 맨 아래에 제 것도 뜰 거예요."])
 	set_flag("cleared")
 	await open_screen("res://scenes/ending/credits.tscn")
 	if await ask("system", "클리어 기록을 저장하고 타이틀로 갈까?", ["저장하고 타이틀로", "저장 안 하고 타이틀로"]) == 0:

@@ -45,18 +45,18 @@ func talk_dj() -> void:
 		return
 	if GameState.won("b09"):
 		await say("icedj", [
-			"아직도 손끝에 열기 안 식었네, {player}.",
-			"다이아 동굴 입구 북쪽에 '가래떡 신전'도 열렸어. 롱노트 땡기면 거기도 들러 봐!",
+			"{player}, 손 좀 봐. 여기서 쳤는데도 땀이 나네.",
+			"다이아 동굴 입구 북쪽에 가래떡 신전도 열렸어. 롱노트 생각나면 가 봐.",
 		])
 		return
 	if not Cutscene.is_seen("ice_drop"):
 		await Cutscene.play("ice_drop")
 	else:
 		await say("icedj", [
-			"손 굳기 전에 리듬 타. 174 BPM, 여기부턴 기믹 없이 순수 실력 승부야.",
-			"Reta 승급전, Cold Brew! 목표 정확도 88% 넘겨 봐.",
+			"손 굳기 전에 가자. 174 BPM. 기믹은 없어.",
+			"Reta 승급전, Cold Brew. 정확도 88%면 통과야.",
 		])
-	if await ask("icedj", "바로 붙어 볼까?", ["시작!", "좀 있다가"]) != 0:
+	if await ask("icedj", "틀까?", ["시작!", "좀 있다가"]) != 0:
 		return
 	if not await battle("b09"):
 		return

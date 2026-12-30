@@ -49,15 +49,15 @@ func setup() -> void:
 
 func talk_disciple() -> void:
 	if GameState.won("b12") and GameState.won("b13"):
-		await say("combo_sage", ["쌀노트의 정점 Repsilon에 가래떡 신전까지 정복하다니... {player}, 넌 진짜 4키의 달인이야."])
+		await say("combo_sage", ["{player}, Repsilon에선 손을 바삐 떼더니 여기선 끝까지 잘도 누르는군. 손에 힘을 빼는 법을 알았나 봐."])
 		return
 	if GameState.won("b13"):
-		await say("combo_sage", ["아니 {player}, 그 가래떡 뭉치를 씹지도 않고 삼켜 버리다니...", "이제 손가락에 떡 반죽 냄새 배었겠네. 대단하다."])
+		await say("combo_sage", ["{player}, 아까 그 긴 가래떡 말일세. 난 자네가 중간에 놓을 줄 알았네.", "끝을 놓는 박자까지 딱 맞더군."])
 		return
 	await say("combo_sage", [
-		"여긴 사부님이 평생 뽑아 둔 가래떡(롱노트)이 쌓여 있는 신전이야.",
-		"Reta 깬 애들도 여기 오면 릴리즈 타이밍 놓쳐서 다 퍼져.",
-		"괜히 뗐다가 다시 잡으려 하지 말고, 끝까지 진득하게 눌러!",
+		"사부님이 떡을 뽑기 시작하면 해 질 때까지도 안 끝나네.",
+		"Reta를 깨고 온 사람들도 여기선 손을 한 박자씩 먼저 떼더군.",
+		"끝이 판정선에 닿을 때까지 누르고 있게. 한번 놓치면 도로 잡아도 늦네.",
 	])
 
 
@@ -65,13 +65,13 @@ func talk_master() -> void:
 	if GameState.won("b13"):
 		if GameState.won("b12"):
 			await say("noodle_master", [
-				"크하하! 스칼렛 성의 REMILIA까지 뚫고 다시 찾아왔구나, {player}!",
-				"어제는 REMILIA 녀석도 야식으로 떡 한 줄 몰래 뜯어 가더구먼. 자, 그랜드 마스터 손맛으로 한 판 더 뽑아 볼 텐가?",
+				"{player}, 레밀리아랑 한 판 하고 왔냐? 걔도 어젯밤 여기 왔다 갔어.",
+				"야식으로 떡 한 줄만 달라더니 제일 긴 걸 집어 가더구나. 너도 한 줄 뽑아 볼 테냐?",
 			])
 		else:
 			await say("noodle_master", [
-				"허허... {player}, 네 손가락은 참 쫄깃하구나.",
-				"또 가래떡 맛보고 싶으면 언제든 덤벼. 이 신전 떡은 안 식는다.",
+				"{player}, 지난번에 뽑은 떡이 아직도 저기까지 늘어져 있다.",
+				"한 줄 더 뽑아 볼래? 반죽은 넉넉하다.",
 			])
 		if await ask("noodle_master", "가래떡 한 판 더 뽑아 볼까?", ["오늘은 그만", "좋아, 다시! (Reta LN)"]) == 1:
 			if await battle("b13"):
@@ -81,18 +81,18 @@ func talk_master() -> void:
 		await Cutscene.play("noodle_temple")
 	else:
 		await say("noodle_master", [
-			"어이, 거기 Reta 맛 좀 본 신입.",
-			"쌀노트만 두드리다 보면 손끝이 뻣뻣해진다. 진짜 4키의 멋은 '길게 끄는 맛'이지.",
-			"내가 뽑은 쫄깃한 가래떡 보따리(LN 75%↑), 끝까지 안 끊고 버텨 봐라!",
+			"거기, Reta까지 쳐 봤으면 이리 좀 와 봐라.",
+			"쌀노트 칠 때처럼 톡톡 떼면 떡이 다 끊어진다. 이건 길게 가야 해.",
+			"넷 중 셋은 가래떡이야. 한 손으로 잡고 다른 손도 놀리지 마라!",
 		])
-	if await ask("noodle_master", "가래떡 신전 시험(b13 · Reta LN), 받아 볼래?", ["덤벼!", "손 좀 풀고 올게"]) != 0:
+	if await ask("noodle_master", "Reta 롱노트 한 줄, 뽑아 볼 테냐?", ["덤벼!", "손 좀 풀고 올게"]) != 0:
 		return
 	if not await battle("b13"):
 		return
 	unmark("noodle_master")
 	await say("noodle_master", [
-		"크하! 내 평생 이렇게 깔끔하게 떡을 썰어 버리는 녀석은 처음 봤다!",
-		"이제 가래떡 장인 칭호는 네 거다, {player}. 이거 챙겨 가!",
+		"이야, 봐라. 끝까지 굵기가 똑같아!",
+		"{player}, 이젠 너도 가래떡 장인이라고 해도 되겠다. 자, 이거 받아라!",
 	])
 	give_points(200)
 	open_boss_gate("가래떡 신전 클리어! 롱노트의 달인!")

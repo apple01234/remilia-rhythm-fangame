@@ -230,10 +230,7 @@ func pad(cell: Vector2i, targets: Array, period := 0.7) -> Actor:
 
 func say(who: String, lines: Array) -> void:
 	var p := Cast.get_person(who)
-	var text := []
-	for l in lines:
-		text.append(String(l).replace("{player}", GameState.player_name()))
-	await Dialogue.show_lines(Cast.name_of(who), text, p["body"], who)
+	await Dialogue.show_lines(Cast.name_of(who), lines, p["body"], who)
 
 
 func narrate(lines: Array) -> void:
@@ -242,7 +239,7 @@ func narrate(lines: Array) -> void:
 
 func ask(who: String, question: String, options: Array) -> int:
 	var p := Cast.get_person(who)
-	return await Dialogue.choose(Cast.name_of(who), question.replace("{player}", GameState.player_name()), options, p["body"], who)
+	return await Dialogue.choose(Cast.name_of(who), question, options, p["body"], who)
 
 
 func flag(id: String) -> bool:
@@ -301,7 +298,7 @@ func battle(id: String) -> bool:
 			return true
 		if result == "quit" or battle_def.get("forced_loss", false):
 			return false
-		var choice: int = await Dialogue.choose(Cast.name_of("lion"), "한 판 더 갈까? AUTO로 치면 이 곡만 대신 연주해 줄게. 직접 친 기록은 그대로야!",
+		var choice: int = await Dialogue.choose(Cast.name_of("lion"), "한 판 더 갈까? 손 좀 쉴 거면 이번 곡만 AUTO로 돌려. 네가 직접 친 기록은 그대로 남아.",
 			["직접 다시 도전", "이번 곡만 AUTO", "전투 끝내기"], Cast.color_of("lion"), "lion", "showtime")
 		if choice == 2:
 			return false
@@ -361,7 +358,7 @@ func cub(cell: Vector2i, id: String, lines: Array) -> void:
 		return
 	var a := person("cub", cell, func(): pass)
 	a.on_interact = func():
-		await say("cub", lines + ["사돌이네 집? 거기가 우리 집이야! 먼저 가 있을게!"])
+		await say("cub", lines + ["사돌이네 집 알아? 거기가 우리 집이야! 나 먼저 갈래!"])
 		set_flag("cub_" + id)
 		remove(a)
 		await narrate(["아기 사자가 사돌이네 집으로 돌아갔다. (%d / %d)" % [cubs_found(), CUBS.size()]])

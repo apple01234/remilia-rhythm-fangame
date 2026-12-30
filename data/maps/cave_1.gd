@@ -53,13 +53,13 @@ func setup() -> void:
 func talk_spelunker() -> void:
 	if has_item("lamp"):
 		if GameState.won("b12"):
-			await say("spelunker", ["스칼렛 성 정복자 {player}! 이제 이 수정 동굴도 네 안방 같겠네."])
+			await say("spelunker", ["{player}, 성까지 다녀왔어? 그런데도 내 랜턴 아직 쓰네. 불은 잘 들어와?"])
 		else:
-			await say("spelunker", ["동굴 안쪽 룰렛 발판과 수정 스위치는 180 BPM Ramma 손전환 연습에 딱이야. 밟는 타이밍을 잘 봐!"])
+			await say("spelunker", ["안쪽 룰렛 발판은 밟는 순간에 숫자가 딱 멎어. 가고 싶은 섬 번호가 뜨면 바로 올라타."])
 		if flag("reached_cave_boss"):
-			if await ask("spelunker", "이미 마술사의 방까지 다녀왔네! 지름길로 바로 내려갈래?", ["걸어간다", "마술사의 방으로 바로 이동"]) == 1:
+			if await ask("spelunker", "마술사의 방까지 가 봤지? 지름길로 내려갈래?", ["걸어간다", "마술사의 방으로 바로 이동"]) == 1:
 				await go("cave_boss", "{", Vector2i.UP)
 		return
-	await say("spelunker", ["동굴 깊은 곳은 칠흑같이 어두워. 이 수정 랜턴을 가져가.", "블록 길은 수정 스위치를 쳐서 열어야 해. 순서를 잘 생각해 봐."])
+	await say("spelunker", ["안쪽에선 발밑도 안 보여. 이 수정 랜턴 들고 가.", "길이 막히면 수정 스위치를 쳐 봐. 빨간 블록이랑 파란 블록이 자리를 바꿔."])
 	give_item("lamp")
 	unmark("spelunker")

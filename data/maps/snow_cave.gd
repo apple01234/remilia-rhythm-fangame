@@ -42,7 +42,7 @@ func setup() -> void:
 	var hermit := person("hermit", at("3"), talk_hermit, Vector2i.RIGHT)
 	if flag("mail_got") and not flag("mail_hermit"):
 		hermit.data["mark"] = "★"
-	cub(at("!"), "snow", ["미끄러지다 보니 여기까지 왔어... 무서웠어!"])
+	cub(at("!"), "snow", ["한 번만 더 미끄럼 타려고 했는데… 여긴 너무 깜깜해."])
 
 
 func talk_hermit() -> void:
@@ -50,19 +50,19 @@ func talk_hermit() -> void:
 		set_flag("mail_hermit")
 		unmark("hermit")
 		await say("hermit", [
-			"나한테 편지? ...마을의 옛 친구구나.",
+			"내게 편지가? 이 글씨는… 마을에 두고 온 옛 친구일세.",
 			"\"요즘 마을에 사돌단이라는 애들이 래더를 다시 즐겁게 만들고 있어. 한번 내려와.\"",
-			"...그래, 이번 겨울이 끝나면 내려가 볼까. 고맙네.",
+			"그래, 올겨울만 나면 한번 내려가 봐야겠네. 고맙네.",
 		])
 		give_points(50)
 		await narrate(["편지를 전했다. (%d / %d)" % [mail_done(), MAIL.size()]])
 		return
 	if GameState.won("b12"):
-		await say("hermit", ["바람이 소식을 실어 왔네. 스칼렛 성 문이 다시 열렸다더군... 나도 슬슬 마을로 내려갈 채비를 해야겠어."])
+		await say("hermit", ["래더가 다시 열렸다지? 오래 묵힌 외투를 꺼내 놨네. 마을까지 걸어 볼까 해서."])
 	elif GameState.won("b09"):
-		await say("hermit", ["빙결 DJ의 스트림을 뚫고 나왔군. 흔들리지 않는 눈과 손이야."])
+		await say("hermit", ["빙결 DJ가 곡을 끝까지 틀었더군. 자네가 끝까지 받아 냈나 봐."])
 	else:
 		await say("hermit", [
-			"얼음 동굴에 혼자 산 지 십 년... 래더 소식은 바람이 전해 주지.",
-			"출구는 바로 위인데, 곧장 올라가면 절대 못 가. 왼쪽으로 돌아가 봐. 얼음길도 Reta 고속 스트림도 미리 읽는 자가 이기네.",
+			"혼자 산 지 십 년인데도 저 위에서 음악만 틀면 금세 알 수 있지.",
+			"출구는 바로 위일세. 곧장 가면 미끄러져 지나치니 왼쪽으로 돌아가게.",
 		])

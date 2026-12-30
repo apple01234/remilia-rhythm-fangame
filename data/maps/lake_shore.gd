@@ -48,7 +48,7 @@ func read_sign() -> void:
 
 func talk_ranger() -> void:
 	if GameState.won("b12"):
-		await say("ranger", ["스칼렛 성까지 뚫고 왔다며? 호수 물결도 {player} 축하하는 것처럼 반짝이네!"])
+		await say("ranger", ["{player}, 성까지 다녀왔다면서? 낚싯대는 급하게 돌려줄 것 없어. 오늘은 입질이 좋거든."])
 		return
 	if GameState.won("b06"):
 		await say("ranger", ["낚시꾼을 이겼다고? 그 양반 오늘 밤 잠 못 자겠네."])
@@ -57,11 +57,11 @@ func talk_ranger() -> void:
 		await say("ranger", ["전설의 물고기는 섬 맨 끝 낚시 포인트에 있어.", "살짝 흔들릴 땐 기다리고, 찌가 쑥 들어가면 그때 당겨!"])
 		return
 	await say("ranger", [
-		"선착장의 낚시꾼에게 도전하려고? 그 양반은 전설의 은빛 비늘을 보여 주는 사람하고만 붙어.",
-		"이 낚싯대를 빌려줄게. 섬 맨 끝 낚시 포인트에서 던져 봐.",
+		"선착장에 있는 양반 만나러 왔어? 전설의 은빛 비늘을 보여 줘야 승부를 받아 줄 텐데.",
+		"자, 이거 빌려줄게. 섬 맨 끝에서 한 번 던져 봐.",
 	])
 	give_item("fishing_rod")
-	await say("ranger", ["요령은 하나. 살짝 흔들릴 땐 기다리고, 찌가 쑥 들어가면 그때 당겨!", "섬 사이 다리 철문은 섬마다 있는 레버로 열 수 있어."])
+	await say("ranger", ["찌가 까딱할 땐 아직이야. 물속으로 쑥 잠기면 그때 당겨.", "다리 철문은 섬마다 있는 레버로 열고."])
 	unmark("ranger")
 
 

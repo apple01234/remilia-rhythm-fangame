@@ -159,6 +159,7 @@ var _resume_time := 0.0 # 다시 시작하기까지 남은 시간. 0이면 세�
 var _resume_label: Label
 
 var _ended := false
+var _playing_outro := false
 var _won_battle := false
 var _result := ""
 var _can_retry := false
@@ -316,7 +317,12 @@ func _ready() -> void:
 		_show_error(chart.get_error())
 		return
 	song_label.text = chart.get_title()
-	_length_ms = maxf(1.0, chart.get_last_note_ms())
+	var font := song_label.get_theme_font("font")
+	var font_size := song_label.get_theme_font_size("font_size")
+	while font_size > 16 and font.get_string_size(song_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > 356:
+		font_size -= 1
+	song_label.add_theme_font_size_override("font_size", font_size)
+	_length_ms = maxf(maxf(1.0, chart.get_last_note_ms()), float(def.get("duration_ms", 0)))
 	_bpm = maxf(40.0, chart.get_bpm())
 	_key_count = chart.get_key_count()
 	if _key_count == 4 and "custom_keys" in playfield:
@@ -325,6 +331,8 @@ func _ready() -> void:
 		playfield.set("note_skin", GameState.equipped_note_skin_index())
 	_lane_width = minf(playfield.field_width, 100.0 * _key_count)
 	_lane_x = playfield.field_center_x - _lane_width / 2
+	combo_label.visible = GameState.show_combo
+	judge_label.visible = GameState.show_judge
 	combo_label.position = Vector2(_lane_x, clampf(170.0 + GameState.combo_y_offset, 30.0, 520.0))
 	combo_label.size = Vector2(_lane_width, 80)
 	combo_label.pivot_offset = combo_label.size / 2.0
@@ -1076,6 +1084,9 @@ func _process(delta: float) -> void:
 		return
 	var song_ms := playfield.get_song_time_ms() if is_instance_valid(playfield) else 0.0
 	if not _ended:
+		if _playing_outro and song_ms + playfield.offset_ms >= _length_ms:
+			_on_chart_finished()
+			return
 		_update_intro_overlay(song_ms)
 		_progress = clampf(song_ms / _length_ms, 0, 1)
 		_check_b12_phase()
@@ -1487,6 +1498,8 @@ func _hit_enemy(vfx_key: String, accuracy: float) -> void:
 
 
 func _show_combo() -> void:
+	if not combo_label.visible:
+		return
 	combo_label.text = "%d" % combo if combo >= 2 else ""
 	if combo < 2:
 		return
@@ -1507,6 +1520,8 @@ func _pop(label: Label, from: float, time: float) -> Tween:
 
 
 func _show_judge(rate: float, _err_ms := 0.0, _has_err := false) -> void:
+	if not judge_label.visible:
+		return
 	judge_label.text = "MISS" if rate <= 0.0 else "%d%%" % roundi(rate * 100.0)
 	judge_label.add_theme_color_override("font_color", _rate_color(rate))
 	if _judge_tween:
@@ -1538,6 +1553,10 @@ func rank_of(rate: float) -> String:
 
 
 func _on_chart_finished() -> void:
+	# 자유곡은 마지막 노트 이후에도 원곡의 잔향이 끝날 때까지 재생한다.
+	if not _playing_outro and def.get("duration_ms", 0) > 0 and playfield.get_song_time_ms() + playfield.offset_ms < _length_ms:
+		_playing_outro = true
+		return
 	if not _ended:
 		_recompute_enemy_hp(true)
 		var effective_acc := _effective_accuracy()

@@ -107,7 +107,7 @@ func show_lines(speaker: String, lines: Array, face_color: Color = Color.DIM_GRA
 	_set_speaker(speaker, face_color, speaker_id, mood)
 	_box.show()
 	for line in lines:
-		var line_str := String(line)
+		var line_str := _format_dialogue_text(String(line))
 		if speaker_id == "lion" and mood.is_empty():
 			Game.set_dialogue_audio(_infer_lion_mood(line_str))
 		var expr := _expressive_portrait(speaker_id, line_str)
@@ -141,6 +141,7 @@ func choose(speaker: String, question: String, options: Array, face_color: Color
 	layer = maxi(35, Ui.top_layer() + 4)
 	_focus_active_field()
 	_set_speaker(speaker, face_color, speaker_id, mood)
+	question = _format_dialogue_text(question)
 	if speaker_id == "lion" and mood.is_empty():
 		Game.set_dialogue_audio(_infer_lion_mood(question))
 	var expr := _expressive_portrait(speaker_id, question)
@@ -397,10 +398,10 @@ func _release_active_field() -> void:
 
 
 func _format_dialogue_text(raw: String) -> String:
-	var out := raw.replace("{player}", GameState.player_name())
+	var out := raw
 	if out.contains("{keys}"):
 		out = out.replace("{keys}", GameState.key_text(GameState.active_4k_key_names()))
-	return out
+	return out.replace("{player}", GameState.player_name()) if out.contains("{player}") else out
 
 
 ## Dialogue Manager 플러그인의 .dialogue 리소스를 게임 전용 픽셀아트 대화창으로 실행한다.
@@ -420,7 +421,7 @@ func play_resource(res_path: String, title := "start", extra_game_states: Array 
 		var sp_name := String(line.get("character")) if "character" in line else ""
 		var sp_id := _speaker_id_from_name(sp_name)
 		var sp_col := Cast.color_of(sp_id) if not sp_id.is_empty() else Color.DIM_GRAY
-		var text_str := _format_dialogue_text(String(line.get("text")) if "text" in line else "")
+		var text_str := String(line.get("text")) if "text" in line else ""
 		var raw_responses: Array = line.get("responses") if "responses" in line else []
 		var responses: Array = []
 		for r in raw_responses:

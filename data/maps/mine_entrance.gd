@@ -42,26 +42,26 @@ func setup() -> void:
 
 func talk_trainee_mine() -> void:
 	if GameState.won("b12"):
-		await say("trainee", ["{player}님! 스칼렛 성까지 정복하시고 광산까지 놀러 와 주셨어요?", "저도 이제 반장님한테 인정받아서 STEP 2 연습 중이에요!"])
+		await say("trainee", ["{player} 님, 저도 이제 STEP 2 쳐요.", "반장님이 오늘 처음으로 고개를 끄덕여 주셨어요!"])
 	elif GameState.won("b08"):
-		await say("trainee", ["트기장 우승 진짜 축하드려요, {player}님! 광산 게시판에 우승 기사 붙여 놨어요!"])
+		await say("trainee", ["{player} 님, 우승 축하드려요! 제가 광산 게시판에 기사 붙여 놨어요. 출근하면 다들 보라고요."])
 	elif GameState.won("b03"):
-		await say("trainee", ["반장님까지 꺾었다면서요? 광산 애들 다 {player}님 얘기만 해요!"])
+		await say("trainee", ["{player} 님, 반장님한테 이기셨다면서요? 다들 저한테 어떻게 치셨냐고 물어봐요."])
 	else:
-		await say("trainee", ["반장님은 광산 맨 안쪽에 계셔요. 묵직한 동시치기랑 '채굴 압력' 조심하세요!", "바위가 구석에 박히면 표지판에서 바로 제자리로 되돌릴 수 있어요!"])
+		await say("trainee", ["반장님은 제일 안쪽에 계세요. ‘채굴 압력’ 때 동시치기 조심하시고요.", "바위가 구석에 끼면 표지판에서 되돌리시면 돼요."])
 
 
 func talk_miner() -> void:
 	if flag("lunch_done"):
 		if GameState.won("b12"):
-			await say("miner", ["래더도 다시 열리고 배도 든든하고! {player}, 최고다!"])
+			await say("miner", ["{player}, 덕분에 오늘은 퇴근하고 동생이랑 래더 한 판 하기로 했어."])
 		else:
-			await say("miner", ["도시락 덕분에 힘이 난다! 오늘도 캐러 간다!"])
+			await say("miner", ["도시락 먹고 나니 이제야 곡괭이 들 힘이 나네."])
 	elif has_item("lunchbox"):
 		take_item("lunchbox")
 		set_flag("lunch_done")
-		await say("miner", ["오오, 내 도시락! 고맙다, 신입!", "이건 답례야. 룰렛 한 번 돌릴 만큼은 될 거다."])
+		await say("miner", ["아이고, 내 도시락! 고맙다, 신입.", "자, 이걸로 룰렛 한 번 돌려."])
 		give_points(100)
 		unmark("miner")
 	else:
-		await say("miner", ["아이고, 광산 1층에 도시락을 두고 왔는데 바위 때문에 못 들어가겠어.", "혹시 찾으면 갖다 줄래?"])
+		await say("miner", ["1층에 도시락을 놓고 왔어. 다시 가 보니 바위가 떡하니 길을 막고 있더라고.", "혹시 보거든 좀 갖다줄래?"])

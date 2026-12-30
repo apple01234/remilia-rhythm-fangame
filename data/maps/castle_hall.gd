@@ -46,18 +46,18 @@ func setup() -> void:
 
 func talk_maid_left() -> void:
 	if GameState.won("b12"):
-		await say("maid", ["그랜드 마스터 {player}님! 성 홀에 다시 도전자분들 발소리가 울려서 저희도 기뻐요."])
+		await say("maid", ["{player} 님, 이 발소리 들리세요? 예전엔 이 넓은 홀을 저희끼리만 오갔답니다."])
 	elif flag("hall_open"):
-		await say("maid", ["위층 회랑 문이 열렸어요! 방장님의 옛 초상화들이 걸려 있으니 천천히 둘러보세요."])
+		await say("maid", ["위층 회랑이 열렸어요. 방장님이 처음 방송하셨을 때 그림도 있답니다."])
 	else:
-		await say("maid", ["붉은 레버, 푸른 레버, 초록 레버... 방장님이 지으신 달의 노래에 답이 있대요."])
+		await say("maid", ["빨강, 파랑, 초록… 레버가 셋이라 헷갈리시죠? 방장님이 지으신 ‘달의 노래’를 읽어 보세요."])
 
 
 func talk_maid_right() -> void:
 	if GameState.won("b12"):
-		await say("maid", ["방장님께서 요즘 새 편곡 악보를 흥얼거리며 돌아다니신답니다. 다 {player}님 덕분이에요."])
+		await say("maid", ["방장님이 요즘 복도를 지나실 때마다 같은 곡을 흥얼거리세요. 어제는 끝부분을 또 바꾸셨더라고요."])
 	elif flag("hall_open"):
-		await say("maid", ["달의 노래를 단번에 풀어 내셨네요. 위층으로 올라가시면 스칼렛 회랑이에요."])
+		await say("maid", ["벌써 푸셨어요? 위층으로 올라가시면 스칼렛 회랑이에요."])
 	else:
 		await say("maid", ["레버는 다시 당기면 원래대로 돌아가요. 천천히 해 보세요."])
 

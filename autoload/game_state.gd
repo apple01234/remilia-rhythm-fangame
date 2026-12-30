@@ -104,6 +104,8 @@ var lane_cover: float = 0.0
 ## 판정선 높이 보정 (-60 ~ +40 px)
 var judge_line_offset: float = 0.0
 ## 콤보/판정/인디케이터 세로 위치 보정 (px)
+var show_combo := true
+var show_judge := true
 var combo_y_offset: float = 0.0
 var judge_y_offset: float = 0.0
 var indicator_y_offset: float = 0.0
@@ -185,6 +187,8 @@ func load_settings() -> void:
 		bga_dim = clampf(float(cfg.get_value("play", "bga_dim", 0.65)), 0.0, 0.95)
 		lane_cover = clampf(float(cfg.get_value("play", "lane_cover", 0.0)), 0.0, 0.50)
 		judge_line_offset = clampf(float(cfg.get_value("play", "judge_line_offset", 0.0)), -60.0, 40.0)
+		show_combo = bool(cfg.get_value("play", "show_combo", true))
+		show_judge = bool(cfg.get_value("play", "show_judge", true))
 		combo_y_offset = clampf(float(cfg.get_value("play", "combo_y_offset", 0.0)), -120.0, 200.0)
 		judge_y_offset = clampf(float(cfg.get_value("play", "judge_y_offset", 0.0)), -200.0, 140.0)
 		indicator_y_offset = clampf(float(cfg.get_value("play", "indicator_y_offset", 0.0)), -160.0, 400.0)
@@ -234,6 +238,8 @@ func save_settings() -> void:
 	cfg.set_value("play", "bga_dim", bga_dim)
 	cfg.set_value("play", "lane_cover", lane_cover)
 	cfg.set_value("play", "judge_line_offset", judge_line_offset)
+	cfg.set_value("play", "show_combo", show_combo)
+	cfg.set_value("play", "show_judge", show_judge)
 	cfg.set_value("play", "combo_y_offset", combo_y_offset)
 	cfg.set_value("play", "judge_y_offset", judge_y_offset)
 	cfg.set_value("play", "indicator_y_offset", indicator_y_offset)

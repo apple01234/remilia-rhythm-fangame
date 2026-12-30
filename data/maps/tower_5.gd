@@ -46,20 +46,20 @@ func setup() -> void:
 	])
 	person("combo_sage", at("4"), talk_sage, Vector2i.LEFT)
 	chest(at("$"), "tower5_chest", {"points": 150})
-	cub(at("!"), "tower", ["계단을 올라오다 보니 너무 높이 와 버렸어... 내려갈 수가 없어."])
+	cub(at("!"), "tower", ["계단이 자꾸 나오길래 계속 올라왔어. 근데… 내려갈 땐 어떻게 해?"])
 
 
 func talk_sage() -> void:
 	if GameState.won("b12"):
-		await say("combo_sage", ["끊기지 않는 마음으로 결국 스칼렛 성 정상까지 이었구먼, {player}. 훌륭한 풀 콤보 인생이야!"])
+		await say("combo_sage", ["{player}, 성에서 마지막 음을 치고도 한참을 더 이어 가더군. 이번엔 자네 상대가 말일세."])
 	elif flag("tower5_gate"):
-		await say("combo_sage", ["25노트 FULL COMBO를 해냈군! 위층 탑 관리자의 190 BPM Relta 승부에서도 그 집중력을 잃지 말게."])
+		await say("combo_sage", ["스물다섯 칸, 한 번도 안 끊겼네. 위층은 Relta 승급전일세. 190 BPM이니 잠깐 숨부터 고르게."])
 	else:
 		await say("combo_sage", [
-			"콤보란 끊기지 않는 것. 한 번 밟은 노트는 다시 밟지 말게.",
-			"입구에서 시작해, 모든 노트를 딱 한 번씩 밟아야 문이 열리지.",
-			"힌트를 주자면... 처음엔 왼쪽으로 가게. 기둥 사이는 지그재그로.",
-			"끊기면 그 자리부터 다시 세니, 처음으로 돌아올 필요는 없네.",
+			"왔던 길을 돌아보게. 불이 켜진 칸이 보이나?",
+			"한 칸에 한 번씩, 스물다섯 칸을 모두 밟아야 문이 열리네.",
+			"첫걸음은 왼쪽으로 떼게. 기둥 사이로는 지그재그로 가고.",
+			"두 번 밟아도 입구까지 갈 건 없네. 그 자리부터 다시 세면 되니까.",
 		])
 
 

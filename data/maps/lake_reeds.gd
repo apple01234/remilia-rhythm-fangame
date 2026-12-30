@@ -38,49 +38,49 @@ func setup() -> void:
 	person("reed_kid", at("5"), talk_kid, Vector2i.DOWN, not has_item("score_sheet"))
 	sign_post(at(";"), ["\"갈대 늪 수문\"", "\"징검다리 노래를 끝까지 부르면 수문이 열린다\"", "\"틀리면 처음부터\""])
 	person("ranger", at("8"), talk_ranger)
-	cub(at("!"), "lake", ["개구리 따라왔다가 수문에 갇혔어... 고마워!"])
+	cub(at("!"), "lake", ["개구리는 쏙 빠져나갔는데 나만 수문에 갇혔어!"])
 
 
 func talk_ranger() -> void:
 	if GameState.won("b12"):
-		await say("ranger", ["스칼렛 성 정복자가 갈대 늪까지 다시 와 줬네! 수문 너머 선착장도 요즘 활기가 넘쳐."])
+		await say("ranger", ["성까지 갔다 왔어? 그럼 내 노래 아직 기억나? 같이 불러 보자!"])
 		return
 	if GameState.won("b06"):
-		await say("ranger", ["낚시꾼을 이기고 Silver 승급까지 했구나! 그 양반, 네 롱노트 솜씨에 혀를 내두르더라."])
+		await say("ranger", ["낚시꾼 아저씨가 자꾸 손가락으로 이래. 네가 긴 걸 하나도 안 놓쳤대!"])
 		return
 	if not has_item("silver_scale"):
 		if not has_item("fishing_rod"):
 			await say("ranger", [
-				"잠깐! 선착장 낚시꾼은 전설의 은빛 비늘이 없으면 승부를 안 받아 줘.",
-				"먼저 서쪽 '은빛 호수 기슭' 북서쪽 관리인에게 낚싯대를 빌리고, '은빛 호수 섬' 끝에서 비늘을 낚아 와!",
+				"잠깐, 비늘은? 저 아저씨한테 은빛 비늘 보여 줘야 같이 놀아 주는데.",
+				"서쪽 호숫가 왼쪽 위에 관리인 아저씨 있어. 낚싯대 빌려서 은빛 호수 섬 맨 끝에 가 봐!",
 			])
 		else:
 			await say("ranger", [
-				"잠깐! 아직 전설의 은빛 비늘이 없네?",
-				"수문 너머 낚시꾼은 비늘이 있어야 상대해 줘. 서쪽 '은빛 호수 섬' 맨 끝 낚시 포인트에서 비늘부터 낚아 와!",
+				"어? 아직 은빛 비늘 못 찾았어?",
+				"서쪽 섬 맨 끝에서 낚아 봐. 그걸 보여 줘야 저쪽 아저씨가 승부를 받아 준대.",
 			])
 		return
 	if flag("reeds_gate"):
 		await say("ranger", [
-			"수문도 열렸고 은빛 비늘도 챙겼네! 선착장 낚시꾼은 롱노트 기술과 '대어 입질' 정밀 판정이 특기야.",
-			"'대어 입질' 땐 PERFECT로 체력을 회복하고, 노미스로 버티면 RUSH 단계까지 오른다니 끝까지 놓지 말고 버텨 봐!",
+			"우와, 비늘 반짝인다! 근데 아저씨가 ‘대어 입질’ 할 때는 판정이 엄청 까다로워.",
+			"PERFECT가 뜨면 체력이 차고, 하나도 안 놓치면 RUSH도 한 단계 오른대!",
 		])
 		return
 	await say("ranger", [
 		"수문 너머가 선착장이야. 낚시꾼이 거기서 기다려.",
-		"징검다리는 리듬게임 레인처럼 왼쪽부터 %s야." % GameState.key_text(GameState.active_4k_key_names()),
+		"징검다리는 왼쪽부터 %s 순서야. 손으로 먼저 쳐 볼래?" % GameState.key_text(GameState.active_4k_key_names()),
 	])
 
 
 func talk_kid() -> void:
 	if flag("reeds_gate"):
-		await say("reed_kid", ["와, 노래 끝까지 불렀구나! 갈대가 박수 치는 것 같지?"])
+		await say("reed_kid", ["들었어? 마지막에 갈대도 막 박수 쳤지?"])
 		return
 	if has_item("score_sheet"):
 		await say("reed_kid", ["악보대로야: %s" % GameState.key_text(_melody_names()), "틀리면 첨벙! 처음부터 다시야."])
 		return
 	await say("reed_kid", [
-		"징검다리 노래 알아? 할머니가 알려 준 노래인데...",
+		"징검다리 노래 알아? 우리 할머니가 가르쳐 주셨는데.",
 		"순서대로 밟으면 수문이 열린대. 악보 줄게!",
 	])
 	give_item("score_sheet")

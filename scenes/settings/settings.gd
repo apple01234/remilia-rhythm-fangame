@@ -24,16 +24,18 @@ const ROW_KEY_BEAM := 13
 const ROW_BGA_DIM := 14
 const ROW_LANE_COVER := 15
 const ROW_JUDGE_LINE := 16
-const ROW_COMBO_Y := 17
-const ROW_JUDGE_Y := 18
-const ROW_INDICATOR_Y := 19
-const ROW_HIT_ERROR := 20
-const ROW_VOLUME := 21
-const ROW_KEYSOUND := 22
-const ROW_POST_FX := 23
-const ROW_AUDIENCE := 24
-const ROW_AUTO_PLAY := 25
-const ROW_CLOSE := 26
+const ROW_SHOW_COMBO := 17
+const ROW_SHOW_JUDGE := 18
+const ROW_COMBO_Y := 19
+const ROW_JUDGE_Y := 20
+const ROW_INDICATOR_Y := 21
+const ROW_HIT_ERROR := 22
+const ROW_VOLUME := 23
+const ROW_KEYSOUND := 24
+const ROW_POST_FX := 25
+const ROW_AUDIENCE := 26
+const ROW_AUTO_PLAY := 27
+const ROW_CLOSE := 28
 
 const DESCRIPTIONS := [
 	"소리 출력 방식이에요. ASIO 장치가 없으면 WASAPI나 기본 출력으로 넘어갑니다.",
@@ -53,6 +55,8 @@ const DESCRIPTIONS := [
 	"플레이 배경(BGA)을 어둡게 눌러 노트가 더 잘 보이게 합니다. (0% ~ 95%)",
 	"레인 위쪽을 가리는 SUDDEN+ 커버예요. 시선 고정할 때 유용합니다. (0% ~ 50%)",
 	"판정선 세로 위치를 위아래로 맞춥니다. (-60px ~ +40px)",
+	"연주 중 콤보 숫자를 표시합니다. 꺼도 콤보와 기록은 그대로 집계됩니다.",
+	"연주 중 정확도와 MISS를 표시합니다. FAST/SLOW 막대는 따로 켤 수 있습니다.",
 	"콤보 숫자가 표시되는 세로 위치를 조정합니다. (-120px ~ +200px)",
 	"정확도(%) 판정 글씨가 표시되는 세로 위치를 조정합니다. (-200px ~ +140px)",
 	"바형 인디케이터 세로 위치를 조정합니다. 기본값은 콤보 바로 아래입니다.",
@@ -442,8 +446,9 @@ func _draw_preview() -> void:
 	# 콤보, 판정, 바형 인디케이터 위치 실시간 반영
 	var combo_y := clampf(170.0 + GameState.combo_y_offset, 30.0, 520.0)
 	var combo_py := combo_y * sx
-	if font:
+	if font and GameState.show_combo:
 		_preview.draw_string(font, Vector2(x0, combo_py + 46.0), str(_preview_combo), HORIZONTAL_ALIGNMENT_CENTER, lane_w, 40, Color(1, 1, 1, 0.65))
+	if font and GameState.show_judge:
 		var judge_txt_y := clampf(380.0 + GameState.judge_y_offset, 120.0, 560.0) * sx
 		_preview.draw_string(font, Vector2(x0, judge_txt_y + 20.0), "100%", HORIZONTAL_ALIGNMENT_CENTER, lane_w, 22, Color(1.0, 0.35, 0.45))
 
@@ -533,6 +538,8 @@ func _refresh() -> void:
 	_list.add_item("배경 어둡기 (BGA DIM)   ◀ %d%% ▶" % roundi(GameState.bga_dim * 100.0))
 	_list.add_item("레인 커버 (SUDDEN+)   ◀ %d%% ▶" % roundi(GameState.lane_cover * 100.0))
 	_list.add_item("판정선 높이   ◀ %+d px ▶" % roundi(GameState.judge_line_offset))
+	_list.add_item("콤보 표시   ◀ %s ▶" % ("ON" if GameState.show_combo else "OFF"))
+	_list.add_item("판정 표시   ◀ %s ▶" % ("ON" if GameState.show_judge else "OFF"))
 	_list.add_item("콤보 표시 위치   ◀ %+d px ▶" % roundi(GameState.combo_y_offset))
 	_list.add_item("판정 표시 위치   ◀ %+d px ▶" % roundi(GameState.judge_y_offset))
 	_list.add_item("인디케이터 위치   ◀ %+d px ▶" % roundi(GameState.indicator_y_offset))
@@ -614,7 +621,8 @@ func _input(event: InputEvent) -> void:
 	var i: int = sel[0]
 	if event.is_echo() and (i == ROW_SPEED or not (event.is_action("move_left") or event.is_action("move_right"))):
 		return
-	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or (i == ROW_AUTO_PLAY and event.is_action_pressed("interact")):
+	var toggle := i in [ROW_AUTO_PLAY, ROW_KEY_BEAM, ROW_SHOW_COMBO, ROW_SHOW_JUDGE, ROW_HIT_ERROR]
+	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or (toggle and event.is_action_pressed("interact")):
 		var dir := 1 if event.is_action_pressed("move_right") else -1
 		var changed := true
 		match i:
@@ -664,6 +672,10 @@ func _input(event: InputEvent) -> void:
 				GameState.lane_cover = clampf(GameState.lane_cover + dir * 0.05, 0.0, 0.50)
 			ROW_JUDGE_LINE:
 				GameState.judge_line_offset = clampf(GameState.judge_line_offset + dir * 10.0, -60.0, 40.0)
+			ROW_SHOW_COMBO:
+				GameState.show_combo = not GameState.show_combo
+			ROW_SHOW_JUDGE:
+				GameState.show_judge = not GameState.show_judge
 			ROW_COMBO_Y:
 				GameState.combo_y_offset = clampf(GameState.combo_y_offset + dir * 10.0, -120.0, 200.0)
 			ROW_JUDGE_Y:
@@ -705,16 +717,6 @@ func _input(event: InputEvent) -> void:
 			ROW_NOTE_SHAPE:
 				Game.play_sfx("cursor", -4.0)
 				GameState.note_shape = posmod(GameState.note_shape + 1, GameState.NOTE_SHAPES.size())
-				GameState.save_settings()
-				_refresh()
-			ROW_KEY_BEAM:
-				Game.play_sfx("cursor", -4.0)
-				GameState.key_beam = not GameState.key_beam
-				GameState.save_settings()
-				_refresh()
-			ROW_HIT_ERROR:
-				Game.play_sfx("cursor", -4.0)
-				GameState.show_hit_error = not GameState.show_hit_error
 				GameState.save_settings()
 				_refresh()
 			ROW_POST_FX:

@@ -120,6 +120,8 @@ scons target=template_release        # 배포용
 곡을 넣는 곳:
 
 - **내장 곡**: `songs/` 아래에 `.osz` 파일이나 BMS 폴더를 넣습니다. 3단계 하위 폴더까지 찾습니다.
+- 타이틀에서 **자유 연주**를 선택하면 스토리 진행과 별개로 곡을 연습할 수 있습니다. 콤보, 판정, 키빔, FAST/SLOW 막대 표시를 설정에서 각각 조정할 수 있습니다.
+- 선택 설치하는 개인 음원과 4키 채보는 로컬 `songs/extra/`에 두며 Git에는 포함하지 않습니다. 분석 도구와 생성 방법은 [자유 연주 안내](docs/FREE_PLAY.md)를 참고하세요.
 - **플레이어 곡**: `user://songs` (Windows에서는 `%APPDATA%\Godot\app_userdata\<프로젝트 이름>\songs`). 정확한 경로는 곡 선택 화면 아래에 나옵니다.
 - **스토리 곡**은 `songs/story/b01.osz`부터 `b12.osz`까지입니다. 게임 실행 시 별도 변환은 필요 없습니다. 체력과 포인트는 `data/battles.gd`, 곡과 난이도 정보는 `data/story_tracks.json`을 참조하세요.
 
@@ -271,6 +273,7 @@ tools/                 맵 검사, 스토리 채보 빌더, 필드 타일셋 및
 ```sh
 python3 tools/check_maps.py
 godot --headless --path . res://tests/audience.tscn        # 모의 채팅·후원과 전투 효과
+godot --headless --path . res://tests/dialogue_tracks.tscn  # 루나 대화 분기와 설치된 추가곡
 godot --headless --path . res://tests/arcade.tscn          # 실제 12곡과 사돌이 테마
 godot --headless --path . res://tests/smoke_maps.tscn      # 모든 씬 로드, 모든 맵 열기
 godot --headless --path . res://tests/battle_options.tscn  # 전투 옵션과 포인트 계산

@@ -40,22 +40,22 @@ func setup() -> void:
 	chest(at("!"), "snow1_chest", {"points": 100})
 	sign_post(at(";"), ["백금 설원", "\"차가운 머리, 뜨거운 손\"", "얼음 위에서 멈출 곳을 미리 읽듯, Reta 174 BPM 고속 스트림도 눈을 먼저 보내야 버틴다."])
 	person("merchant", Vector2i(11, 7), func():
-		await say("merchant", ["설원 방한복이랑 아이스 노트 스킨 있어! 추운 곳에서 칠 땐 역시 시원한 배색이지."])
+		await say("merchant", ["손부터 녹이세요. 방한복 보러 오셨죠? 여기 아이스 노트도 있습니다."])
 		await open_skin_shop("snow")
 	, Vector2i.DOWN)
 
 
 func talk_cocoa() -> void:
 	if GameState.won("b12"):
-		await say("snow", ["{player}! 스칼렛 성까지 뚫고 돌아온 거야? 축하 코코아 한 잔 더 타 줄게!"])
+		await say("snow", ["{player}, 성까지 다녀왔다며? 오늘은 코코아에 초콜릿도 한 조각 넣어 줄게."])
 		return
 	if GameState.won("b09"):
-		await say("snow", ["{player}! 빙결 DJ를 꺾고도 멀쩡하네? 이 설원이 갑자기 따뜻한 것 같아."])
+		await say("snow", ["빙결 DJ랑 한 판 치고 왔어? 장갑 좀 벗어 봐. 손에서 김이 다 나네!"])
 		return
 	if has_item("hot_cocoa") or flag("snow_pass"):
-		await say("snow", ["몸 녹였어? 빙결 DJ 무대는 북쪽 얼음 들판 너머야. Reta부턴 기믹 없는 순수 실력 승부래!"])
+		await say("snow", ["이제 손가락 좀 움직여져? 북쪽 얼음 들판을 지나면 빙결 DJ 무대야. Reta부터는 기믹이 없대."])
 		return
-	await say("snow", ["어이쿠, 그 차림으로 설원에 왔어? 얼어붙겠다!", "자, 따뜻한 코코아. 이거 마시면 좀 버틸 거야."])
+	await say("snow", ["아이고, 손이 새파랗네. 이거 받아.", "코코아 다 마실 때까진 두 손으로 꼭 쥐고 있어."])
 	give_item("hot_cocoa")
 	unmark("snow")
 

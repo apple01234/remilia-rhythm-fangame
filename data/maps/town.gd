@@ -77,7 +77,7 @@ func setup() -> void:
 	var post_actor := person("postman", at("0"), talk_postman, Vector2i.DOWN)
 	if not flag("mail_got") or (mail_done() == MAIL.size() and not flag("mail_reward")):
 		post_actor.data["mark"] = "★"
-	cub(at("&"), "town", ["연못에 비친 내 얼굴 보다가 길을 잃었어..."])
+	cub(at("&"), "town", ["물에 사자가 또 있길래 따라갔는데… 나였어."])
 
 
 func on_enter() -> void:
@@ -87,8 +87,8 @@ func on_enter() -> void:
 		set_flag("tutorial_offered")
 		var pick := await Dialogue.choose(
 			Cast.name_of("lion"),
-			"광산 수습생이랑 붙기 전에 4키 조작이랑 롱노트 튜토리얼 한 번 해 볼래?",
-			["좋아, 튜토리얼 해보자! (추천)", "괜찮아, 바로 돌아다닐게"],
+			"동쪽에 있는 수습생이랑 붙기 전에 나랑 손 좀 풀까? 4키랑 롱노트부터 해 보자.",
+			["좋아, 같이 해 보자! (추천)", "마을부터 둘러볼래"],
 			Cast.color_of("lion"), "lion", "silence"
 		)
 		if pick == 0:
@@ -96,7 +96,7 @@ func on_enter() -> void:
 		else:
 			await Dialogue.show_lines(
 				Cast.name_of("lion"),
-				["오케이! 필요하면 광장 왼쪽 튜토리얼 단말기나 메뉴(X)에서 언제든 다시 해 볼 수 있어."],
+				["그래, 광장 왼쪽에 튜토리얼 단말기 있거든? 거기서 다시 하면 돼. X 눌러서 메뉴로 들어가도 되고."],
 				Cast.color_of("lion"), "lion", "silence"
 			)
 
@@ -113,7 +113,7 @@ func _attach_kiosk_visual(actor: Actor, style: String, label_text: String, accen
 func broadcast_board() -> void:
 	var best := GameState.get_var("onelife_best")
 	var pick := await ask("system", "사돌 마을 방송 게시판  ·  REMILIA\n방종 전 원라이프 최고 기록   %d곡" % best, [
-		"글쓰면 방장이 읽어줌", "원라이프 챌린지", "사돌단 신청곡  %d/12" % Requests.cleared(), "마을 안내", "닫기",
+		"글 쓰면 방장이 읽어 줌", "원라이프 챌린지", "사돌단 신청곡  %d/12" % Requests.cleared(), "마을 안내", "닫기",
 	])
 	match pick:
 		0:
@@ -147,30 +147,30 @@ func request_show() -> void:
 		if first:
 			await say("remilia", [Requests.SONGS[id].reply])
 			if id != "b01" and Requests.cleared() == Requests.ENCORE_COUNT and GameState.won("b12"):
-				await say("remilia", ["여섯 곡 다 들었으니까 이번엔 제 차례죠? 맨 밑에 Over Me 넣어 놨어요."])
+				await say("remilia", ["여섯 곡 들었으니까 이제 제 것도 좀 받아 주세요. 맨 밑에요, Over Me."])
 			if id != "b01" and Requests.cleared() == 12:
-				await say("lion", ["방장아, 신청곡 열두 곡 다 나갔어. 이제 내 거 한 번 더…"])
-				await say("remilia", ["사돌아, 네가 닉네임 바꿔 가면서 올린 Showtime 열한 개는 다 지웠어."])
+				await say("lion", ["방장아, 열두 곡 다 나갔지? 그럼 내 거 딱 한 번만 더…."])
+				await say("remilia", ["사돌아, 닉네임 바꾸면 모를 줄 알았어? Showtime 열한 개 다 지웠어."])
 
 
 func read_post() -> void:
 	var posts := {
 		"첫 래더에서 방장 만난 썰": [
 			"래더 처음 돌렸는데 상대가 REMILIA였습니다. 다음 판에 덜 떨려면 뭘 해야 하나요?",
-			"어, {player} 님이다. 저 그때 채팅창에 물음표 올라오는 거 보고 제가 잘못 들어온 줄 알았어요.",
-			"첫 마디만 책상에 쳐 봐요. …어? 이불에 이미 해 보셨다고요?",
+			"어, {player} 님이다! 그때 채팅창에 물음표만 뜨길래 제가 방을 잘못 들어온 줄 알았어요.",
+			"시작하기 전에 책상에 첫 마디만 쳐 보세요. …네? 이불에 벌써 쳐 보셨다고요?",
 		],
 		"방장님, 냉각수 비율 좀": [
 			"얼음물에 커피를 얼마나 넣어야 냉각수가 되나요? 레시피 공유 부탁드립니다.",
-			"일단 컵에 얼음을 넣고, 물을 붓고… 잠깐만요. 저 오늘 커피 넣었나요?",
+			"일단 얼음부터 채우고 물을 붓고… 잠깐만. 저 오늘 커피 넣었어요?",
 			"아까부터 그냥 물 마시고 있었네.",
 		],
 	}
 	if GameState.won("b05"):
 		posts["그 사자 잡는 법"] = [
 			"사돌이가 올려 달래요. Showtime 클리어 인증합니다.",
-			"잠깐, 썸네일이 왜 제 옛날 결과창이에요? 저거 400만 콤보 날아간 날이잖아요.",
-			"올린 분은 {player} 님인데… 사돌아. 너 뒤에 보이거든?",
+			"아니, 썸네일이 왜 제 결과창이에요? 저거 400만 콤보 날린 날이잖아요.",
+			"올린 건 {player} 님인데… 사돌아, 뒤에 너 다 보여.",
 		]
 	if GameState.won("b09"):
 		posts["빙결 무대 분실물"] = [
@@ -181,18 +181,18 @@ func read_post() -> void:
 	if flag("mail_reward"):
 		posts["네 통 다 전했습니다"] = [
 			"광산부터 성까지 편지를 돌렸더니 기념 우표를 받았어요. 마지막 한 통은 여기 보냅니다.",
-			"어, 우표에 사자 아홉 마리. 맨 끝에 한 마리만 선글라스 썼네.",
+			"어, 우표 좀 봐요. 사자가 아홉 마린데 맨 끝에 쟤만 선글라스 꼈어.",
 			"{player} 님, 이거 방송 끝나고도 볼 수 있게 책상 앞에 붙여 둘게요.",
 		]
 	if GameState.won("b12"):
 		posts["방장님도 곡 끝나고 치시던데"] = [
 			"첫판이랑 마지막 판 영상 나란히 놓고 봤어요. 이번엔 방장님 손이 안 멈추던데요?",
-			"그거 박자 놓친 거 아니고요. 곡 끝나고 키음 좀 더 친 거예요.",
+			"아뇨, 박자 놓친 거 아니에요. 키음이 좋아서 몇 번 더 눌러 본 거예요.",
 			"채팅창에 레믹스라고 쓰지 마세요. …아, 제목 벌써 바뀌었네.",
 		]
 	var titles := posts.keys()
 	titles.append("닫기")
-	var pick := await ask("system", "글쓰면 방장이 읽어줌  ·  게임 속 사돌단 게시판\n방장이 읽을 글을 골라 주세요.", titles)
+	var pick := await ask("system", "글 쓰면 방장이 읽어 줌  ·  사돌단 게시판\n어느 글을 읽어 볼까요?", titles)
 	if pick < 0 or pick >= posts.size():
 		return
 	var post: Array = posts[titles[pick]]
@@ -209,13 +209,13 @@ func onelife_show() -> void:
 		await say("remilia", ["아직 룰렛에 넣을 곡이 없네요. 동쪽 길 수습생이랑 한 판 하고 오실래요?"])
 		return
 	if GameState.auto_play:
-		await say("remilia", ["원라이프는 직접 칠 때만 기록을 받아요. 설정에서 AUTO를 끄고 와 주세요."])
+		await say("remilia", ["AUTO 켜져 있네요. 원라이프 기록 남기려면 설정에서 끄고 와 주세요."])
 		return
 	await say("remilia", [
-		"방종 전에 원라이프 갈게요. 오늘은 {player} 님이 치고 제가 룰렛 돌립니다.",
-		"클리어한 곡을 한 번씩 뽑아요. 장착 옵션은 쉬고, 방어막 없이 MISS가 나거나 목표 정확도에 못 미치면 끝!",
+		"자, 방종 전에 원라이프 한 번 갈까요? {player} 님이 치세요. 룰렛은 제가 돌릴게요.",
+		"깬 곡만 한 번씩 뽑을게요. 장착한 옵션은 빠져요. 방어막 없이 MISS가 나거나 목표 정확도에 못 미치면 거기서 끝!",
 	])
-	if await ask("remilia", "총 %d곡. 중간에 다시 시작은 없어요. 돌릴까요?" % pool.size(), ["룰렛 돌리기", "다음에"]) != 0:
+	if await ask("remilia", "다 합쳐서 %d곡이에요. 중간에 다시 하기는 없어요. 돌립니다?" % pool.size(), ["룰렛 돌리기", "다음에"]) != 0:
 		return
 	pool.shuffle()
 	var wins := 0
@@ -235,7 +235,7 @@ func onelife_show() -> void:
 		await say("remilia", ["%d번째 곡, %s!  목표 %d%%. %s" % [wins + 1, replay.song, replay.clear_acc, intro]])
 		var result := await _play_replay(id, replay)
 		if result != "win":
-			var line := "여기서 마칠게요." if result == "quit" else "히히못깨 올라오는 속도 봐. 다들 이거 미리 쳐 놨죠?"
+			var line := "자, 여기까지! 아니, ‘히히못깨’가 어떻게 벌써 올라와요? 다들 미리 써 놨죠?" if result == "quit" else "히히못깨 올라오는 속도 봐. 다들 이거 미리 쳐 놨죠?"
 			await say("remilia", [line, "오늘은 %d곡 통과. 마지막 곡은 %s였습니다." % [wins, replay.song]])
 			return
 		wins += 1
@@ -250,17 +250,17 @@ func onelife_show() -> void:
 func talk_postman() -> void:
 	if flag("mail_reward"):
 		if GameState.won("b12"):
-			await say("postman", ["래더도 다시 열리고 편지도 다 제자리를 찾았으니, 이제 우체국도 매일 잔치 분위기라네!"])
+			await say("postman", ["래더가 열리니 답장이 한 보따리일세. 허허, 내일은 일찍 나서야겠어."])
 		else:
-			await say("postman", ["덕분에 편지가 다 제자리를 찾았어. 사돌 마을 우체국은 언제나 열려 있다네!"])
+			await say("postman", ["자네가 돌린 편지 말일세. 벌써 답장이 오기 시작했다네."])
 		return
 	if not flag("mail_got"):
-		var opening := "래더가 다시 열리니까 밀린 편지들이 한꺼번에 쏟아졌어!" if GameState.won("b12") else "래더가 막힌 뒤로 편지가 이렇게나 쌓였어."
+		var opening := "래더가 열리자마자 편지가 쏟아지는구먼." if GameState.won("b12") else "래더가 막힌 뒤로 편지가 이렇게나 밀렸다네."
 		await say("postman", [
 			opening,
-			"자네, 래더 각지를 돌아다닌다고? 가는 길에 이 편지 네 통 좀 전해 주겠나?",
-			"받는 사람은 고철 광산의 광부 동생, 구릿빛 톨게이트 직원, 얼음 동굴 은둔자, 그리고... 스칼렛 성의 서고지기 메이드.",
-			"마지막 건 좀 멀지? 하하. 서두를 필요는 없어. 다 전하면 다시 들러 주게.",
+			"자네, 이 마을 저 마을 다닌다지? 가는 길에 네 통만 부탁해도 되겠나?",
+			"고철 광산의 광부 동생, 구릿빛 톨게이트 직원, 얼음 동굴 은둔자… 마지막은 스칼렛 성 서고지기 메이드일세.",
+			"멀지? 일부러 갈 것 없네. 가는 길에 전해 주고, 다 돌리거든 나한테 오게.",
 		])
 		set_flag("mail_got")
 		unmark("postman")
@@ -268,9 +268,9 @@ func talk_postman() -> void:
 		return
 	var left := MAIL.size() - mail_done()
 	if left > 0:
-		await say("postman", ["아직 %d통 남았네. 받는 사람 머리 위에 ★ 표시가 떠 있을 거야." % left])
+		await say("postman", ["이제 %d통 남았군. 받는 사람 머리 위에 별표가 있을 걸세." % left])
 		return
-	await say("postman", ["전부 전했다고? 스칼렛 성까지! 대단하군.", "우표는 자네 거야. 방장한테도 한 통 써 볼 텐가? 연못 오른쪽 방송 게시판에 올리면 돼."])
+	await say("postman", ["스칼렛 성까지 다 돌고 왔다고? 아이고, 다리야. 자네 대신 내가 다 아프네.", "이 우표는 자네 걸세. 방장한테도 한 통 써 보게. 연못 오른쪽 방송 게시판에 말이야."])
 	set_flag("mail_reward")
 	unmark("postman")
 	take_item("letters")
@@ -304,22 +304,22 @@ func town_fishing() -> void:
 
 func talk_trainee() -> void:
 	await say("trainee", [
-		"어, 신입이세요? 저도 출근 전에 손 좀 풀고 있었어요.",
-		"광산 계단 밟듯 왼쪽부터 %s 차례로 내려오는 계단 패턴이에요. '워밍업 스퍼트' 땐 RUSH도 확 차오르니까 리듬 타고 밀어붙여 보세요!" % GameState.key_text(GameState.active_4k_key_names()),
-		"저한테 이기면 광산 길 열어 드릴게요.",
+		"아, 오늘 처음 오셨어요? 저도 출근 전에 잠깐 치고 있었는데.",
+		"%s 순서로 하나씩 짚어 보세요. 계단 같죠? ‘워밍업 스퍼트’ 때는 좀 빨라져도 RUSH가 금방 차요." % GameState.key_text(GameState.active_4k_key_names()),
+		"저 이기시면 광산 가는 길 열어 드릴게요.",
 	])
 	if await ask("trainee", "가볍게 한 판 해 볼래요?", ["좋아, 하자!", "조금 이따가"]) != 0:
 		return
 	if not flag("tutorial_heard"):
 		set_flag("tutorial_heard")
 		await Dialogue.show_lines(Cast.name_of("lion"), [
-			"노트 치는 키는 %s! 판정선에 닿을 때 맞춰 눌러." % GameState.key_text(GameState.active_4k_key_names()),
-			"곡이 끝날 때 목표 정확도 이상 나오면 이기는 거야. 상대 체력(%)은 목표까지 남은 거리라고 보면 돼.",
-			"대신 계속 놓쳐서 네 체력이 0이 되면 바로 폭사니까 조심해.",
+			"키는 %s, 기억나지? 노트가 선에 닿으면 딱 눌러." % GameState.key_text(GameState.active_4k_key_names()),
+			"곡 끝날 때 목표 정확도만큼만 나오면 네가 이겨. 얼마나 남았는지는 상대 체력 보면 돼.",
+			"네 체력도 가끔 봐 둬. 그거 0 되면 노래 한창인데도 끝나 버려.",
 		], Cast.color_of("lion"), "lion", "silence")
 	if not await battle("b02"):
 		return
-	await say("trainee", ["와, 손 진짜 빠르시네요.", "약속대로 길 열어 둘게요. 반장님도 만만치 않으니 조심하세요!"])
+	await say("trainee", ["어? 저 거기서 매번 손이 꼬이는데, 어떻게 치셨어요?", "아, 길부터 열어 드려야죠. 반장님 만나면 동시치기 조심하세요!"])
 	await return_after_win("town")
 	Dialogue.toast("고철 광산 개방!  연못 옆 방송 게시판에 첫 신청곡이 도착했다.", 3.5)
 
@@ -327,57 +327,59 @@ func talk_trainee() -> void:
 func talk_trainee_after() -> void:
 	if GameState.won("b12"):
 		await say("trainee", [
-			"{player}님, 진짜 스칼렛 성까지 뚫어 버리셨잖아요!",
-			"저랑 처음 새벽 연습실 쳤던 게 엊그제 같은데... 저도 이제 STEP 2 도전 중이에요. 다음엔 꼭 한 번 더 봐 주세요!",
+			"{player} 님, 저 기억하세요? 새벽 연습실 같이 쳤잖아요.",
+			"그때 쓰시던 키로 성까지 올라가신 거예요? 저도 이제 STEP 2 연습해요. 다음에 한번 봐 주세요!",
 		])
 	elif GameState.won("b08"):
 		await say("trainee", [
-			"우와, 트기장 결승 직관했어요, {player}님!",
-			"저한테 계단 패턴 배우던 신입이 Rlpha 챔피언이 되다니... 저도 손목 안 풀고는 못 배기겠네요!",
+			"{player} 님, 저 결승 때 맨 앞줄에 있었어요!",
+			"저희 같이 쳤던 계단 나오는데, 저도 모르게 무릎에다 치고 있더라고요.",
 		])
 	elif GameState.won("b05"):
 		await say("trainee", [
-			"광장에서 사돌이 형님이랑 Showtime 치는 거 구경했어요!",
-			"이제 은빛 호수 쪽으로 가신다면서요? 롱노트도 잘 다루실 테니 금방 뚫으실 거예요!",
+			"광장에서 사돌이 형이랑 Showtime 치시는 거 봤어요.",
+			"다음에 은빛 호수 가시거든 롱노트 좀 봐 주세요. 전 자꾸 한 박자 먼저 떼거든요.",
 		])
 	elif GameState.won("b03"):
 		await say("trainee", [
-			"반장님까지 꺾으셨다면서요?! 광산 애들 다 {player}님 얘기만 해요.",
-			"구릿빛 고속도로는 차도 빠르고 렉카 기사도 만만치 않대요. 화이팅이에요!",
+			"{player} 님, 반장님이 먼저 얘기하시던데요? 동시치기 잘하는 신입이 왔다고요.",
+			"고속도로 가실 땐 차 조심하세요. 렉카 기사님이 벌써 기다리고 계신대요.",
 		])
 	else:
 		await say("trainee", [
-			"아까 그 계단 리듬 아직도 기억나요! 저도 더 연습해서 반장님 따라잡을래요.",
-			"동쪽 고철 광산 안쪽에 반장님이 계세요. 묵직한 동시치기 조심하세요!",
+			"아까 그 계단, 한 번만 더 쳐 보고 출근하려고요.",
+			"반장님은 동쪽 고철 광산 맨 안쪽에 계세요. 두 개씩 같이 내려올 때 조심하시고요.",
 		])
 
 
 func talk_elder() -> void:
 	if GameState.won("b12"):
 		await say("elder", [
-			"허허, {player}! 스칼렛 성까지 뚫고 올 줄이야.",
-			"사돌 마을이 이렇게 들뜬 건 정말 오랜만일세. 이제 래더에 다시 웃음꽃이 피겠어!",
+			"{player}, 이 밤중에 광장이 왜 이렇게 시끄러운 줄 아나?",
+			"래더가 열렸다고 다들 자다 말고 뛰어나왔다네. 허허, 나도 잠은 다 잤어.",
 		])
 		return
 	if GameState.won("b08"):
-		await say("elder", ["트기장 새 챔피언이 우리 마을에 있다니, 이거 어깨가 으쓱하구먼!", "다음 목적지는 백금 설원이야. Reta부터는 순수 실력 승부라니 따뜻하게 입고 손 잘 풀고 가."])
+		await say("elder", ["우리 마을에서 트기장 챔피언이 나다니, 내 어깨가 다 으쓱하구먼.", "백금 설원에 갈 땐 장갑 꼭 챙기게. 손이 곱으면 키가 눌리는지도 몰라."])
 		return
-	await say("elder", ["허허, 사돌 마을에 온 걸 환영하네.", "요즘 도전자가 통 안 보여서 심심하던 참이었지."])
 	if not flag("elder_gift"):
+		await say("elder", ["사돌 마을엔 어쩐 일인가?", "한동안 도전자가 뜸해서 말 붙일 사람도 없었지 뭔가."])
 		set_flag("elder_gift")
-		await say("elder", ["눈빛이 괜찮구먼. 얼마 안 되지만 챙겨 두게."])
+		await say("elder", ["빈손으로 보내긴 뭣하니 이거라도 받아 두게."])
 		give_points(100)
 		await say("elder", [
-			"룰렛 상점에서 100 P로 옵션 하나 뽑고 가면 훨씬 수월할 거야.",
-			"참, 광장 ★ 표시가 뜬 우체부 영감님 심부름이랑 메트로놈 장인·관전 고수 시험도 들러 보게. 거기서만 주는 특별 옵션이 있거든!",
+			"룰렛 상점에 가면 100 P로 옵션 하나를 뽑을 수 있네. 딱 한 번 돌릴 돈일세.",
+			"광장에서 별표도 찾아보게. 우체부는 일손이 달린다지, 메트로놈 장인이랑 관전 고수는 솜씨 좀 보자고 난리지.",
 		])
 	elif GameState.won("b05"):
-		await say("elder", ["사돌이랑 한 판 신나게 붙었다며? 이제 은빛 호수부터 본격적인 승부가 시작될 걸세.", World.objective()])
+		await say("elder", ["사돌이랑 한 판 했다지? 광장 끝에서도 들리더구먼."])
+		await narrate([World.objective()])
 	else:
-		var lines := [World.objective()]
+		var lines := ["아직 갈 길이 먼가? 여기서 잠시 쉬었다 가게."]
 		if not flag("mail_got") or not flag("metro_perfect") or not flag("watch_first"):
-			lines.append("여유가 되면 광장 ★ 표시 NPC들(우체부·메트로놈 장인·관전 고수)도 찾아가 보게. 든든한 보상이 기다리고 있어.")
+			lines.append("광장에 별표가 보이거든 말 한번 붙여 보게. 우체부랑 메트로놈 장인, 관전 고수가 자넬 찾더군.")
 		await say("elder", lines)
+		await narrate([World.objective()])
 
 
 func talk_kid() -> void:
@@ -388,30 +390,30 @@ func talk_kid() -> void:
 		])
 	elif GameState.won("b08"):
 		await say("kid", [
-			"트기장 우승 봤어!! {player} 콤보 이어질 때 관중석에서 나도 소리 질렀단 말이야!",
-			"이제 백금 설원 가는 거지? 거기 빙결 DJ도 꼭 이겨 줘!",
+			"{player}, 나 결승 보다가 목이 다 쉬었어. 콤보를 처음부터 끝까지 세느라고!",
+			"빙결 DJ랑도 붙을 거야? 이번엔 속으로 세야겠다.",
 		])
 	elif GameState.won("b05"):
 		await say("kid", [
-			"사돌이 아저씨랑 Showtime 치는 거 완전 멋있었어!",
-			"조금만 더 올라가면 일요일 트기장 결승에도 나갈 수 있겠네!",
+			"사돌이 아저씨랑 Showtime 쳤지? 나도 뒤에서 같이 쳤어!",
+			"일요일에 트기장 나가면 나 맨 앞에 앉을 거야.",
 		])
 	else:
 		await say("kid", [
-			"트기장은 일요일마다 열려! 골드 티어가 되면 결승에 나갈 수 있대.",
-			"나도 크면 REMILIA처럼 4버튼 고수가 될 거야!",
+			"일요일엔 트기장 가야 돼. 골드만 되면 결승에 나갈 수 있대!",
+			"나도 레밀리아처럼 네 손가락으로 다 칠 수 있어. 봐 봐!",
 		])
 
 
 func talk_villager() -> void:
 	if GameState.won("b12"):
 		await say("villager", [
-			"세상에, {player}! 래더 문이 다시 열리니까 옛날 단골들이 줄줄이 돌아오고 있어!",
-			"다들 예전처럼 싸우지 않고 ‘한 판 더!’ 하면서 치는 거 보니까 속이 다 시원해.",
+			"{player}, 어젯밤에 래더 들어가 봤어? 옛날에 보던 닉네임이 다 있더라.",
+			"예전엔 한 판 지면 꼭 싸움이 났거든. 어젠 다들 한 판만 더 하자고 해서 밤샜어.",
 		])
 		return
 	if GameState.won("b08"):
-		await say("villager", ["어, {player}! 트기장 우승 영상 벌써 다 돌았어.", "요즘 동네 애들이 죄다 {player} 흉내 내면서 4키 두드리더라."])
+		await say("villager", ["{player}, 요새 애들이 죄다 책상을 두드려.", "뭐 하나 봤더니 네 결승 영상 틀어 놓고 따라 치더라."])
 		return
 	await say("villager", [
 		"룰렛 옵션 써 봤어? 메뉴(X)에서 두 개까지 낄 수 있어.",
@@ -422,11 +424,11 @@ func talk_villager() -> void:
 
 func talk_metronome() -> void:
 	if GameState.won("b12") and flag("metro_perfect"):
-		await say("metronome", ["그랜드 마스터가 돼서도 박자 감각 다듬으러 왔나? 언제든 다시 재 보자고!"])
+		await say("metronome", ["그랜드 마스터가 됐으니 시계 없이도 되겠군. 어디, 재 볼까?"])
 	elif flag("metro_perfect"):
 		await say("metronome", ["[느긋한 판정] 옵션은 잘 쓰고 있나? 몸풀기로 박자 테스트 한 번 더 해 볼 텐가?"])
 	else:
-		await say("metronome", ["박자 감각 테스트 한 판 어때? 소리 없이 화면 BPM대로 17번만 눌러 봐.", "오차 2% 안이면 대성공으로 특별 옵션을 주고, 5% 안이면 성공이야."])
+		await say("metronome", ["소리는 끄고 화면에 뜬 BPM에 맞춰 17번 쳐 보게.", "오차 5% 이내면 통과, 2% 이내면 내 특별 옵션도 주지."])
 	if await ask("metronome", "도전하겠나?", ["도전!", "다음에"]) != 0:
 		return
 	var r: Dictionary = await open_screen("res://scenes/minigame/metronome.tscn")
@@ -435,28 +437,28 @@ func talk_metronome() -> void:
 	if r["error"] <= 0.02 and not flag("metro_perfect"):
 		set_flag("metro_perfect")
 		unmark("metronome")
-		await say("metronome", ["이야... 머릿속에 시계를 박아 뒀나? 이거 가져가게."])
+		await say("metronome", ["내 메트로놈보다 자네가 낫겠어. 받아 두게."])
 		await _give_reward({"option": "lenient"})
 	elif r["error"] <= 0.05 and GameState.get_var("metro_wins") < 5:
 		GameState.add_var("metro_wins", 1)
-		await say("metronome", ["박자 꽤 정확하네."])
+		await say("metronome", ["그 정도면 박자가 제법 고르군."])
 		give_points(30)
 	else:
-		await say("metronome", ["흠, 조금씩 밀렸군. 언제든 다시 와."])
+		await say("metronome", ["아직 조금 어긋나는구먼. 숨 좀 돌렸다 다시 해 보게."])
 
 
 func talk_watcher() -> void:
 	if GameState.won("b12") and flag("watch_first"):
-		await say("watcher", ["이제 네가 진짜 전설의 고수네, {player}. 그래도 눈썰미 연습은 계속할 거지?"])
+		await say("watcher", ["{player}, 이젠 네가 치는 걸 내가 보고 배워야겠는데? 오늘은 같이 구경할까?"])
 	elif flag("watch_first"):
 		await say("watcher", ["[콤보 부스터] 옵션 덕분에 RUSH 쭉쭉 차오르지? 고수 찾기 한 판 더 할래?"])
 	else:
-		await say("watcher", ["판정 보는 눈 좀 테스트해 볼래?", "6명 플레이를 보고 진짜 고수 2명만 골라 봐. 첫 성공엔 특별 옵션을 줄게!"])
+		await say("watcher", ["여섯 명 중에 고수가 딱 둘이야. 손은 안 보여 줄 거니까 판정만 보고 골라 봐.", "처음 맞히면 옵션 하나 줄게."])
 	if await ask("watcher", "해 볼래?", ["해 보자", "다음에"]) != 0:
 		return
 	var ok: bool = await open_screen("res://scenes/minigame/watch.tscn")
 	if not ok:
-		await say("watcher", ["아깝네! 고수는 GREAT보다 100%가 압도적으로 많아."])
+		await say("watcher", ["다음엔 금색을 세어 봐. 고수들은 초록색 GREAT보다 금색 PERFECT가 훨씬 자주 떠."])
 	elif not flag("watch_first"):
 		set_flag("watch_first")
 		unmark("watcher")
@@ -470,75 +472,93 @@ func talk_watcher() -> void:
 		await say("watcher", ["이제 내가 너한테 배워야겠는데?"])
 
 
+func _lion_hint() -> String:
+	if GameState.won("b10"):
+		return "이제 마스터의 탑이야. 꼭대기에 가거든 관리자한테 래더 닫힌 날 얘기 좀 물어봐."
+	if GameState.won("b09"):
+		return "다이아 동굴 가면 룰렛 마술사한테 안부 좀 전해 줘. 그 룰렛 아직도 돌리냐고."
+	if GameState.won("b08"):
+		return "다음은 백금 설원이야. 빙결 DJ 만나면 컵 조심해. 걔 우퍼에다 컵을 올려놔."
+	if GameState.won("b07"):
+		return "참가권 챙겼지? 마을 북쪽 트기장으로 가. 나도 좋은 자리 잡아 놔야겠다."
+	if GameState.won("b06"):
+		return "황금 시장에선 사과부터 받아. 바로 먹지 말고, 그걸로 물건을 바꿔 가면 조합장을 만날 수 있어."
+	if GameState.won("b05"):
+		return "은빛 호수 낚시꾼은 전설의 비늘을 보여 줘야 붙어 줘. 일단 낚싯대부터 빌려."
+	if GameState.won("b03"):
+		return "래더 게이트 타고 구릿빛 고속도로로 가 봐. 렉카 기사 만나고 나면 내 차례다!"
+	return "이제 광산 반장한테 가자. 고철 광산 맨 안쪽에 있어."
+
+
 func talk_lion() -> void:
 	if GameState.won("b04") and not GameState.won("b05"):
 		await lion_battle()
 		return
 	var found := cubs_found()
 	if GameState.won("b12"):
-		var lines := ["우리 진짜 끝까지 뚫었네! 크하하, 사돌단 최고!"]
+		var lines := ["야, 나 아직도 웃겨. 곡 끝났는데도 레밀리아가 계속 치잖아. 너 첫날에 딱 그랬거든."]
 		if found == CUBS.size():
-			lines.append("아기 사자 아홉 마리도 전부 집에 돌아왔고, REMILIA도 웃고... 더 바랄 게 없다!")
+			lines.append("애들도 아홉 마리 다 왔겠다, 오늘은 다 같이 리플레이나 볼까?")
 		else:
-			lines.append("참, 아직 래더 어딘가에서 길 잃은 아기 사자(%d/%d)가 남아 있어. 느긋하게 찾아 주자!" % [found, CUBS.size()])
+			lines.append("아직 집에 못 온 애들이 있어. 같이 좀 찾아 주라. 지금까지 찾은 건 %d/%d마리야." % [found, CUBS.size()])
 		await Dialogue.show_lines(Cast.name_of("lion"), lines, Cast.color_of("lion"), "lion", "showtime")
 		return
 	if GameState.won("b11"):
 		await Dialogue.show_lines(Cast.name_of("lion"), [
-			"드디어 스칼렛 성 문 앞까지 왔구나, {player}!",
-			"고속도로에서 맞췄던 그 블랙박스, 꼭 챙겨서 올라가. REMILIA한테 네 실력 제대로 보여 주고 와!",
+			"{player}, 이제 저 문만 열면 되네.",
+			"그날 블랙박스 챙겼지? 마지막에 레밀리아가 한 말, 둘이 같이 들어 봐.",
 		], Cast.color_of("lion"), "lion", "silence")
 		return
 	if GameState.won("b08"):
 		var lines := [
-			"일요일 트기장 챔피언 {player}! 야, 결승 무대 보면서 내 갈기가 다 쭈뼛 섰다니까!",
-			World.objective(),
+			"야, {player}! 결승 때 마지막 연타 들어가는데 내 갈기가 다 쭈뼛 서더라.",
+			_lion_hint(),
 		]
 		if found > 0 and found < CUBS.size():
-			lines.append("집에 돌아온 아기 사자들도 네 응원하고 있어 (%d/%d). 우리 집 들르면 답례도 챙겨 줄 거야!" % [found, CUBS.size()])
+			lines.append("집에 온 애들도 네 편이래. 한번 들러 봐. 너 준다고 뭘 모으더라. (%d/%d)" % [found, CUBS.size()])
 		await Dialogue.show_lines(Cast.name_of("lion"), lines, Cast.color_of("lion"), "lion", "showtime")
 		return
 	if GameState.won("b05"):
 		var lines := [
-			"아까 Showtime 한 판 치고 나니까 속이 뻥 뚫리네! 너랑 붙어 보니까 진짜 어디까지 갈지 기대된다.",
-			World.objective(),
+			"너랑 Showtime 끝까지 치니까 속이 다 시원하더라. 누군 맨날 시작도 전에 밴부터 하는데.",
+			_lion_hint(),
 		]
 		if found > 0:
-			lines.append("아기 사자 %d마리나 찾아 줘서 고마워! 집에 가 보면 애들이 반겨 줄 거야." % found)
+			lines.append("벌써 %d마리나 찾아 줬네. 고맙다. 집에 들러 봐, 애들이 널 기다려." % found)
 		await Dialogue.show_lines(Cast.name_of("lion"), lines, Cast.color_of("lion"), "lion", "silence")
 		return
 	if GameState.won("b02"):
 		var lines := [
-			"광산 수습생 가볍게 넘겼네! 이제 고철 광산이랑 고속도로까지 쭉 밀어 보자.",
-			World.objective(),
+			"수습생이 그러더라. 너 계단 꽤 잘 친다며?",
+			_lion_hint(),
 		]
 		if found == 0:
-			lines.append("돌아다니다가 길 잃은 아기 사자(총 9마리)를 보면 꼭 말 걸어 줘. 우리 집으로 돌려보내면 쏠쏠하게 챙겨 줄게!")
+			lines.append("우리 애들 아홉 마리 다 밖에 있어. 작은 사자 보이면 말 좀 걸어 줘. 집에 오면 나도 한턱낼게.")
 		await Dialogue.show_lines(Cast.name_of("lion"), lines, Cast.color_of("lion"), "lion", "silence")
 		return
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"첫 상대는 동쪽 길의 광산 수습생이야. 이번엔 내가 옆에서 봐 줄게.",
-		"돌아다니다가 길 잃은 아기 사자(9마리)를 찾으면 우리 집으로 보내 줘!",
+		"동쪽 길에 광산 수습생 보이지? 걔부터 만나 봐. 내가 옆에서 보고 있을게.",
+		"참, 작은 사자 보이면 집에 좀 보내 줘. 아홉 마리나 되니까 잘 좀 봐 줘라.",
 	], Cast.color_of("lion"), "lion", "silence")
 
 
 ## 전투 5: 사돌이. 렉카 기사를 이긴 뒤
 func lion_battle() -> void:
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"레밀리아가 나만 보면 곡부터 밴하는 거 알아?",
-		"옛날에 내 곡 치다 400만 콤보를 날렸거든. 근데 그게 내 잘못이냐?",
+		"레밀리아가 왜 나만 보면 밴부터 누르는지 알아?",
+		"옛날에 내 곡 치다가 400만 콤보 날렸거든. 아니, 그게 내 잘못이냐고.",
 	], Cast.color_of("lion"), "lion", "silence")
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"자, 사돌단 신청곡 1위. Showtime! 스포트라이트 켜지면 PERFECT로 RUSH 올려 봐.",
+		"사돌단 신청곡 1위, Showtime! 조명 켜지면 PERFECT 노려. RUSH가 두 배로 차거든.",
 	], Cast.color_of("lion"), "lion", "showtime")
-	if await Dialogue.choose(Cast.name_of("lion"), "나랑 한 판!", ["좋아, 덤벼!", "준비하고 올게"], Cast.color_of("lion"), "lion", "showtime") != 0:
-		await Dialogue.show_lines(Cast.name_of("lion"), ["언제든 기다릴게."], Cast.color_of("lion"), "lion", "silence")
+	if await Dialogue.choose(Cast.name_of("lion"), "넌 밴 안 할 거지?", ["좋아, 덤벼!", "준비하고 올게"], Cast.color_of("lion"), "lion", "showtime") != 0:
+		await Dialogue.show_lines(Cast.name_of("lion"), ["그래, 손 풀고 와. 선곡은 해 놨어."], Cast.color_of("lion"), "lion", "silence")
 		return
 	if not await battle("b05"):
 		return
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"연못 옆 방송 게시판에 올려 줘. 제목은 ‘그 사자 잡는 법’. 썸네일은 내가 맡을게!",
-		"게이트에 은빛 호수 열렸어. 어서 가자!",
+		"연못 옆 게시판에 ‘그 사자 잡는 법’으로 올려 줘. 썸네일? 딱 좋은 게 있지!",
+		"은빛 호수는 이제 게이트로 가면 돼.",
 	], Cast.color_of("lion"), "lion", "showtime")
 	await return_after_win("town")
 	Dialogue.toast("래더 게이트에 은빛 호수가 열렸다!")
@@ -548,24 +568,24 @@ func talk_luna() -> void:
 	if not flag("luna_met"):
 		set_flag("luna_met")
 		await say("luna", [
-			"어, 새로 온 도전자 맞지? 반가워! 난 루나야.",
-			"귀가 좀 예민해서 박자 어긋나는 소리까지 다 들리거든. 이거, 첫 만남 선물!",
+			"어, 낯선 발소리다. 처음 왔지? 난 루나야.",
+			"귀가 좋아서 그래. 누가 박자 하나만 놓쳐도 들리거든. 자, 이건 인사 대신!",
 		])
 		give_points(80)
 	elif GameState.won("b12"):
-		await say("luna", ["우와, 스칼렛 성 정복자 {player}! 그랜드 마스터가 돼도 내 백스테이지 스파링은 안 피할 거지?"])
+		await say("luna", ["{player}, 발소리 들으니까 딱 알겠더라. 그랜드 마스터님, 오늘도 한 판 어때?"])
 	elif flag("luna_won"):
-		await say("luna", ["어, {player}! 지난번에 나한테 한 판 따냈다고 방심하면 안 돼? 오늘 손 컨디션 어때?"])
+		await say("luna", ["{player}, 지난번 마지막 마디 기억나? 나 거기만 따로 연습했어."])
 	elif GameState.won("b08"):
-		await say("luna", ["트기장 우승 축하해, {player}! 챔피언 손맛이 어떤지 나도 한 판 확인해 보고 싶은데?"])
+		await say("luna", ["{player}, 결승 잘 들었어! 그 연타, 나한테도 한번 들려줄래?"])
 	else:
-		await say("luna", ["꼬리 털 다듬으면서 구경 중이었어. 오늘 손 컨디션 어때?"])
-	var pick := await ask("luna", "나랑 뭐 하고 놀래?", ["가볍게 한 판 붙기", "동네 소식 듣기", "다음에 할게"])
+		await say("luna", ["마침 조용해졌네. 지금 치면 네 키 소리도 잘 들리겠다."])
+	var pick := await ask("luna", "한 판 칠래, 수다나 떨래?", ["가볍게 한 판 붙기", "동네 소식 듣기", "다음에 할게"])
 	if pick == 1:
 		await play_dialogue("res://data/dialogues/luna_backstage.dialogue", "start")
 		return
 	if pick != 0:
-		await say("luna", ["알겠어! 손 풀고 싶으면 언제든 말 걸어."])
+		await say("luna", ["그래, 이따 봐. 발소리 들리면 자리 비워 둘게."])
 		return
 	if not flag("luna_cutscene_seen"):
 		set_flag("luna_cutscene_seen")
@@ -589,15 +609,15 @@ func talk_luna() -> void:
 			set_flag("luna_won")
 			unmark("luna")
 			await say("luna", [
-				"으악, 집중했는데 진짜 졌네! 손 빠르다, {player}!",
-				"약속은 약속이니까, 첫 스파링 승리 보너스 챙겨 가! 다음엔 내가 꼭 설욕할 거야.",
+				"아, 졌다! {player}, 마지막에 네 키 소리 듣다가 내 걸 놓쳤어.",
+				"자, 첫 승 기념이야. 다음엔 내 쪽 볼륨 좀 올려야겠다.",
 			])
 			give_points(100)
 			Game.autosave()
 		else:
-			await say("luna", ["으으, 또 졌잖아! 역시 여우 귀보다 {player} 손가락이 한 박자 빠르네."])
+			await say("luna", ["또 졌네. 이상하다, 연습할 땐 내가 반 박자 빨랐는데."])
 	else:
-		await say("luna", ["후훗, 여우 귀는 못 속이지! 다음엔 꼭 이겨 봐."])
+		await say("luna", ["들었지? 마지막에 따닥, 거기서 내가 따라잡았어!"])
 
 
 func jukebox_terminal() -> void:

@@ -37,7 +37,7 @@ func setup() -> void:
 	chest(at("$"), "warehouse_invite", {"item": "guild_invite"})
 	spawn("sign", at(";"), {"on_interact": read_sign})
 	person("keeper_w", at("3"), talk_keeper_w, Vector2i.LEFT)
-	cub(at("&"), "market", ["금고 안이 따뜻해서 잠들었는데 문이 잠겼어..."])
+	cub(at("&"), "market", ["여기 따뜻해서 잠깐 눈 감았는데… 누가 밖에서 문을 잠가 버렸어."])
 
 
 func read_sign() -> void:
@@ -47,7 +47,7 @@ func read_sign() -> void:
 	])
 	if flag("warehouse_gate"):
 		return
-	if await ask("system", "상자가 막혔다면 제자리로 되돌릴까?", ["닫기", "바위 제자리로 되돌리기"]) == 1:
+	if await ask("system", "상자를 처음 자리로 돌려놓을까?", ["닫기", "상자 제자리로 되돌리기"]) == 1:
 		var init_cells: Array = all_at("1")
 		var idx := 0
 		for a in field.actors.get_children():
@@ -63,11 +63,11 @@ func read_sign() -> void:
 
 func talk_keeper_w() -> void:
 	if GameState.won("b12"):
-		await say("keeper_w", ["래더가 다시 열리니까 창고에 물건이 쉴 새 없이 들어와! 기분 좋은 바쁨이야, {player}."])
+		await say("keeper_w", ["{player}, 잠깐 비켜 줄래? 래더 열린 뒤로는 짐을 내려놓기가 무섭게 다음 게 들어와."])
 	elif flag("warehouse_gate"):
 		await say("keeper_w", [
-			"정리 깔끔하네! 금고 속 초대장을 들고 조합 회관으로 가 봐.",
-			"조합장님은 경매 망치 두드리듯 몰아치는 코드잭과 '황금 호가' 정밀 감정이 장기니까 단단히 준비해!",
+			"딱 맞게 들어갔네. 금고에서 초대장 챙겨서 조합 회관으로 가.",
+			"조합장님이 같은 자리를 연달아 두드릴 거야. ‘황금 호가’ 때는 판정까지 깐깐해지고.",
 		])
 	else:
 		await say("keeper_w", [

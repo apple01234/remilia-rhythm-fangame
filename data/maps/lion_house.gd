@@ -45,21 +45,21 @@ func on_enter() -> void:
 		return
 	await wait(0.4)
 	await Cutscene.play("sadol_wake")
-	var i := await Dialogue.choose(Cast.name_of("lion"), "다시 올라가 볼 거지?", ["당연하지", "...조금 무서운데"], Cast.color_of("lion"), "lion", "silence")
+	var i := await Dialogue.choose(Cast.name_of("lion"), "다시 올라갈 거지?", ["당연하지", "솔직히 좀 무서워"], Cast.color_of("lion"), "lion", "silence")
 	if i == 0:
-		await Dialogue.show_lines(Cast.name_of("lion"), ["좋아! 그럼 나도 같이 갈래."], Cast.color_of("lion"), "lion", "showtime")
+		await Dialogue.show_lines(Cast.name_of("lion"), ["그럴 줄 알았어. 나도 끼워 줘!"], Cast.color_of("lion"), "lion", "showtime")
 	else:
-		await Dialogue.show_lines(Cast.name_of("lion"), ["나도 첫판엔 그랬어. 이번엔 같이 가자."], Cast.color_of("lion"), "lion", "silence")
+		await Dialogue.show_lines(Cast.name_of("lion"), ["나도 첫판엔 그랬어. 그럼 이번엔 같이 가자."], Cast.color_of("lion"), "lion", "silence")
 	await Dialogue.show_lines(Cast.name_of("lion"), [
-		"여긴 사돌 마을이야. 연못 오른쪽에 방송 게시판 보이지? 첫판 얘기 거기 써 봐. 방장이 읽어 줄걸.",
-		"광장에 빨간 깃펜이 있어. 레밀리아가 쓰던 펜이야. 그 표시가 래더 게이트야. 승급할 때마다 갈 곳이 늘어.",
-		"일단 동쪽 길 막고 있는 광산 수습생한테 가 보자.",
-		"아, 참! 우리 아기 사자 아홉 마리가 래더 여기저기서 길을 잃었거든. 모험하다 마주치면 집으로 보내 줘!",
-		"박자가 밀린다 싶으면 마을 조율 단말기에서 플레이테스트 돌려 봐.",
-		"저장은 X 눌러서 메뉴 열면 되고, 챕터 깰 때마다 자동저장도 돼.",
+		"여긴 사돌 마을이야. 연못 오른쪽에 게시판 있거든? 거기 첫판 얘기 좀 써 봐. 방장이 읽어 줄걸.",
+		"광장에 빨간 깃펜 보이면 그게 래더 게이트야. 레밀리아가 쓰던 건데, 승급할 때마다 갈 데가 늘어나.",
+		"일단 동쪽 길로 가자. 광산 수습생이 거기 있을 거야.",
+		"아, 맞다. 우리 애들 아홉 마리가 다 길을 잃었어. 작은 사자 보이면 여기로 좀 보내 줘.",
+		"치다 박자가 자꾸 밀리면 마을 조율 단말기에서 플레이테스트 한번 해 봐.",
+		"저장하려면 X로 메뉴 열고. 챕터 끝날 때는 알아서 저장되니까 걱정 마.",
 	], Cast.color_of("lion"), "lion", "silence")
 	set_flag("met_lion")
-	await Dialogue.show_lines(Cast.name_of("lion"), ["난 광장에 먼저 가 있을게. 막히면 언제든 말 걸어!"], Cast.color_of("lion"), "lion", "silence")
+	await Dialogue.show_lines(Cast.name_of("lion"), ["나 먼저 광장에 가 있을게. 길 모르겠으면 나한테 와!"], Cast.color_of("lion"), "lion", "silence")
 	await walk(lion, "ddlld")
 	remove(lion)
 
@@ -69,13 +69,13 @@ func cub_home() -> void:
 	var paid := GameState.get_var("cubs_rewarded")
 	if found <= paid:
 		if GameState.won("b12"):
-			await say("cub", ["{player} 덕분에 래더가 다시 열렸대! 우리도 이제 사돌단 정식 단원이야!"])
+			await say("cub", ["{player}, 래더 다시 열렸다며? 우리도 이제 사돌단이야!"])
 		elif found == CUBS.size():
-			await say("cub", ["아홉 마리 전부 모였어! 집이 최고야, 사돌단 만세!"])
+			await say("cub", ["하나, 둘… 아홉! 다 왔다! 형, 이제 문 닫아도 돼!"])
 		else:
-			await say("cub", ["집이 최고야! 아직 못 돌아온 친구들도 찾아 줘! (%d / %d)" % [found, CUBS.size()]])
+			await say("cub", ["나 이제 안 나갈래. 안 온 애들도 데려와 줄 거지? (%d / %d)" % [found, CUBS.size()]])
 		return
-	await say("cub", ["데려다줘서 고마워! 이거, 우리가 모은 거야."])
+	await say("cub", ["우리 집 찾아 줘서 고마워! 이거 봐, 다 같이 모았어."])
 	GameState.set_var("cubs_rewarded", found)
 	give_points((found - paid) * 60)
 	for a in field.actors.get_children():
@@ -84,7 +84,7 @@ func cub_home() -> void:
 			a.queue_redraw()
 	if found == CUBS.size() and not flag("cubs_all"):
 		set_flag("cubs_all")
-		await say("cub", ["우리 아홉 마리 다 모였다! 이제 우리도 사돌단이야!", "{player}한테 주는 특별 선물!"])
+		await say("cub", ["하나, 둘… 아홉! 다 모였다!", "{player}, 이건 우리 아홉이 주는 거야. 두 손으로 받아!"])
 		give_points(300)
 
 

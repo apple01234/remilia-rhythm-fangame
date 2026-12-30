@@ -54,9 +54,9 @@ func _ready() -> void:
 	var line := "“한 판 더 하실 거죠?”" if _has_save else "“첫판이신데 왜 저랑 잡혀요?”"
 	var invite := A.text(self, line, Rect2(76, 336, 510, 38), 23, A.GOLD)
 	invite.add_theme_color_override("font_shadow_color", A.BG_SHADOW)
-	var btn_count := 6 if _has_save else 5
+	var btn_count := 7 if _has_save else 6
 	var panel := PanelContainer.new()
-	panel.position = Vector2(76, 636 - btn_count * 41 - 14)
+	panel.position = Vector2(76, 639 - btn_count * 38)
 	panel.custom_minimum_size.x = 294
 	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(panel)
@@ -75,6 +75,7 @@ func _ready() -> void:
 	if _has_save:
 		_add("이어하기", _continue)
 	_add("시작하기", _new_game)
+	_add("자유 연주", _free_play)
 	_add("시청자 참여", _audience)
 	_add("설정", _settings)
 	_add("크레딧", _credits)
@@ -126,7 +127,7 @@ func _add(caption: String, action: Callable) -> void:
 	var b := Button.new()
 	b.text = "      " + caption
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size.y = 39
+	b.custom_minimum_size.y = 36
 	b.add_theme_font_size_override("font_size", 21)
 	b.add_theme_color_override("font_color", A.INK_MUTED)
 	b.add_theme_color_override("font_focus_color", Color.WHITE)
@@ -189,6 +190,30 @@ func _new_game() -> void:
 			_busy = false
 			return
 	Game.new_game()
+
+
+func _free_play() -> void:
+	_busy = true
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus:
+		focus.release_focus()
+	var picker := preload("res://scenes/song_select/song_select.tscn").instantiate()
+	add_child(picker)
+	while true:
+		var pick: Dictionary = await picker.closed
+		if pick.is_empty():
+			break
+		picker.hide()
+		picker.set_process_input(false)
+		await Game.start_battle(picker.practice_battle(pick))
+		if not GameState.post_fx_changed.is_connected(_apply_post_fx):
+			GameState.post_fx_changed.connect(_apply_post_fx)
+		Game.play_bgm("title")
+		picker.resume()
+	picker.queue_free()
+	_busy = false
+	if focus:
+		focus.grab_focus()
 
 
 func _audience() -> void:
