@@ -46,8 +46,8 @@ LUNA_SPAR_DEF = {
     "color": "#ff9e58",
     "bg": "arena",
     "style": "swing",
-    "nps": 6.8,
-    "peak": 11.0,
+    "nps": 8.8,
+    "peak": 12.0,
     "source_music": "market.ogg",
 }
 
@@ -1443,7 +1443,7 @@ def _build_step_groove(
         # True readable denim at half-beat/beat chorus hooks (>= 200ms at 150 BPM)
         jump_gap = max(195, round(beat * 0.49))
     elif is_swing:
-        jump_gap = max(210, round(beat * 0.58))
+        jump_gap = math.floor(beat / 3)  # Split jumps can alternate fingers on adjacent triplets.
     elif is_cj:
         # Straight-8th split-hand chordjacks at 165 BPM (8th = 181.8ms >= 180ms)
         jump_gap = 178
@@ -1479,21 +1479,20 @@ def _build_step_groove(
         if style == "stairs":
             jumps = 0
         elif style == "jumpstream":
-            # ~18-24% 2K split jumps on beats 1 & 3 (and beat 2/4 in chorus)
-            jumps = 0 if section == "rest" else (2 if section == "chorus" else (2 if section == "build" else 1))
+            jumps = 3 if section == "chorus" else 2
         elif is_denim:
-            jumps = 0 if section == "rest" else (4 if section == "chorus" else (3 if section == "build" else 2))
+            jumps = 6 if section == "chorus" else (4 if section == "build" else 3)
         elif is_swing:
-            jumps = 0 if section == "rest" else (4 if section == "chorus" else (3 if section == "build" else 2))
+            jumps = 9 if section == "chorus" else (7 if section == "build" else 5)
         elif is_ln_tech:
-            # Clear verse (1 jump, lush LNs) -> build (3 jumps) -> chorus (4 jumps + weaving LNs) lift!
-            jumps = 0 if section == "rest" else (4 if section == "chorus" else (3 if section == "build" else 1))
+            jumps = 5 + bar % 2 if section == "chorus" else (4 if section == "build" else 2)
         elif is_cj:
-            # Strong verse/chorus contrast: 2 jumps in verse -> 4 in build -> 6 straight-8th chordjacks in chorus!
-            jumps = 0 if section == "rest" else (6 if section == "chorus" else (4 if section == "build" else 2))
+            jumps = 8 if section == "chorus" else (6 if section == "build" else 3)
         else:
             jumps = 0
-        if bar == 0 and style != "stairs":
+        if section == "rest":
+            jumps = 0
+        elif bar == 0:
             jumps = min(jumps, 1)
 
         scores = {}
@@ -1502,9 +1501,6 @@ def _build_step_groove(
                 continue
             if is_swing and (i % 4 == 3):
                 continue  # Authentic 8th-note triplet swing uses 0.00 (0), 0.33 (1), 0.67 (2)
-            if style == "stairs" and (i % 2 == 1):
-                if not (section == "chorus" and i in (3, 7, 11, 15) and slot[7] >= 0.62):
-                    continue
             flux, _, _, kick, snare, mel, hat = slot[2:9]
             if is_swing:
                 pulse = 1.35 if i % 4 == 0 else (1.00 if i % 4 == 2 else -0.25)
@@ -1516,7 +1512,7 @@ def _build_step_groove(
                 pulse = 1.25 if i % 4 == 0 else (0.65 if i % 2 == 0 else 0.0)
             if i == 0 and max(kick, snare, mel, flux) >= 0.45:
                 pulse += 1.0
-            if i % 4 and not (is_swing and i % 4 == 2) and not (is_cj and i % 2 == 0) and not is_ln_tech and max(flux, kick, snare, mel, hat) < 0.28:
+            if i % 4 and not (is_swing and i % 4 == 2) and not (is_cj and i % 2 == 0) and style not in ("stairs", "ln_tech", "swing") and max(flux, kick, snare, mel, hat) < 0.28:
                 continue
             motif_bonus = 2.0 if (i in echo and (role != "echo" or i < 12)) else 0.0
             scores[i] = flux + 0.6 * kick + 0.7 * snare + 1.4 * mel + 0.25 * hat + pulse + motif_bonus
@@ -1527,17 +1523,13 @@ def _build_step_groove(
             continue
 
         ranked = sorted(scores, key=scores.get, reverse=True)
-        if is_ln_tech:
-            # Distinct verse (12) -> build (14) -> chorus (16) ceiling so rRMS stays high!
-            limit = 16 if section == "chorus" else (14 if section == "build" else 11)
-        elif is_swing:
-            limit = 12 if section == "chorus" else 10
-        elif is_cj:
+        # Preserve the triplet grid in swing and leave space between chordjack runs.
+        if is_swing:
             limit = 12
-        elif style == "stairs":
-            limit = 9 if section == "chorus" else 8
-        else:
+        elif is_cj:
             limit = 14
+        else:
+            limit = 16 if is_ln_tech or section == "chorus" else 14
         if bar % 4 == 3 and style not in ("stairs", "ln_tech", "swing"):
             limit = max(6, limit - 1)
 
@@ -1635,7 +1627,7 @@ def _build_step_groove(
                     and t - max(release[l], release[l ^ 1]) >= LN_RELEASE_GAP_MS]
             if not free:
                 continue
-            if not is_ln_tech and i % 4 and t - last_time < 150 and all(l // 2 == lead // 2 for l in free):
+            if not (is_ln_tech or is_swing) and i % 4 and t - last_time < 150 and all(l // 2 == lead // 2 for l in free):
                 continue
 
             if t - last_time > 270:
@@ -1700,7 +1692,7 @@ def _build_step_groove(
                     eff_sus = 0.24 + 0.26 * slots[i][11] + (0.12 if i % 4 == 0 else 0.0)
                 if i in echo_lns:
                     eff_sus = max(eff_sus, ln_thresh + 0.10)
-                hold = (len(lanes) == 1 or i % 4 == 0) and dur_ok and eff_sus >= ln_thresh and i % 2 == 0
+                hold = dur_ok and eff_sus >= ln_thresh and (i % 2 == 0 or i in echo_lns)
             else:
                 max_h_steps = 8 if style == "stairs" else (6 if step else 4)
                 raw_len = sus_steps[bar][i] if sus_steps[bar][i] >= min_length else (4 if (i in echo_lns and i % 4 == 0) else 0)

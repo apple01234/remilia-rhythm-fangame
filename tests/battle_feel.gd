@@ -110,8 +110,9 @@ func _ready() -> void:
 	await tap(KEY_1 if speed > 1.0 else KEY_2)
 	check(GameState.display_speed() != speed and b._track_info.text.contains("SPD %.1f" % GameState.display_speed()), "실시간 배속과 상단 표시가 일치한다")
 	await tap(KEY_2 if speed > 1.0 else KEY_1)
-	b.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
-	check(b._paused and b._pause_list != null, "다른 창으로 넘어가면 멈춘다")
+	b.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await get_tree().process_frame
+	check(b._paused and b._pause_list != null and b._pause_list.is_inside_tree(), "창 전환 시 곡이 멈추고 일시정지 메뉴가 열린다")
 	var results := []
 	b.finished.connect(func(r: String): results.append(r))
 	await tap(KEY_F5)

@@ -3,32 +3,34 @@ Usage: python tools/free_tracks.py MP3_DIRECTORY FEATURE_DIRECTORY OUTPUT_DIRECT
 For each input, first decode to mono 16 kHz PCM with ffmpeg -i song.mp3 -ar 16000
 -ac 1 -f s16le song.pcm, then run the compiled C++ tool: track_features song.pcm song.bin
 """
+from bisect import bisect_left, insort
+from collections import defaultdict
 from pathlib import Path
 import json
 import sys
 import zipfile
 import numpy as np
 
-# File stem, beat rate, target attacks per second, characteristic phrase.
+# File stem, beat rate, base melody density, Normal phrase budget (NPS), motif.
 SET = [
-    ("Before_the_Rush", 120, 1.9, "01232103"),
-    ("Perfect_Clear", 124, 2.1, "02131203"),
-    ("The_Jester_s_High_Wire_Act", 134, 2.4, "03213021"),
-    ("Pacific_High_Tide", 142, 2.6, "01321320"),
-    ("Bone_Chapel_Waltz", 150, 2.7, "023310"),
-    ("Midnight_in_the_Nave", 150, 2.9, "03210123"),
-    ("Where_the_Light_Bends", 150, 3.0, "02132310"),
-    ("Midnight_Intercept", 150, 3.3, "03120321"),
-    ("The_Archway_s_Final_Toll", 150, 3.4, "02130312"),
-    ("Velocity_Breach", 150, 3.6, "12031230"),
-    ("Requiem_of_the_Iron_Spire", 150, 3.8, "31202103"),
-    ("The_Monarch’s_Last_Stance", 150, 4.0, "31201302"),
-    ("Midnight_Horizon", 160, 4.1, "03213012"),
-    ("Podium_Finish", 164, 4.3, "10231302"),
-    ("Under_A_Frozen_Sky", 175, 4.6, "21301203"),
-    ("Last_Token_Standing", 180, 4.9, "12032103"),
-    ("The_Crimson_Prelude", 180, 5.1, "01320231"),
-    ("The_Baroque_Siege", 210, 5.5, "31201320"),
+    ("Before_the_Rush", 120, 1.9, 7, "01232103"),
+    ("Perfect_Clear", 124, 2.1, 7.4, "02131203"),
+    ("The_Jester_s_High_Wire_Act", 134, 2.4, 8, "03213021"),
+    ("Pacific_High_Tide", 142, 2.6, 8.4, "01321320"),
+    ("Bone_Chapel_Waltz", 150, 2.7, 8.6, "023310"),
+    ("Midnight_in_the_Nave", 150, 2.9, 9, "03210123"),
+    ("Where_the_Light_Bends", 150, 3.0, 9.2, "02132310"),
+    ("Midnight_Intercept", 150, 3.3, 9.55, "03120321"),
+    ("The_Archway_s_Final_Toll", 150, 3.4, 10.2, "02130312"),
+    ("Velocity_Breach", 150, 3.6, 10.4, "12031230"),
+    ("Requiem_of_the_Iron_Spire", 150, 3.8, 10.8, "31202103"),
+    ("The_Monarch’s_Last_Stance", 150, 4.0, 11.2, "31201302"),
+    ("Midnight_Horizon", 160, 4.1, 11.4, "03213012"),
+    ("Podium_Finish", 164, 4.3, 11.8, "10231302"),
+    ("Under_A_Frozen_Sky", 175, 4.6, 12.6, "21301203"),
+    ("Last_Token_Standing", 180, 4.9, 13, "12032103"),
+    ("The_Crimson_Prelude", 180, 5.1, 13.4, "01320231"),
+    ("The_Baroque_Siege", 210, 5.5, 14.2, "31201320"),
 ]
 
 
@@ -52,7 +54,80 @@ def select(peaks, strength, window, count, gap):
     return np.array(result)
 
 
-def score(features, bpm, density, motif):
+def arrange_normal(notes, strength, energy, beat, pulse, phrase, motif, target):
+    """Keep the melody and its holds. Add subdivisions and split-hand accents."""
+    chords = defaultdict(list)
+    lanes = [[] for _ in range(4)]
+    for t, lane, end in notes:
+        chords[t].append(lane)
+        lanes[lane].append((t, end))
+    first, last = notes[0][0], notes[-1][0]
+    loud = energy.mean(axis=1)
+    reference = np.quantile(loud, .7)
+    gap = max(13, round(pulse * .19))
+    # Follow the recorded attack near each sixteenth, including small tempo drift.
+    ticks = np.arange(np.ceil(beat[first]*4), beat[last]*4) / 4
+    grid = np.rint((ticks-beat[0])*pulse).astype(int)
+    radius = max(2, round(pulse*.045))
+    candidates = defaultdict(list)
+    for i, t in enumerate(grid):
+        u = int(t-radius + np.argmax(strength[t-radius:t+radius+1]))
+        if first < u < last and strength[u] > .12 and loud[u] > reference*.06:
+            candidates[u//phrase].append((u, i))
+
+    def add(u, pos):
+        # Check both neighbours since fills are inserted in accent order.
+        preferred = int(motif[pos % len(motif)])
+        if u//phrase % 4 == 2:
+            preferred = 3-preferred
+        choices = []
+        for k, seq in enumerate(lanes):
+            if any(k//2 == other//2 for other in chords.get(u, ())):
+                continue
+            j = bisect_left(seq, (u,))
+            prev = seq[j-1][1] if j else -1000
+            nxt = seq[j][0] if j < len(seq) else last+1000
+            if min(u-prev, nxt-u) < 32:
+                continue
+            sibling = lanes[k^1]
+            a = bisect_left(sibling, (u,))
+            if a and sibling[a-1][1] > sibling[a-1][0] and sibling[a-1][1]+24 > u:
+                continue
+            choices.append((abs(k-preferred) + .02*len(seq) - min(100, u-prev)*.012, k))
+        if not choices:
+            return False
+        lane = min(choices)[1]
+        insort(lanes[lane], (u, u))
+        chords[u].append(lane)
+        notes.append((u, lane, u))
+        return True
+
+    for section, fills in candidates.items():
+        start, stop = section*phrase, (section+1)*phrase
+        scale = np.clip(loud[start:stop].mean()/reference, .5, 1.12)
+        budget = round(target * (min(stop,last)-max(first,start))/200 * scale)
+        times = sorted(t for t in chords if start-gap <= t < stop+gap)
+        count = sum(len(chords[t]) for t in times if start <= t < stop)
+        single_goal = round(budget * (.9 if target < 8 else .82))
+        for u, i in sorted(fills, key=lambda p: -strength[p[0]]):
+            if count >= single_goal:
+                break
+            if all(abs(u-v) >= gap for v in times) and add(u, i):
+                times.append(u)
+                count += 1
+        jumps = [t for t in chords if start-pulse <= t < stop+pulse and len(chords[t]) == 2]
+        for u in sorted(times, key=lambda v: -strength[v]):
+            if count >= budget:
+                break
+            if not start <= u < stop or u in (first, last) or strength[u] < .5:
+                continue
+            if all(abs(u-v) >= pulse*.48 for v in jumps) and add(u, round(beat[u]*4)+2):
+                jumps.append(u)
+                count += 1
+    return sorted(notes)
+
+
+def score(features, bpm, density, target, motif):
     flux, energy = np.hsplit(features, 2)
     norm = flux / (np.quantile(flux, .94, axis=0) + .0001)
     onset = .55*norm.max(axis=1) + .45*norm.mean(axis=1)
@@ -110,7 +185,8 @@ def score(features, bpm, density, motif):
                 notes.append((u,k,u))
                 free[k] = u + 31
         last = lane
-    return round(phase*pulse*5), notes, easy
+    normal = arrange_normal(notes, strength, energy, beat, pulse, phrase, motif, target)
+    return round(phase*pulse*5), normal, easy
 
 
 def chart(name, bpm, offset, level, notes):
@@ -143,11 +219,11 @@ OverallDifficulty:7
 
 def build(src, cache, dest):
     dest.mkdir(parents=True, exist_ok=True)
-    for index, (stem,bpm,density,motif) in enumerate(SET,1):
+    for index, (stem,bpm,density,target,motif) in enumerate(SET,1):
         features = np.fromfile(cache/(stem+".bin"),np.float32).reshape(-1,12)
         title = stem.replace("_s_", "’s ").replace("_"," ")
         audio = next(src.rglob(stem+".mp3"))
-        offset, main, light = score(features,bpm,density,motif)
+        offset, main, light = score(features,bpm,density,target,motif)
         path = dest/f"free_{index:02}.osz"
         with zipfile.ZipFile(path.with_suffix(".tmp"),"w") as z:
             z.write(audio,"audio.mp3")

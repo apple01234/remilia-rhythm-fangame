@@ -20,8 +20,8 @@
 		"color": "#b89cff",
 		"bg": "industrial",
 		"style": "stairs",
-		"nps": 3.2,
-		"peak": 5.5,
+		"nps": 6.3,
+		"peak": 8.0,
 		"gimmick_times_ms": [
 			66087,
 			108087
@@ -36,8 +36,8 @@
 		"color": "#c985ff",
 		"bg": "industrial_deep",
 		"style": "jumpstream",
-		"nps": 4.6,
-		"peak": 7.5,
+		"nps": 7.4,
+		"peak": 11.0,
 		"gimmick_times_ms": [
 			41232,
 			137232
@@ -52,8 +52,8 @@
 		"color": "#df7aff",
 		"bg": "industrial",
 		"style": "denim",
-		"nps": 6.0,
-		"peak": 9.5,
+		"nps": 8.5,
+		"peak": 13.0,
 		"gimmick_times_ms": [
 			52945,
 			116945
@@ -68,8 +68,8 @@
 		"color": "#ff6499",
 		"bg": "arena",
 		"style": "swing",
-		"nps": 7.5,
-		"peak": 12.0,
+		"nps": 9.4,
+		"peak": 14.0,
 		"gimmick_times_ms": [
 			57636,
 			99375
@@ -84,8 +84,8 @@
 		"color": "#ff6eb8",
 		"bg": "lake",
 		"style": "ln_tech",
-		"nps": 9.0,
-		"peak": 14.0,
+		"nps": 10.5,
+		"peak": 16.0,
 		"gimmick_times_ms": [
 			67986,
 			134193
@@ -100,8 +100,8 @@
 		"color": "#ff9a34",
 		"bg": "arena",
 		"style": "chordjack",
-		"nps": 10.8,
-		"peak": 16.5,
+		"nps": 11.6,
+		"peak": 18.0,
 		"gimmick_times_ms": [
 			59746,
 			105000

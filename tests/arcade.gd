@@ -32,6 +32,13 @@ func _ready() -> void:
 		check(valid and chart.get_missing_sound_count() == 0, id + " 레인별 중첩 및 음원 누락 없음")
 		if not notes.is_empty():
 			var nps: float = notes.size() * 1000.0 / (notes[-1].time_ms - notes[0].time_ms)
+			if id == "b02":
+				var opening := 0
+				for note in notes:
+					if note.time_ms >= notes[0].time_ms + 30000:
+						break
+					opening += 1
+				check(opening >= 135 and nps >= 5.5, "첫 대결 초반 30초에 %d개" % opening)
 			if id == "b13":
 				var ln_ratio: float = float(chart.get_long_note_count()) / maxf(1.0, float(notes.size()))
 				check(ln_ratio >= 0.75 and nps >= 10.0, "b13 가래떡 신전 LN %.1f%% / %.1f NPS" % [ln_ratio * 100.0, nps])

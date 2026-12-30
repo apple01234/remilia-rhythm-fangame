@@ -264,7 +264,7 @@ func _enter_step(step_idx: int) -> void:
 		0:
 			_key_checked = [false, false, false, false]
 			_key_flash = [0.0, 0.0, 0.0, 0.0]
-			_guide_title.text = "STEP 1. 키 배치 & 판정선"
+			_guide_title.text = "STEP 1. 키 배치와 판정선"
 			_guide_body.text = (
 				"자, 손 좀 풀자. 내가 옆에서 봐 줄게.\n\n"
 				+ "왼쪽부터 %s 순서야.\n"
@@ -277,7 +277,7 @@ func _enter_step(step_idx: int) -> void:
 			_guide_title.text = "STEP 2. 일반 노트 연습"
 			_guide_body.text = (
 				"이번엔 노트가 내려올 거야.\n\n"
-				+ "열두 개 다 맞히려고 힘줄 필요 없어.\n"
+				+ "어깨에 힘 좀 빼. 열두 개 다 안 맞혀도 돼.\n"
 				+ "선에 맞춰서 %d개만 쳐도 통과야.\n\n"
 				+ "너무 빠르면 [1], 느리면 [2]. 치면서 바꿔도 돼."
 			) % STEP2_GOAL
@@ -289,11 +289,11 @@ func _enter_step(step_idx: int) -> void:
 			_guide_body.text = (
 				"기다란 꼬리 보이지? 저게 롱노트야.\n\n"
 				+ "앞쪽이 선에 닿으면 꾹 누르고 있어.\n"
-				+ "꼬리 끝까지 내려오면 그때 손을 떼.\n\n"
-				+ "앞을 잘 쳐도 중간에 놓으면 MISS야. 이번엔 뗄 때까지 같이 보자."
+				+ "꼬리 끝이 선에 닿을 때 손을 떼는 거야.\n\n"
+				+ "중간에 손 떼면 MISS야. 이번엔 내가 끝까지 봐 줄게."
 			)
 			_live_box.show()
-			_live_lbl.text = "총 6개의 롱노트 (머리 + 꼬리 12판정, 목표 %d개 이상)\n7초 뒤 자동 시작!" % STEP3_GOAL
+			_live_lbl.text = "롱노트 6개 · 누르고 뗄 때 총 12번 중 %d번 이상 맞히기\n7초 뒤 자동 시작!" % STEP3_GOAL
 			_hint_lbl.text = "[Z] 바로 시작   |   [1/2] 배속 조절   |   [X / ESC] 나가기"
 		3:
 			_guide_title.text = "STEP 4. 리듬 배틀 승패 규칙"

@@ -1212,15 +1212,15 @@ func _spawn_sparks(lane: int, color: Color, count: int) -> void:
 			Vector2(randf_range(-110.0, 110.0), randf_range(-330.0, -160.0)), randf_range(0.2, 0.36), color])
 
 
-## 다른 창으로 넘어가면 키 입력이 들어오지 않으므로 바로 멈춘다
+## 포커스 알림이 자식 노드까지 전달된 뒤에만 메뉴를 추가할 수 있다.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
-		_open_pause()
+		_open_pause.call_deferred()
 
 
 ## 곡, 노트, 판정을 함께 멈추고 메뉴를 연다. 다시 시작하려고 세는 중이면 메뉴로 돌아간다
 func _open_pause() -> void:
-	if _ended or (_paused and _resume_time <= 0.0):
+	if _ended or not is_inside_tree() or is_queued_for_deletion() or (_paused and _resume_time <= 0.0):
 		return
 	_paused = true
 	_resume_time = 0.0
